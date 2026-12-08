@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { Modal } from '@cabmora/ui';
+import { collaborationApi } from '@cabmora/api-client';
 import {
   DEFAULT_PROJECT_PERMISSIONS,
   INITIAL_PROJECTS,
@@ -45,6 +46,7 @@ import {
   formatLiveCountdown,
   getProjectLogisticsMeta,
   getStudioTeamMembers,
+  saveStudioTeamMembers,
   shareCompletedProjectToCommunity,
   type StudioTeamMember,
 } from '@/shared/collaboration/studioWorkspaceStore';
@@ -95,7 +97,68 @@ export default function ProjectsPage() {
   useEffect(() => {
     const syncTeam = () => setTeamRoster(getStudioTeamMembers());
     window.addEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
-    return () => window.removeEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
+    let active = true;
+
+    collaborationApi
+      .listCreatorTeamMembers()
+      .then((rows) => {
+        if (active && rows.length > 0) {
+          setTeamRoster(rows);
+          saveStudioTeamMembers(rows);
+        }
+      })
+      .catch(() => undefined);
+
+    collaborationApi
+      .listAllProjectSettings()
+      .then((allSettings) => {
+        if (!active || allSettings.length === 0) return;
+        const byId = new Map(allSettings.map((s) => [s.project_id, s]));
+        setProjects((prev) =>
+          prev.map((p) => {
+            const dto = byId.get(String(p.id));
+            if (!dto) return p;
+            return {
+              ...p,
+              permissions: {
+                download: {
+                  enabled: dto.allow_downloads,
+                  quality: dto.download_quality,
+                  requireWatermark: dto.enable_watermarks,
+                  pinProtected: dto.pin_protected,
+                  pinCode: dto.pin_code,
+                },
+                viewing: {
+                  accessLevel: dto.privacy_level,
+                  password: dto.access_password,
+                  expirationDate: dto.expiration_date,
+                },
+                security: {
+                  disableScreenshots: dto.disable_screenshots,
+                  enableWatermarks: dto.enable_watermarks,
+                },
+                assignedTeamMemberIds: dto.assigned_team_member_ids,
+                commenting: {
+                  enabled: dto.allow_commenting,
+                  allowProofingNotes: dto.allow_proofing_notes,
+                  requireClientAuth: dto.require_client_auth,
+                },
+                sharing: {
+                  enabled: dto.allow_sharing,
+                  allowGuestReshare: dto.allow_guest_reshare,
+                  showSocialShare: dto.show_social_share,
+                },
+              },
+            };
+          }),
+        );
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+      window.removeEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
+    };
   }, []);
 
   const openPermissionsModal = (proj: Project) => {
@@ -141,8 +204,30 @@ export default function ProjectsPage() {
       }),
     );
 
+    void collaborationApi
+      .updateProjectSettings(String(permissionsTargetProject.id), {
+        privacy_level: editPermissions.viewing.accessLevel,
+        access_password: editPermissions.viewing.password ?? '',
+        expiration_date: editPermissions.viewing.expirationDate ?? '',
+        disable_screenshots: editPermissions.security?.disableScreenshots ?? true,
+        enable_watermarks:
+          editPermissions.security?.enableWatermarks ?? editPermissions.download.requireWatermark,
+        allow_downloads: editPermissions.download.enabled,
+        download_quality: editPermissions.download.quality,
+        pin_protected: editPermissions.download.pinProtected,
+        pin_code: editPermissions.download.pinCode ?? '',
+        allow_commenting: editPermissions.commenting.enabled,
+        allow_proofing_notes: editPermissions.commenting.allowProofingNotes,
+        require_client_auth: editPermissions.commenting.requireClientAuth,
+        allow_sharing: editPermissions.sharing.enabled,
+        allow_guest_reshare: editPermissions.sharing.allowGuestReshare,
+        show_social_share: editPermissions.sharing.showSocialShare,
+        assigned_team_member_ids: editPermissions.assignedTeamMemberIds ?? [],
+      })
+      .catch(() => undefined);
+
     setIsPermissionsModalOpen(false);
-    setPermissionsToast(`Rights & permissions updated for "${permissionsTargetProject.name}"`);
+    setPermissionsToast(`Project settings saved for "${permissionsTargetProject.name}"`);
     setTimeout(() => setPermissionsToast(null), 3500);
   };
 

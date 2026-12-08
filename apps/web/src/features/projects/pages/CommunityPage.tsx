@@ -45,6 +45,7 @@ import {
   addCommunityPostComment,
   createCommunityCollaborationRequest,
   getCommunityState,
+  hydrateCommunityState,
   respondToCommunityCollaboration,
   shareCompletedProjectToCommunity,
   toggleCommunityPostLike,
@@ -245,7 +246,7 @@ export default function CommunityPage() {
       .getCommunityFeed()
       .then((serverFeed) => {
         if (active && serverFeed.posts.length > 0) {
-          setFeed(getCommunityState());
+          setFeed(hydrateCommunityState(serverFeed));
         }
       })
       .catch(() => undefined);

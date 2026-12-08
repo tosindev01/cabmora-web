@@ -56,6 +56,7 @@ import {
   formatLiveCountdown,
   getProjectLogisticsMeta,
   getStudioTeamMembers,
+  saveStudioTeamMembers,
   shareCompletedProjectToCommunity,
   type StudioTeamMember,
 } from '@/shared/collaboration/studioWorkspaceStore';
@@ -248,8 +249,62 @@ export default function ProjectDetailsPage() {
   useEffect(() => {
     const syncTeam = () => setTeamRoster(getStudioTeamMembers());
     window.addEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
-    return () => window.removeEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
-  }, []);
+    let active = true;
+
+    collaborationApi
+      .listCreatorTeamMembers()
+      .then((rows) => {
+        if (active && rows.length > 0) {
+          setTeamRoster(rows);
+          saveStudioTeamMembers(rows);
+        }
+      })
+      .catch(() => undefined);
+
+    collaborationApi
+      .getProjectSettings(String(matchedProject.id))
+      .then((dto) => {
+        if (!active) return;
+        setEditPermissions((prev) => ({
+          ...prev,
+          download: {
+            ...prev.download,
+            enabled: dto.allow_downloads,
+            quality: dto.download_quality,
+            requireWatermark: dto.enable_watermarks,
+            pinProtected: dto.pin_protected,
+            pinCode: dto.pin_code,
+          },
+          viewing: {
+            ...prev.viewing,
+            accessLevel: dto.privacy_level,
+            password: dto.access_password,
+            expirationDate: dto.expiration_date,
+          },
+          security: {
+            disableScreenshots: dto.disable_screenshots,
+            enableWatermarks: dto.enable_watermarks,
+          },
+          assignedTeamMemberIds: dto.assigned_team_member_ids,
+          commenting: {
+            enabled: dto.allow_commenting,
+            allowProofingNotes: dto.allow_proofing_notes,
+            requireClientAuth: dto.require_client_auth,
+          },
+          sharing: {
+            enabled: dto.allow_sharing,
+            allowGuestReshare: dto.allow_guest_reshare,
+            showSocialShare: dto.show_social_share,
+          },
+        }));
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+      window.removeEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
+    };
+  }, [matchedProject.id]);
 
   const persistProjectSettings = (nextPermissions: ProjectPermissions, notice?: string) => {
     setEditPermissions(nextPermissions);
@@ -267,6 +322,27 @@ export default function ProjectDetailsPage() {
         // ignore storage errors
       }
     }
+    void collaborationApi
+      .updateProjectSettings(String(matchedProject.id), {
+        privacy_level: nextPermissions.viewing.accessLevel,
+        access_password: nextPermissions.viewing.password ?? '',
+        expiration_date: nextPermissions.viewing.expirationDate ?? '',
+        disable_screenshots: nextPermissions.security?.disableScreenshots ?? true,
+        enable_watermarks:
+          nextPermissions.security?.enableWatermarks ?? nextPermissions.download.requireWatermark,
+        allow_downloads: nextPermissions.download.enabled,
+        download_quality: nextPermissions.download.quality,
+        pin_protected: nextPermissions.download.pinProtected,
+        pin_code: nextPermissions.download.pinCode ?? '',
+        allow_commenting: nextPermissions.commenting.enabled,
+        allow_proofing_notes: nextPermissions.commenting.allowProofingNotes,
+        require_client_auth: nextPermissions.commenting.requireClientAuth,
+        allow_sharing: nextPermissions.sharing.enabled,
+        allow_guest_reshare: nextPermissions.sharing.allowGuestReshare,
+        show_social_share: nextPermissions.sharing.showSocialShare,
+        assigned_team_member_ids: nextPermissions.assignedTeamMemberIds ?? [],
+      })
+      .catch(() => undefined);
     if (notice) showToast(notice);
   };
 

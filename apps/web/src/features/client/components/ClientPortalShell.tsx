@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CreditCard as CardIcon, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import { PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { ReportIssueButton } from '@/shared/account';
@@ -34,6 +34,21 @@ interface Props {
  */
 export function ClientPortalShell({ title, subtitle, children }: Props) {
   const { user } = useAuth();
+  const { id: activeProjectId } = useParams();
+  const [disableScreenshots, setDisableScreenshots] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    collaborationApi
+      .getProjectSettings(activeProjectId || '1')
+      .then((settings) => {
+        if (active) setDisableScreenshots(settings.disable_screenshots);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [activeProjectId]);
 
   // Only somebody who has a creator studio is offered the way back into it.
   // A customer seeing the link would either bounce off the route guard or —
@@ -161,6 +176,7 @@ export function ClientPortalShell({ title, subtitle, children }: Props) {
 
           <main className="flex-1 overflow-y-auto">
             <ClientScreenSecurityShield
+              disableScreenshots={disableScreenshots}
               clientLabel={
                 user?.first_name ? `${user.first_name}'s Client Account` : 'Protected Client Account'
               }

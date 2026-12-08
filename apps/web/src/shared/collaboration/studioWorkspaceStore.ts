@@ -1540,6 +1540,10 @@ function saveCommunityState(next: CommunityFeedDto): CommunityFeedDto {
   return next;
 }
 
+export function hydrateCommunityState(serverFeed: CommunityFeedDto): CommunityFeedDto {
+  return saveCommunityState(serverFeed);
+}
+
 export function shareCompletedProjectToCommunity(params: {
   projectId: string;
   projectTitle: string;

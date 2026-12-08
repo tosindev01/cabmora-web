@@ -1,4 +1,4 @@
-import { useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import {
   Camera,
   Film,
@@ -28,6 +28,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
+import { collaborationApi, type CommunityFollowerDto } from '@cabmora/api-client';
 import {
   type CreatorStudioProfileDto,
   type CreatorPortfolioItemDto,
@@ -51,7 +52,21 @@ export function CreatorLandingRenderer({
   onClosePreview,
 }: CreatorLandingRendererProps) {
   const cfg = profile.landing_config;
-  const publicFollowers = getCommunityState().followers;
+  const [publicFollowers, setPublicFollowers] = useState<CommunityFollowerDto[]>(
+    () => getCommunityState().followers,
+  );
+  useEffect(() => {
+    let active = true;
+    collaborationApi
+      .getCommunityFollowers()
+      .then((res) => {
+        if (active && res.followers.length > 0) setPublicFollowers(res.followers);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const theme = LANDING_THEME_PRESETS[cfg.theme_preset] ?? LANDING_THEME_PRESETS['noir-gold'];
   const accent = LANDING_ACCENT_TOKENS[cfg.accent_token] ?? LANDING_ACCENT_TOKENS.gold;
   const headingFontClass = cfg.heading_font === 'serif' ? 'font-serif' : 'font-sans tracking-tight';

@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Modal, PersonAvatar, Select } from '@cabmora/ui';
+import { collaborationApi } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
 import {
@@ -80,6 +81,19 @@ export default function CreatorTeamPage() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    let active = true;
+    collaborationApi
+      .listCreatorTeamMembers()
+      .then((serverMembers) => {
+        if (active && serverMembers.length > 0) {
+          setMembers(serverMembers);
+          saveStudioTeamMembers(serverMembers);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   const saveMembers = (next: StudioTeamMember[]) => {
@@ -112,26 +126,36 @@ export default function CreatorTeamPage() {
   const firstShown = total === 0 ? 0 : page * pageSize + 1;
   const lastShown = page * pageSize + pagedMembers.length;
 
-  const handleToggleStatus = (id: string, targetStatus?: TeamStatus) => {
-    const next = members.map((m) => {
-      if (m.id !== id) return m;
-      const updatedStatus: TeamStatus =
-        targetStatus ?? (m.status === 'suspended' ? 'active' : 'suspended');
-      showToast(
-        `${m.full_name} is now ${updatedStatus.toUpperCase()}.`,
-      );
-      return { ...m, status: updatedStatus };
-    });
+  const handleToggleStatus = async (id: string, targetStatus?: TeamStatus) => {
+    const current = members.find((m) => m.id === id);
+    if (!current) return;
+    const updatedStatus: TeamStatus =
+      targetStatus ?? (current.status === 'suspended' ? 'active' : 'suspended');
+    const next = members.map((m) => (m.id === id ? { ...m, status: updatedStatus } : m));
     saveMembers(next);
+    showToast(`${current.full_name} is now ${updatedStatus.toUpperCase()}.`);
+    try {
+      const updated = await collaborationApi.updateCreatorTeamMember(id, {
+        status: updatedStatus,
+      });
+      saveMembers(next.map((m) => (m.id === id ? updated : m)));
+    } catch {
+      // keep optimistic update
+    }
   };
 
-  const handleChangeRole = (id: string, role: TeamRole) => {
-    const next = members.map((m) => {
-      if (m.id !== id) return m;
-      showToast(`Updated ${m.full_name}'s role to ${role.toUpperCase()}.`);
-      return { ...m, role };
-    });
+  const handleChangeRole = async (id: string, role: TeamRole) => {
+    const current = members.find((m) => m.id === id);
+    if (!current) return;
+    const next = members.map((m) => (m.id === id ? { ...m, role } : m));
     saveMembers(next);
+    showToast(`Updated ${current.full_name}'s role to ${role.toUpperCase()}.`);
+    try {
+      const updated = await collaborationApi.updateCreatorTeamMember(id, { role });
+      saveMembers(next.map((m) => (m.id === id ? updated : m)));
+    } catch {
+      // keep optimistic update
+    }
   };
 
   const resetAddModal = () => {
@@ -143,12 +167,27 @@ export default function CreatorTeamPage() {
     setCopied(false);
   };
 
-  const handleAddColleague = (e: FormEvent) => {
+  const handleAddColleague = async (e: FormEvent) => {
     e.preventDefault();
     const fn = firstName.trim();
     const ln = lastName.trim();
     const em = email.trim().toLowerCase();
     if (!fn || !ln || !em) return;
+
+    try {
+      const res = await collaborationApi.createCreatorTeamMember({
+        first_name: fn,
+        last_name: ln,
+        email: em,
+        role: newRole,
+      });
+      saveMembers([res.member, ...members]);
+      setInviteUrl(res.invite_url);
+      showToast(`Added ${res.member.full_name} (${newRole.toUpperCase()}) to your studio team.`);
+      return;
+    } catch {
+      // fallback if API is offline
+    }
 
     const today = new Date().toLocaleDateString('en-GB', {
       day: 'numeric',

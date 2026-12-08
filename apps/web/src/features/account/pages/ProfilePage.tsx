@@ -28,7 +28,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PortalShell, PortalTopbar } from '@/shared/portal';
-import { accountApi, ApiError } from '@cabmora/api-client';
+import { accountApi, ApiError, collaborationApi } from '@cabmora/api-client';
 import { Modal } from '@cabmora/ui';
 import {
   STUDIO_WORKSPACE_EVENT,
@@ -187,6 +187,15 @@ export default function ProfilePage() {
     loadCreatorBookings().then((rows) => {
       if (active) setBookings(rows);
     });
+
+    collaborationApi
+      .getCommunityFollowers()
+      .then((res) => {
+        if (active && res.followers.length > 0) {
+          setFollowers(res.followers);
+        }
+      })
+      .catch(() => undefined);
 
     const handleCommunitySync = () => setFollowers(getCommunityState().followers);
     window.addEventListener(STUDIO_WORKSPACE_EVENT, handleCommunitySync);

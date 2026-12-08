@@ -186,6 +186,48 @@ export interface CommunityFeedDto {
   auto_followed_creator_ids: string[];
 }
 
+export interface CommunityFollowersDto {
+  followers: CommunityFollowerDto[];
+  followers_count: number;
+}
+
+export interface StudioTeamMemberApiDto {
+  id: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  role: 'coordinator' | 'admin' | 'creator' | 'customer';
+  status: 'active' | 'pending' | 'suspended';
+  joined: string;
+  avatar_url?: string | null;
+}
+
+export interface StudioTeamMemberCreateApiResponse {
+  member: StudioTeamMemberApiDto;
+  invite_url: string;
+}
+
+export interface ProjectSettingsApiDto {
+  project_id: string;
+  privacy_level: 'Private' | 'Team Only' | 'Client & Team Only' | 'Password Protected' | 'Public';
+  access_password: string;
+  expiration_date: string;
+  disable_screenshots: boolean;
+  enable_watermarks: boolean;
+  allow_downloads: boolean;
+  download_quality: 'Original High-Res' | 'Web-Optimized (2K)' | 'Both';
+  pin_protected: boolean;
+  pin_code: string;
+  allow_commenting: boolean;
+  allow_proofing_notes: boolean;
+  require_client_auth: boolean;
+  allow_sharing: boolean;
+  allow_guest_reshare: boolean;
+  show_social_share: boolean;
+  assigned_team_member_ids: string[];
+}
+
 export interface CreatorBriefingDto {
   headline: string;
   summary_text: string;
@@ -488,5 +530,56 @@ export function resolveComment(commentId: string) {
 export function reopenComment(commentId: string) {
   return apiFetch<ProjectCommentDto>(`/comments/${encodeURIComponent(commentId)}/reopen`, {
     method: 'POST',
+  });
+}
+
+export function getCommunityFollowers() {
+  return apiFetch<CommunityFollowersDto>('/community/followers');
+}
+
+export function listCreatorTeamMembers() {
+  return apiFetch<StudioTeamMemberApiDto[]>('/creators/me/team');
+}
+
+export function createCreatorTeamMember(payload: {
+  first_name: string;
+  last_name: string;
+  email: string;
+  role: 'coordinator' | 'admin' | 'creator' | 'customer';
+}) {
+  return apiFetch<StudioTeamMemberCreateApiResponse>('/creators/me/team', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCreatorTeamMember(
+  memberId: string,
+  payload: {
+    role?: 'coordinator' | 'admin' | 'creator' | 'customer';
+    status?: 'active' | 'pending' | 'suspended';
+  },
+) {
+  return apiFetch<StudioTeamMemberApiDto>(`/creators/me/team/${encodeURIComponent(memberId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listAllProjectSettings() {
+  return apiFetch<ProjectSettingsApiDto[]>('/projects/settings/all');
+}
+
+export function getProjectSettings(projectId: string) {
+  return apiFetch<ProjectSettingsApiDto>(`/projects/${encodeURIComponent(projectId)}/settings`);
+}
+
+export function updateProjectSettings(
+  projectId: string,
+  payload: Omit<ProjectSettingsApiDto, 'project_id'>,
+) {
+  return apiFetch<ProjectSettingsApiDto>(`/projects/${encodeURIComponent(projectId)}/settings`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
   });
 }
