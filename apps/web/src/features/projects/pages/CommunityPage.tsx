@@ -186,7 +186,6 @@ export default function CommunityPage() {
   const [activeCategory, setActiveCategory] = useState<CommunityCategoryFilter>('videos');
   const [selectedCreatorFilter, setSelectedCreatorFilter] = useState<string | null>(null);
   const [nearbyLocationActive, setNearbyLocationActive] = useState(false);
-  const [studioLocationLabel, setStudioLocationLabel] = useState('London, UK');
   const [showAllCreatorsModal, setShowAllCreatorsModal] = useState(false);
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
   const [isFollowersModalOpen, setIsFollowersModalOpen] = useState(false);
@@ -290,10 +289,8 @@ export default function CommunityPage() {
     const nextState = !nearbyLocationActive;
     setNearbyLocationActive(nextState);
     if (nextState) {
-      setStudioLocationLabel('London, UK • Within 15 km');
       showToast('GPS Location active: Prioritizing verified creators & shoots near London, UK.');
     } else {
-      setStudioLocationLabel('London, UK');
       showToast('Showing global Cabmora Community feed.');
     }
   };
@@ -512,67 +509,6 @@ export default function CommunityPage() {
                         <p className="text-[12px] italic text-canvas/75 tracking-wide">
                           Connect • Collaborate • Grow
                         </p>
-                      </div>
-
-                      {/* Top-Center: Circular Double-Gold Ring Cabmora Media Studio Medallion */}
-                      <div className="flex flex-col items-center">
-                        <div className="relative">
-                          {/* Outer glowing gold ring */}
-                          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shadow-xl">
-                            <div className="w-full h-full rounded-full bg-canvas text-forest flex flex-col items-center justify-center border-2 border-forest p-2 text-center">
-                              <span className="font-serif font-black text-[22px] leading-none text-forest tracking-tight">
-                                CM
-                              </span>
-                              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.16em] text-forest mt-1">
-                                CABMORA
-                              </span>
-                              <span className="text-[7.5px] font-bold uppercase tracking-[0.2em] text-gold-deep">
-                                MEDIA
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Top-Right Notification Bell Badge on Medallion */}
-                          <button
-                            type="button"
-                            onClick={() => setIsNotificationsModalOpen(true)}
-                            title="View Studio Collaboration Desk & Requests"
-                            className="absolute -top-1 -right-1 w-8 h-8 rounded-full bg-danger text-white border-2 border-forest-dark flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 transition-transform"
-                          >
-                            <Bell size={14} className="fill-white" />
-                            {pendingCollaborationsCount > 0 && (
-                              <span className="sr-only">
-                                {pendingCollaborationsCount} pending requests
-                              </span>
-                            )}
-                          </button>
-
-                          {/* Bottom-Right Verified Badge on Medallion */}
-                          <div
-                            title="Verified Cabmora Studio"
-                            className="absolute bottom-1 right-0 w-7 h-7 rounded-full bg-gold text-ink border-2 border-forest-dark flex items-center justify-center shadow-md"
-                          >
-                            <CheckCircle2 size={15} />
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setStudioLocationLabel((prev) =>
-                              prev.includes('London') ? 'Lagos, Nigeria' : 'London, UK',
-                            )
-                          }
-                          className="mt-2.5 inline-flex items-center gap-1 text-[14px] font-semibold text-white hover:text-gold transition-colors cursor-pointer"
-                        >
-                          <span>Cabmora Media Ltd</span>
-                          <ChevronDown size={14} className="text-gold" />
-                        </button>
-
-                        <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest-light/90 border border-gold/30 text-[11.5px] text-canvas/90 font-medium">
-                          <MapPin size={11} className="text-gold" />
-                          <span>{studioLocationLabel}</span>
-                        </div>
                       </div>
 
                       {/* Top-Right: Search Circle & Book / Collaborate Circle Buttons */}
