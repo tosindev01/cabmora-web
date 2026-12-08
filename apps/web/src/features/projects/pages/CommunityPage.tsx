@@ -23,10 +23,7 @@ import {
   BookOpen,
   ChevronDown,
   Smile,
-  Home,
-  Compass,
   Plus,
-  UserCheck,
   ArrowRight,
   Clapperboard,
 } from 'lucide-react';
@@ -52,7 +49,6 @@ import {
 } from '@/shared/collaboration/studioWorkspaceStore';
 
 type CommunityCategoryFilter = 'all' | 'videos' | 'photos' | 'creators' | 'jobs' | 'collaborate';
-type BottomNavTab = 'home' | 'explore' | 'activity' | 'profile';
 
 interface NearbyCreatorProfile {
   id: string;
@@ -188,7 +184,6 @@ export default function CommunityPage() {
   // Reference UI Interactive Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<CommunityCategoryFilter>('videos');
-  const [activeBottomTab, setActiveBottomTab] = useState<BottomNavTab>('home');
   const [selectedCreatorFilter, setSelectedCreatorFilter] = useState<string | null>(null);
   const [nearbyLocationActive, setNearbyLocationActive] = useState(false);
   const [studioLocationLabel, setStudioLocationLabel] = useState('London, UK');
@@ -1082,100 +1077,6 @@ export default function CommunityPage() {
                         );
                       })
                     )}
-                  </div>
-
-                  {/* 6. BOTTOM APP NAVIGATION DOCK (Home | Explore | + Post | Activity | Profile) */}
-                  <div className="sticky bottom-0 z-20 px-6 py-3 bg-forest border-t border-gold/25 flex items-center justify-around">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveBottomTab('home');
-                        setSelectedCreatorFilter(null);
-                        setActiveCategory('all');
-                      }}
-                      className={`flex flex-col items-center gap-1 text-[11.5px] font-semibold pb-1 border-b-2 transition-colors cursor-pointer ${
-                        activeBottomTab === 'home'
-                          ? 'text-gold border-gold'
-                          : 'text-canvas/65 border-transparent hover:text-white'
-                      }`}
-                    >
-                      <Home size={19} />
-                      <span>Home</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveBottomTab('explore');
-                        setShowAllCreatorsModal(true);
-                      }}
-                      className={`flex flex-col items-center gap-1 text-[11.5px] font-semibold pb-1 border-b-2 transition-colors cursor-pointer ${
-                        activeBottomTab === 'explore'
-                          ? 'text-gold border-gold'
-                          : 'text-canvas/65 border-transparent hover:text-white'
-                      }`}
-                    >
-                      <Compass size={19} />
-                      <span>Explore</span>
-                    </button>
-
-                    {/* Center Raised Gold + Post Button */}
-                    <div className="flex flex-col items-center -mt-7">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isClientViewer) {
-                            const firstPost = feed.posts[0];
-                            if (firstPost) setCollabTargetPost(firstPost);
-                          } else {
-                            setIsShareModalOpen(true);
-                          }
-                        }}
-                        className="w-13 h-13 rounded-full bg-gold hover:bg-gold-dark text-ink shadow-xl border-4 border-forest-dark flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
-                      >
-                        <Plus size={24} strokeWidth={2.5} />
-                      </button>
-                      <span className="text-[11px] font-semibold text-canvas/85 mt-1">
-                        {isClientViewer ? 'Book' : 'Post'}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveBottomTab('activity');
-                        setIsNotificationsModalOpen(true);
-                      }}
-                      className={`relative flex flex-col items-center gap-1 text-[11.5px] font-semibold pb-1 border-b-2 transition-colors cursor-pointer ${
-                        activeBottomTab === 'activity'
-                          ? 'text-gold border-gold'
-                          : 'text-canvas/65 border-transparent hover:text-white'
-                      }`}
-                    >
-                      <div className="relative">
-                        <Bell size={19} />
-                        <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center">
-                          {pendingCollaborationsCount || feed.collaborations.length}
-                        </span>
-                      </div>
-                      <span>Activity</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveBottomTab('profile');
-                        setIsFollowersModalOpen(true);
-                      }}
-                      className={`flex flex-col items-center gap-1 text-[11.5px] font-semibold pb-1 border-b-2 transition-colors cursor-pointer ${
-                        activeBottomTab === 'profile'
-                          ? 'text-gold border-gold'
-                          : 'text-canvas/65 border-transparent hover:text-white'
-                      }`}
-                    >
-                      <UserCheck size={19} />
-                      <span>Profile</span>
-                    </button>
                   </div>
                 </div>
               </div>
