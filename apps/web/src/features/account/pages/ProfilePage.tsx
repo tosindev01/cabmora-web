@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, ChangeEvent, FormEvent } from 'react';
+import { useState, useRef, useEffect, useCallback, ChangeEvent, FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useAuth } from '@/shared/auth';
 import { AvatarField } from '@/shared/account/components/AvatarField';
@@ -24,12 +25,22 @@ import {
   LayoutTemplate,
   Inbox,
   Calendar,
-  MapPin,
+  Phone,
   Users,
+  ArrowRight,
+  Plus,
 } from 'lucide-react';
 import { PortalShell, PortalTopbar } from '@/shared/portal';
-import { accountApi, ApiError, collaborationApi } from '@cabmora/api-client';
-import { Modal } from '@cabmora/ui';
+import {
+  accountApi,
+  ApiError,
+  collaborationApi,
+  creatorEnquiriesApi,
+  type CreatorEnquiry,
+  type CreatorEnquiryStatus,
+} from '@cabmora/api-client';
+import { Modal, Select } from '@cabmora/ui';
+import { SendInquiryForm } from '@/shared/enquiry';
 import {
   STUDIO_WORKSPACE_EVENT,
   getCommunityState,
@@ -44,15 +55,21 @@ import {
   DEFAULT_STUDIO_PROFILE,
   loadCreatorStudioProfile,
   saveCreatorStudioProfile,
-  loadCreatorBookings,
-  updateCreatorBookingStatus,
-  type CreatorBookingRequestDto,
   type CreatorPortfolioItemDto,
   type CreatorStudioProfileDto,
   type LandingConfigDto,
 } from '@/features/account/data';
 import { LandingPageBuilder } from '@/features/account/components/LandingPageBuilder';
 import { CreatorLandingRenderer } from '@/features/account/components/CreatorLandingRenderer';
+
+const PROFILE_ENQUIRY_STATUS_LABEL: Record<CreatorEnquiryStatus, string> = {
+  new: 'New',
+  contacted: 'Contacted',
+  consultation_booked: 'Call booked',
+  quoted: 'Quoted',
+  won: 'Won',
+  lost: 'Lost',
+};
 
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<
@@ -133,9 +150,18 @@ export default function ProfilePage() {
   const [landingConfig, setLandingConfig] = useState<LandingConfigDto>(DEFAULT_LANDING_CONFIG);
   const [portfolioItems, setPortfolioItems] =
     useState<CreatorPortfolioItemDto[]>(DEFAULT_PORTFOLIO_ITEMS);
-  const [bookings, setBookings] = useState<CreatorBookingRequestDto[]>([]);
+  const [bookings, setBookings] = useState<CreatorEnquiry[]>([]);
 
   const coverInputRef = useRef<HTMLInputElement>(null);
+
+  const refreshEnquiries = useCallback(async () => {
+    try {
+      const res = await creatorEnquiriesApi.listEnquiries({ limit: 50, offset: 0 });
+      setBookings(res.items);
+    } catch {
+      // Leave previous list if offline
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -184,9 +210,7 @@ export default function ProfilePage() {
       );
     });
 
-    loadCreatorBookings().then((rows) => {
-      if (active) setBookings(rows);
-    });
+    void refreshEnquiries();
 
     collaborationApi
       .getCommunityFollowers()
@@ -204,7 +228,7 @@ export default function ProfilePage() {
       active = false;
       window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleCommunitySync);
     };
-  }, []);
+  }, [refreshEnquiries]);
 
   const buildStudioPayload = (): CreatorStudioProfileDto => ({
     slug: business.handle || 'sarah-cabmora',
@@ -280,11 +304,15 @@ export default function ProfilePage() {
 
   const handleBookingStatusChange = async (
     bookingId: string,
-    status: CreatorBookingRequestDto['status'],
+    status: CreatorEnquiryStatus,
   ) => {
-    const updated = await updateCreatorBookingStatus(bookingId, status);
-    setBookings(updated);
-    triggerToast(`Booking marked as ${status}.`);
+    try {
+      const updated = await creatorEnquiriesApi.updateEnquiry(bookingId, { status });
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? updated : b)));
+      triggerToast(`Booking marked as ${PROFILE_ENQUIRY_STATUS_LABEL[status]}.`);
+    } catch (err) {
+      triggerToast(err instanceof ApiError ? err.message : 'Could not update booking status.');
+    }
   };
 
   /* This used to validate the three boxes, clear them, and announce "Account
@@ -1096,109 +1124,169 @@ export default function ProfilePage() {
                 </div>
               )}
 
-              {/* TAB: CLIENT BOOKINGS INBOX */}
+              {/* TAB: CLIENT BOOKINGS INBOX & MAKE ENQUIRY FORM */}
               {activeTab === 'bookings' && (
-                <div className="space-y-6 animate-in fade-in duration-300">
+                <div className="space-y-8 animate-in fade-in duration-300">
                   <div className="bg-panel-900 border border-canvas/10 rounded-2xl p-6 lg:p-8 space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-canvas/10 pb-4">
                       <div>
                         <div className="text-[11px] uppercase tracking-[0.12em] text-gold font-bold">
-                          Incoming Commissions
+                          Incoming Enquiries
                         </div>
                         <h3 className="font-serif text-[20px] text-white">
-                          Client Booking Applications ({bookings.length})
+                          Client Bookings ({bookings.length})
                         </h3>
                       </div>
-                      <a
-                        href={`/creators/${business.handle}#creator-booking-section`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-4 py-2 rounded-xl bg-panel-800 border border-canvas/15 text-[12px] text-gold hover:border-gold flex items-center gap-2"
-                      >
-                        <span>View Live Booking Form</span>
-                        <ExternalLink size={14} />
-                      </a>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <a
+                          href="#profile-send-inquiry"
+                          className="px-4 py-2 rounded-xl bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark transition-colors flex items-center gap-1.5"
+                        >
+                          <Plus size={14} />
+                          <span>Send an Inquiry</span>
+                        </a>
+                        <Link
+                          to="/bookings"
+                          className="px-4 py-2 rounded-xl bg-panel-800 border border-canvas/15 text-[12px] text-canvas hover:border-gold hover:text-gold transition-colors flex items-center gap-1.5"
+                        >
+                          <span>Full Pipeline</span>
+                          <ArrowRight size={14} />
+                        </Link>
+                        <a
+                          href={`/creators/${business.handle}#creator-booking-section`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2 rounded-xl bg-panel-800 border border-canvas/15 text-[12px] text-gold hover:border-gold flex items-center gap-2"
+                        >
+                          <span>View Live Booking Form</span>
+                          <ExternalLink size={14} />
+                        </a>
+                      </div>
                     </div>
 
                     {bookings.length === 0 ? (
                       <div className="py-12 text-center text-canvas/50 text-[13.5px]">
-                        No booking requests yet. Share your landing page link to start receiving
-                        client applications.
+                        No client enquiries yet. Share your landing page link or submit a booking
+                        using the form below.
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {bookings.map((bk) => (
-                          <div
-                            key={bk.id}
-                            className="p-5 rounded-2xl bg-panel-800 border border-canvas/10 space-y-3"
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-4">
-                              <div>
-                                <div className="flex items-center gap-2.5">
-                                  <h4 className="font-serif text-[18px] font-bold text-white">
-                                    {bk.client_name}
-                                  </h4>
-                                  {bk.company_or_brand && (
-                                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-canvas/10 text-canvas/80">
-                                      {bk.company_or_brand}
-                                    </span>
-                                  )}
+                        {bookings.map((bk) => {
+                          const options: CreatorEnquiryStatus[] = [
+                            bk.status,
+                            ...bk.allowed_next_statuses,
+                          ];
+                          return (
+                            <div
+                              key={bk.id}
+                              className="p-5 rounded-2xl bg-panel-800 border border-canvas/10 space-y-3"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-4">
+                                <div>
+                                  <div className="flex items-center gap-2.5 flex-wrap">
+                                    <Link
+                                      to={`/bookings/${bk.id}`}
+                                      className="font-serif text-[18px] font-bold text-white hover:text-gold transition-colors"
+                                    >
+                                      {bk.full_name}
+                                    </Link>
+                                    {bk.event_type && (
+                                      <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/25">
+                                        {bk.event_type}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[12px] text-canvas/60 mt-1 flex flex-wrap items-center gap-3">
+                                    <span>{bk.email}</span>
+                                    {bk.phone && (
+                                      <span className="inline-flex items-center gap-1">
+                                        <Phone size={11} className="text-gold" />
+                                        {bk.phone}
+                                      </span>
+                                    )}
+                                    {bk.whatsapp && bk.whatsapp !== bk.phone && (
+                                      <span>• WhatsApp: {bk.whatsapp}</span>
+                                    )}
+                                  </div>
                                 </div>
-                                <div className="text-[12px] text-canvas/60 mt-1 flex flex-wrap items-center gap-3">
-                                  <span>{bk.client_email}</span>
-                                  {bk.client_phone && <span>• {bk.client_phone}</span>}
-                                  {bk.service_title && (
-                                    <span className="text-gold font-medium">
-                                      • {bk.service_title}
-                                    </span>
-                                  )}
+
+                                <div className="flex items-center gap-2.5">
+                                  <Select
+                                    value={bk.status}
+                                    disabled={bk.allowed_next_statuses.length === 0}
+                                    onChange={(e) =>
+                                      void handleBookingStatusChange(
+                                        bk.id,
+                                        e.target.value as CreatorEnquiryStatus,
+                                      )
+                                    }
+                                    chevronInset="sm"
+                                    chevronClassName="text-gold"
+                                    className="bg-panel-900 border border-gold/30 rounded-xl pl-3 pr-8 py-1.5 text-[12px] font-semibold text-gold outline-none disabled:opacity-60"
+                                  >
+                                    {options.map((s) => (
+                                      <option key={s} value={s} className="bg-panel-900 text-canvas">
+                                        {PROFILE_ENQUIRY_STATUS_LABEL[s]}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                  <Link
+                                    to={`/bookings/${bk.id}`}
+                                    className="px-3 py-1.5 rounded-xl bg-panel-900 border border-canvas/15 text-[12px] text-canvas/80 hover:border-gold hover:text-gold transition-colors inline-flex items-center gap-1"
+                                  >
+                                    <span>Manage</span>
+                                    <ArrowRight size={12} />
+                                  </Link>
                                 </div>
                               </div>
 
-                              <select
-                                value={bk.status}
-                                onChange={(e) =>
-                                  void handleBookingStatusChange(
-                                    bk.id,
-                                    e.target.value as CreatorBookingRequestDto['status'],
-                                  )
-                                }
-                                className="bg-panel-900 border border-gold/30 rounded-xl px-3 py-1.5 text-[12px] font-semibold text-gold outline-none"
-                              >
-                                <option value="new">New Inquiry</option>
-                                <option value="contacted">Contacted</option>
-                                <option value="booked">Booked</option>
-                                <option value="archived">Archived</option>
-                              </select>
-                            </div>
+                              <p className="text-[13px] text-canvas/85 leading-relaxed bg-panel-900/70 p-3.5 rounded-xl border border-canvas/5 whitespace-pre-line">
+                                {bk.message}
+                              </p>
 
-                            <p className="text-[13px] text-canvas/85 leading-relaxed bg-panel-900/70 p-3.5 rounded-xl border border-canvas/5">
-                              {bk.project_brief}
-                            </p>
-
-                            <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-canvas/55">
-                              {bk.preferred_date && (
-                                <span className="flex items-center gap-1.5">
-                                  <Calendar size={12} className="text-gold" />
-                                  {bk.preferred_date}
+                              <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-canvas/55">
+                                {bk.event_date && (
+                                  <span className="flex items-center gap-1.5">
+                                    <Calendar size={12} className="text-gold" />
+                                    Event:{' '}
+                                    {new Date(bk.event_date).toLocaleDateString('en-GB', {
+                                      day: 'numeric',
+                                      month: 'short',
+                                      year: 'numeric',
+                                    })}
+                                  </span>
+                                )}
+                                <span>
+                                  Received{' '}
+                                  {new Date(bk.created_at).toLocaleDateString('en-GB', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  })}
                                 </span>
-                              )}
-                              {bk.location && (
-                                <span className="flex items-center gap-1.5">
-                                  <MapPin size={12} className="text-gold" />
-                                  {bk.location}
-                                </span>
-                              )}
-                              {bk.budget_range && (
-                                <span className="text-gold font-semibold">
-                                  Budget: {bk.budget_range}
-                                </span>
-                              )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
+                  </div>
+
+                  {/* Unified Make Enquiry / Client Booking Form */}
+                  <div
+                    id="profile-send-inquiry"
+                    className="bg-panel-900 border border-canvas/10 rounded-2xl p-6 lg:p-8"
+                  >
+                    <SendInquiryForm
+                      tone="dark"
+                      studioName={business.studioName}
+                      idPrefix="profile-inquiry"
+                      bare
+                      onSubmitted={() => {
+                        void refreshEnquiries();
+                        triggerToast('Inquiry received and added to Client Bookings!');
+                      }}
+                    />
                   </div>
                 </div>
               )}

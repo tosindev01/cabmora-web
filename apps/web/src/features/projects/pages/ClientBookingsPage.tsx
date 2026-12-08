@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck, ChevronLeft, ChevronRight, Inbox, Search, UserX } from 'lucide-react';
+import { CalendarCheck, ChevronLeft, ChevronRight, Inbox, Plus, Search, UserX } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ApiError,
@@ -7,9 +7,10 @@ import {
   type CreatorEnquiry,
   type CreatorEnquiryStatus,
 } from '@cabmora/api-client';
-import { Select } from '@cabmora/ui';
+import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
+import { SendInquiryForm } from '@/shared/enquiry';
 import {
   ENQUIRY_STATUS_LABEL,
   ENQUIRY_STATUS_PILL,
@@ -38,6 +39,7 @@ export default function ClientBookingsPage() {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -111,17 +113,27 @@ export default function ClientBookingsPage() {
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
             <div className="max-w-[1320px] mx-auto space-y-6">
-              <div className="border-b border-ink/10 pb-4">
-                <div className="flex items-center gap-3 mb-2">
-                  <span className="w-6 h-px bg-gold" />
-                  <span className="text-[11.5px] tracking-[0.3em] uppercase text-gold font-medium">
-                    Studio Pipeline
-                  </span>
+              <div className="border-b border-ink/10 pb-4 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="w-6 h-px bg-gold" />
+                    <span className="text-[11.5px] tracking-[0.3em] uppercase text-gold font-medium">
+                      Studio Pipeline
+                    </span>
+                  </div>
+                  <h1 className="font-serif text-[32px] leading-tight text-ink">Enquiries</h1>
+                  <p className="text-ink/55 text-[15.5px] font-light mt-1">
+                    Work leads from first contact through to a booked project.
+                  </p>
                 </div>
-                <h1 className="font-serif text-[32px] leading-tight text-ink">Enquiries</h1>
-                <p className="text-ink/55 text-[15.5px] font-light mt-1">
-                  Work leads from first contact through to a booked project.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setInquiryModalOpen(true)}
+                  className="bg-ink text-canvas px-5 py-2.5 rounded-lg text-[12px] tracking-[0.14em] uppercase font-semibold hover:bg-gold hover:text-ink transition-colors flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus size={15} />
+                  <span>Send an Inquiry</span>
+                </button>
               </div>
 
               {error && (
@@ -341,6 +353,24 @@ export default function ClientBookingsPage() {
               </div>
             </div>
           </main>
+
+          <Modal
+            open={inquiryModalOpen}
+            onOpenChange={setInquiryModalOpen}
+            title="Send an Inquiry"
+            description="Log a new client booking inquiry directly into your studio pipeline."
+            size="lg"
+          >
+            <SendInquiryForm
+              tone="light"
+              idPrefix="dashboard-inquiry"
+              bare
+              hideHeading
+              onSubmitted={() => {
+                void load();
+              }}
+            />
+          </Modal>
         </>
       )}
     </PortalShell>

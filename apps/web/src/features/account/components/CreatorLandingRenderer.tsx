@@ -1,4 +1,4 @@
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Camera,
   Film,
@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   Play,
   Check,
-  CheckCircle2,
   Star,
   Calendar,
   Mail,
@@ -23,7 +22,6 @@ import {
   ChevronRight,
   Layers,
   Clock,
-  Send,
   X,
   Users,
 } from 'lucide-react';
@@ -32,13 +30,12 @@ import { collaborationApi, type CommunityFollowerDto } from '@cabmora/api-client
 import {
   type CreatorStudioProfileDto,
   type CreatorPortfolioItemDto,
-  type CreatorBookingSubmission,
   LANDING_THEME_PRESETS,
   LANDING_ACCENT_TOKENS,
-  submitPublicCreatorBooking,
 } from '@/features/account/data';
 import { FormattedHeadline, RichTextDisplay } from '@/features/account/components/RichTextEditor';
 import { getCommunityState } from '@/shared/collaboration/studioWorkspaceStore';
+import { SendInquiryForm, inferInquirySubject } from '@/shared/enquiry';
 
 interface CreatorLandingRendererProps {
   profile: CreatorStudioProfileDto;
@@ -82,21 +79,9 @@ export function CreatorLandingRenderer({
   const [openFaqId, setOpenFaqId] = useState<string | null>(cfg.faqs[0]?.id ?? null);
   const [copiedShareUrl, setCopiedShareUrl] = useState(false);
 
-  // Booking form state
-  const [clientName, setClientName] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
-  const [companyOrBrand, setCompanyOrBrand] = useState('');
-  const [selectedService, setSelectedService] = useState(
-    cfg.services.find((s) => s.featured)?.title ?? cfg.services[0]?.title ?? 'Custom Commission',
-  );
-  const [eventType, setEventType] = useState(profile.categories[0] ?? 'Editorial & Commercial');
-  const [preferredDate, setPreferredDate] = useState('');
-  const [shootLocation, setShootLocation] = useState(profile.city || '');
-  const [budgetRange, setBudgetRange] = useState('$5,000 – $10,000');
-  const [projectBrief, setProjectBrief] = useState('');
-  const [submittingBooking, setSubmittingBooking] = useState(false);
-  const [bookingConfirmedId, setBookingConfirmedId] = useState<string | null>(null);
+  // Pre-fill context for the unified Send an Inquiry form
+  const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
+  const [prefilledSubject, setPrefilledSubject] = useState<string>('');
 
   const allCategories = [
     'All',
@@ -112,7 +97,9 @@ export function CreatorLandingRenderer({
     .sort((a, b) => Number(b.featured) - Number(a.featured) || a.sort_order - b.sort_order);
 
   const handleSelectPackageForBooking = (serviceTitle: string) => {
-    setSelectedService(serviceTitle);
+    setSelectedPackage(serviceTitle);
+    const inferred = inferInquirySubject(serviceTitle);
+    if (inferred) setPrefilledSubject(inferred);
     const el = document.getElementById('creator-booking-section');
     el?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -122,30 +109,6 @@ export function CreatorLandingRenderer({
     navigator.clipboard.writeText(shareUrl);
     setCopiedShareUrl(true);
     setTimeout(() => setCopiedShareUrl(false), 2500);
-  };
-
-  const handleBookingSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!clientName.trim() || !clientEmail.trim() || !projectBrief.trim()) return;
-    setSubmittingBooking(true);
-    try {
-      const submission: CreatorBookingSubmission = {
-        client_name: clientName.trim(),
-        client_email: clientEmail.trim(),
-        client_phone: clientPhone.trim(),
-        company_or_brand: companyOrBrand.trim(),
-        service_title: selectedService,
-        event_type: eventType,
-        preferred_date: preferredDate,
-        location: shootLocation.trim(),
-        budget_range: budgetRange,
-        project_brief: projectBrief.trim(),
-      };
-      const created = await submitPublicCreatorBooking(profile.slug, submission);
-      setBookingConfirmedId(created.id);
-    } finally {
-      setSubmittingBooking(false);
-    }
   };
 
   const openLightbox = (item: CreatorPortfolioItemDto) => {
@@ -1095,203 +1058,19 @@ export function CreatorLandingRenderer({
                 </div>
               </div>
 
-              {/* Right Interactive Booking Form */}
+              {/* Right Interactive Booking Form (unified Send an Inquiry form) */}
               <div
                 className={`lg:col-span-7 p-7 sm:p-10 rounded-3xl border ${theme.cardBorder} ${theme.cardBg} shadow-2xl`}
               >
-                {bookingConfirmedId ? (
-                  <div className="py-10 text-center space-y-5">
-                    <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
-                      <CheckCircle2 size={32} />
-                    </div>
-                    <h3 className={`${headingFontClass} text-[28px] font-bold`}>
-                      Commission Request Received
-                    </h3>
-                    <p className={`text-[14px] max-w-md mx-auto ${theme.mutedText}`}>
-                      Thank you, <strong>{clientName}</strong>. Your inquiry for{' '}
-                      <strong>{selectedService}</strong> has been logged directly with{' '}
-                      <strong>{profile.studio_name}</strong> (Ref: <code>{bookingConfirmedId}</code>
-                      ).
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBookingConfirmedId(null);
-                        setProjectBrief('');
-                      }}
-                      className={`px-6 py-3 rounded-xl text-[13px] font-semibold ${accent.buttonClass}`}
-                    >
-                      Submit Another Inquiry
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleBookingSubmit} className="space-y-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Your Full Name *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={clientName}
-                          onChange={(e) => setClientName(e.target.value)}
-                          placeholder="e.g. Clara Vance"
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Email Address *
-                        </label>
-                        <input
-                          type="email"
-                          required
-                          value={clientEmail}
-                          onChange={(e) => setClientEmail(e.target.value)}
-                          placeholder="clara@company.com"
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Phone / WhatsApp
-                        </label>
-                        <input
-                          type="text"
-                          value={clientPhone}
-                          onChange={(e) => setClientPhone(e.target.value)}
-                          placeholder="+1 (555) 000-0000"
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Brand / Agency / Couple Name
-                        </label>
-                        <input
-                          type="text"
-                          value={companyOrBrand}
-                          onChange={(e) => setCompanyOrBrand(e.target.value)}
-                          placeholder="Maison Verve / Private"
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Selected Service Package
-                        </label>
-                        <select
-                          value={selectedService}
-                          onChange={(e) => setSelectedService(e.target.value)}
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        >
-                          {cfg.services.map((svc) => (
-                            <option key={svc.id} value={svc.title}>
-                              {svc.title} ({svc.price_label})
-                            </option>
-                          ))}
-                          <option value="Custom Bespoke Production">
-                            Custom Bespoke Production
-                          </option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Shoot Category / Discipline
-                        </label>
-                        <select
-                          value={eventType}
-                          onChange={(e) => setEventType(e.target.value)}
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        >
-                          {profile.categories.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                          <option value="Commercial & Editorial">Commercial & Editorial</option>
-                          <option value="Destination Wedding">Destination Wedding</option>
-                          <option value="4K Cinema & Motion">4K Cinema & Motion</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Preferred Shoot Date
-                        </label>
-                        <input
-                          type="date"
-                          value={preferredDate}
-                          onChange={(e) => setPreferredDate(e.target.value)}
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                          Estimated Production Budget
-                        </label>
-                        <select
-                          value={budgetRange}
-                          onChange={(e) => setBudgetRange(e.target.value)}
-                          className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                        >
-                          <option value="$1,500 – $3,000">$1,500 – $3,000</option>
-                          <option value="$3,000 – $5,000">$3,000 – $5,000</option>
-                          <option value="$5,000 – $10,000">$5,000 – $10,000</option>
-                          <option value="$10,000 – $25,000">$10,000 – $25,000</option>
-                          <option value="$25,000+">$25,000+ Full Campaign</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                        Shoot Location / City
-                      </label>
-                      <input
-                        type="text"
-                        value={shootLocation}
-                        onChange={(e) => setShootLocation(e.target.value)}
-                        placeholder="e.g. London, New York, Lake Como..."
-                        className={`w-full rounded-xl px-4 py-3 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className={`block text-[12px] font-medium mb-2 ${theme.mutedText}`}>
-                        Project Vision, Moodboard Links & Deliverables *
-                      </label>
-                      <textarea
-                        rows={4}
-                        required
-                        value={projectBrief}
-                        onChange={(e) => setProjectBrief(e.target.value)}
-                        placeholder="Tell us about your creative concept, timeline, locations, and desired photo/video deliverables..."
-                        className={`w-full rounded-xl p-4 text-[14px] border outline-none transition-colors ${theme.inputBg} ${theme.inputBorder}`}
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submittingBooking}
-                      className={`w-full py-4 rounded-xl text-[14px] font-semibold transition-all shadow-xl flex items-center justify-center gap-2 ${accent.buttonClass}`}
-                    >
-                      <Send size={16} />
-                      <span>
-                        {submittingBooking
-                          ? 'Sending Application…'
-                          : 'Submit Commission Application'}
-                      </span>
-                    </button>
-                  </form>
-                )}
+                <SendInquiryForm
+                  tone={theme.isDark ? 'dark' : 'light'}
+                  studioName={profile.studio_name}
+                  selectedPackage={selectedPackage}
+                  onClearPackage={() => setSelectedPackage(null)}
+                  initialSubject={prefilledSubject}
+                  idPrefix={isPreview ? 'preview-inquiry' : 'creator-landing'}
+                  bare
+                />
               </div>
             </div>
           </div>
@@ -1453,7 +1232,7 @@ export function CreatorLandingRenderer({
                   onClick={() => {
                     const cat = activePortfolioItem.category;
                     setActivePortfolioItem(null);
-                    setEventType(cat);
+                    setPrefilledSubject(inferInquirySubject(cat));
                     const el = document.getElementById('creator-booking-section');
                     el?.scrollIntoView({ behavior: 'smooth' });
                   }}
