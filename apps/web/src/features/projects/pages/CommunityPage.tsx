@@ -14,9 +14,7 @@ import {
   Lock,
   Navigation,
   Search,
-  Video,
   Camera,
-  Briefcase,
   Play,
   MoreVertical,
   Bell,
@@ -47,8 +45,6 @@ import {
   shareCompletedProjectToCommunity,
   toggleCommunityPostLike,
 } from '@/shared/collaboration/studioWorkspaceStore';
-
-type CommunityCategoryFilter = 'all' | 'videos' | 'photos' | 'creators' | 'jobs' | 'collaborate';
 
 interface NearbyCreatorProfile {
   id: string;
@@ -183,7 +179,6 @@ export default function CommunityPage() {
 
   // Reference UI Interactive Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<CommunityCategoryFilter>('videos');
   const [selectedCreatorFilter, setSelectedCreatorFilter] = useState<string | null>(null);
   const [nearbyLocationActive, setNearbyLocationActive] = useState(false);
   const [showAllCreatorsModal, setShowAllCreatorsModal] = useState(false);
@@ -273,13 +268,9 @@ export default function CommunityPage() {
         if (!matchesQuery) return false;
       }
 
-      if (activeCategory === 'photos') {
-        return !isVideoPost(post);
-      }
-      // Keep 'videos', 'all', 'creators', 'jobs', 'collaborate' showing rich feed posts
       return true;
     });
-  }, [feed.posts, selectedCreatorFilter, searchQuery, activeCategory]);
+  }, [feed.posts, selectedCreatorFilter, searchQuery]);
 
   const pendingCollaborationsCount = feed.collaborations.filter(
     (c) => c.status === 'pending',
@@ -571,47 +562,7 @@ export default function CommunityPage() {
                       </button>
                     </div>
 
-                    {/* 3. CATEGORY FILTER PILLS: Videos | Photos | Creators | Jobs | Collaborate */}
-                    <div className="mt-4 flex items-center gap-2.5 overflow-x-auto pb-1 no-scrollbar">
-                      {(
-                        [
-                          { id: 'videos', label: 'Videos', icon: Video },
-                          { id: 'photos', label: 'Photos', icon: Camera },
-                          { id: 'creators', label: 'Creators', icon: Users },
-                          { id: 'jobs', label: 'Jobs', icon: Briefcase },
-                          { id: 'collaborate', label: 'Collaborate', icon: Handshake },
-                        ] as const
-                      ).map((tab) => {
-                        const Icon = tab.icon;
-                        const isActive = activeCategory === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveCategory(isActive ? 'all' : tab.id);
-                              if (tab.id === 'creators') {
-                                setShowAllCreatorsModal(true);
-                              } else if (tab.id === 'jobs' && !isClientViewer) {
-                                setIsShareModalOpen(true);
-                              } else if (tab.id === 'collaborate') {
-                                setIsNotificationsModalOpen(true);
-                              }
-                            }}
-                            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[12.5px] font-semibold shrink-0 transition-all cursor-pointer ${
-                              isActive
-                                ? 'bg-gold text-ink shadow-md'
-                                : 'bg-forest-light/70 text-canvas/90 border border-canvas/15 hover:border-gold/50'
-                            }`}
-                          >
-                            <Icon size={15} />
-                            <span>{tab.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* 4. NEARBY CREATORS CAROUSEL */}
+                    {/* 3. NEARBY CREATORS CAROUSEL */}
                     <div className="mt-6">
                       <div className="flex items-center justify-between mb-3.5">
                         <div className="inline-flex items-center gap-2 text-[15px] font-bold text-white">
@@ -722,7 +673,6 @@ export default function CommunityPage() {
                           onClick={() => {
                             setSearchQuery('');
                             setSelectedCreatorFilter(null);
-                            setActiveCategory('all');
                           }}
                           className="px-4 py-2 rounded-xl bg-gold text-ink text-[12.5px] font-semibold cursor-pointer"
                         >
