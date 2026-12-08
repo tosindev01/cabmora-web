@@ -15,10 +15,15 @@ export interface ProjectPermissions {
     pinCode?: string;
   };
   viewing: {
-    accessLevel: 'Public' | 'Password Protected' | 'Client & Team Only' | 'Private';
+    accessLevel: 'Public' | 'Password Protected' | 'Client & Team Only' | 'Team Only' | 'Private';
     password?: string;
     expirationDate?: string;
   };
+  security?: {
+    disableScreenshots: boolean;
+    enableWatermarks: boolean;
+  };
+  assignedTeamMemberIds?: string[];
   commenting: {
     enabled: boolean;
     allowProofingNotes: boolean;
@@ -60,7 +65,7 @@ export const DEFAULT_PROJECT_PERMISSIONS: ProjectPermissions = {
   download: {
     enabled: true,
     quality: 'Original High-Res',
-    requireWatermark: false,
+    requireWatermark: true,
     pinProtected: true,
     pinCode: '4821',
   },
@@ -69,6 +74,11 @@ export const DEFAULT_PROJECT_PERMISSIONS: ProjectPermissions = {
     password: '',
     expirationDate: '',
   },
+  security: {
+    disableScreenshots: true,
+    enableWatermarks: true,
+  },
+  assignedTeamMemberIds: ['tm-1', 'tm-4'],
   commenting: {
     enabled: true,
     allowProofingNotes: true,

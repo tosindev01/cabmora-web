@@ -25,10 +25,16 @@ import {
   Inbox,
   Calendar,
   MapPin,
+  Users,
 } from 'lucide-react';
 import { PortalShell, PortalTopbar } from '@/shared/portal';
 import { accountApi, ApiError } from '@cabmora/api-client';
 import { Modal } from '@cabmora/ui';
+import {
+  STUDIO_WORKSPACE_EVENT,
+  getCommunityState,
+  type CommunityFollowerDto,
+} from '@/shared/collaboration/studioWorkspaceStore';
 import {
   BusinessDetails,
   ContactDetails,
@@ -50,8 +56,11 @@ import { CreatorLandingRenderer } from '@/features/account/components/CreatorLan
 
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<
-    'landing' | 'business' | 'contact' | 'branding' | 'bookings' | 'security'
+    'landing' | 'business' | 'followers' | 'contact' | 'branding' | 'bookings' | 'security'
   >('landing');
+  const [followers, setFollowers] = useState<CommunityFollowerDto[]>(
+    () => getCommunityState().followers,
+  );
 
   /* The signed URL the server returned, not a stock photograph.
   
@@ -179,8 +188,12 @@ export default function ProfilePage() {
       if (active) setBookings(rows);
     });
 
+    const handleCommunitySync = () => setFollowers(getCommunityState().followers);
+    window.addEventListener(STUDIO_WORKSPACE_EVENT, handleCommunitySync);
+
     return () => {
       active = false;
+      window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleCommunitySync);
     };
   }, []);
 
@@ -391,10 +404,22 @@ export default function ProfilePage() {
                         />
                       </div>
 
-                      <p className="text-[13px] text-canvas/60 flex items-center gap-2">
+                      <p className="text-[13px] text-canvas/60 flex flex-wrap items-center gap-2">
                         <span>{business.specialization}</span>
                         <span>•</span>
                         <span className="text-gold font-medium">{contact.city}</span>
+                        <span>•</span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('followers')}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/30 text-gold hover:bg-gold hover:text-ink text-[11.5px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <Users size={12} />
+                          <span>
+                            {followers.length}{' '}
+                            {followers.length === 1 ? 'Follower' : 'Followers'}
+                          </span>
+                        </button>
                       </p>
                     </div>
                   </div>
@@ -454,6 +479,24 @@ export default function ProfilePage() {
                   <Building2 size={16} />
                   Business & Studio Details
                   {activeTab === 'business' && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gold" />
+                  )}
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('followers')}
+                  className={`py-4 text-[13px] font-medium tracking-[0.02em] transition-colors relative flex items-center gap-2 shrink-0 ${
+                    activeTab === 'followers'
+                      ? 'text-gold font-semibold'
+                      : 'text-canvas/50 hover:text-white'
+                  }`}
+                >
+                  <Users size={16} />
+                  Followers
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-gold/20 text-gold border border-gold/30">
+                    {followers.length}
+                  </span>
+                  {activeTab === 'followers' && (
                     <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gold" />
                   )}
                 </button>
@@ -1147,6 +1190,63 @@ export default function ProfilePage() {
                         ))}
                       </div>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: FOLLOWERS (Followers ONLY — who the creator follows is private and never shown publicly) */}
+              {activeTab === 'followers' && (
+                <div className="space-y-6 animate-in fade-in duration-300">
+                  <div className="bg-panel-900 border border-canvas/10 rounded-2xl p-6 lg:p-8 space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-canvas/10 pb-4">
+                      <div>
+                        <div className="text-[11px] uppercase tracking-[0.12em] text-gold font-bold flex items-center gap-1.5">
+                          <Users size={13} /> Studio Audience
+                        </div>
+                        <h3 className="font-serif text-[22px] text-white mt-0.5">
+                          Followers ({followers.length})
+                        </h3>
+                        <p className="text-[12.5px] text-canvas/60 mt-1">
+                          Creators and clients following your profile. For your privacy, who you
+                          follow is never displayed publicly on your profile.
+                        </p>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold/10 border border-gold/30 text-gold text-[11px] font-semibold shrink-0">
+                        <Lock size={12} /> Following List Private
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {followers.map((fol) => (
+                        <div
+                          key={fol.id}
+                          className="p-4 rounded-2xl bg-panel-800 border border-canvas/10 hover:border-gold/40 transition-colors flex items-center gap-3.5"
+                        >
+                          <img
+                            src={fol.avatar}
+                            alt={fol.name}
+                            className="w-12 h-12 rounded-full object-cover border-2 border-gold/40 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-[14px] text-white truncate">
+                                {fol.name}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase shrink-0">
+                                {fol.role}
+                              </span>
+                            </div>
+                            <div className="text-[11.5px] text-canvas/65 truncate">
+                              {fol.handle} • {fol.specialization}
+                            </div>
+                            <div className="text-[10.5px] text-gold/85 mt-1">
+                              Followed {fol.followed_at}
+                              {fol.auto_followed_via_like ? ' • Auto-followed on first like' : ''}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

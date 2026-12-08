@@ -25,6 +25,7 @@ import {
   Clock,
   Send,
   X,
+  Users,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
 import {
@@ -36,6 +37,7 @@ import {
   submitPublicCreatorBooking,
 } from '@/features/account/data';
 import { FormattedHeadline, RichTextDisplay } from '@/features/account/components/RichTextEditor';
+import { getCommunityState } from '@/shared/collaboration/studioWorkspaceStore';
 
 interface CreatorLandingRendererProps {
   profile: CreatorStudioProfileDto;
@@ -49,6 +51,7 @@ export function CreatorLandingRenderer({
   onClosePreview,
 }: CreatorLandingRendererProps) {
   const cfg = profile.landing_config;
+  const publicFollowers = getCommunityState().followers;
   const theme = LANDING_THEME_PRESETS[cfg.theme_preset] ?? LANDING_THEME_PRESETS['noir-gold'];
   const accent = LANDING_ACCENT_TOKENS[cfg.accent_token] ?? LANDING_ACCENT_TOKENS.gold;
   const headingFontClass = cfg.heading_font === 'serif' ? 'font-serif' : 'font-sans tracking-tight';
@@ -202,7 +205,14 @@ export function CreatorLandingRenderer({
                 </span>
                 <ShieldCheck size={16} className={accent.textClass} />
               </div>
-              <span className={`text-[11px] block ${theme.subtleText}`}>{profile.city}</span>
+              <span className={`text-[11px] flex items-center gap-1.5 ${theme.subtleText}`}>
+                <span>{profile.city}</span>
+                <span>•</span>
+                <span className={`font-semibold ${accent.textClass}`}>
+                  {publicFollowers.length}{' '}
+                  {publicFollowers.length === 1 ? 'Follower' : 'Followers'}
+                </span>
+              </span>
             </div>
           </a>
 
@@ -760,6 +770,32 @@ export function CreatorLandingRenderer({
                       <span className="font-semibold mt-0.5 block">
                         {profile.experience_years}+ Years
                       </span>
+                    </div>
+                  </div>
+
+                  {/* Public Followers Summary (Followers only — outgoing following is never shown publicly) */}
+                  <div className="pt-3 border-t border-canvas/10 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex -space-x-2">
+                        {publicFollowers.slice(0, 4).map((fol) => (
+                          <img
+                            key={fol.id}
+                            src={fol.avatar}
+                            alt={fol.name}
+                            className="w-7 h-7 rounded-full object-cover border-2 border-noir"
+                          />
+                        ))}
+                      </div>
+                      <div className="text-[12px]">
+                        <span className="font-semibold flex items-center gap-1">
+                          <Users size={12} className={accent.textClass} />
+                          {publicFollowers.length}{' '}
+                          {publicFollowers.length === 1 ? 'Follower' : 'Followers'}
+                        </span>
+                        <span className={`text-[10.5px] block ${theme.subtleText}`}>
+                          Verified Cabmora audience
+                        </span>
+                      </div>
                     </div>
                   </div>
 

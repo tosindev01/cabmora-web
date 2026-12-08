@@ -198,7 +198,21 @@ export default function CommunityPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Share Completed Job Modal State (The ONLY way to post to Community)
-  const completedProjects = INITIAL_PROJECTS.filter((p) => p.status === 'Completed');
+  const completedProjects = useMemo(() => {
+    let source = INITIAL_PROJECTS;
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('cabmora_studio_projects_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as typeof INITIAL_PROJECTS;
+          if (parsed.length > 0) source = parsed;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return source.filter((p) => p.status === 'Completed');
+  }, []);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [selectedCompletedId, setSelectedCompletedId] = useState<number>(
     completedProjects[0]?.id ?? 4,

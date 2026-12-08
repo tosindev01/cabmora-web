@@ -1854,3 +1854,89 @@ export function updateClientBookingItemStatus(
   void creatorLandingApi.updateMyCreatorBookingStatus(bookingId, status).catch(() => undefined);
   return next;
 }
+
+// ── Studio Team Roster (Shared between Team Management & Project Settings) ──
+
+export type StudioTeamRole = 'coordinator' | 'admin' | 'creator' | 'customer';
+export type StudioTeamStatus = 'active' | 'pending' | 'suspended';
+
+export interface StudioTeamMember {
+  id: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  role: StudioTeamRole;
+  status: StudioTeamStatus;
+  joined: string;
+  avatar_url?: string | null;
+}
+
+export const TEAM_STORAGE_KEY = 'cabmora_creator_team_members_v1';
+
+export const INITIAL_STUDIO_TEAM_MEMBERS: StudioTeamMember[] = [
+  {
+    id: 'tm-1',
+    first_name: 'Blessing',
+    last_name: 'Babade',
+    full_name: 'Blessing Babade',
+    email: 'babadeblessing49@gmail.com',
+    role: 'coordinator',
+    status: 'active',
+    joined: '24 Oct 2026',
+  },
+  {
+    id: 'tm-2',
+    first_name: 'Precious',
+    last_name: 'Oreva',
+    full_name: 'Precious Oreva',
+    email: 'preciousoreva34@gmail.com',
+    role: 'coordinator',
+    status: 'active',
+    joined: '13 Oct 2026',
+  },
+  {
+    id: 'tm-3',
+    first_name: 'Ajayi',
+    last_name: 'Adeoye',
+    full_name: 'Ajayi Adeoye',
+    email: 'clemzivibes@gmail.com',
+    role: 'coordinator',
+    status: 'active',
+    joined: '3 Oct 2026',
+  },
+  {
+    id: 'tm-4',
+    first_name: 'Taiwo',
+    last_name: 'Kehinde',
+    full_name: 'Taiwo Kehinde',
+    email: 'taiwo@cabmora.com',
+    role: 'admin',
+    status: 'active',
+    joined: '2 Sept 2026',
+  },
+];
+
+export function getStudioTeamMembers(): StudioTeamMember[] {
+  if (typeof window === 'undefined') return INITIAL_STUDIO_TEAM_MEMBERS;
+  try {
+    const raw = window.localStorage.getItem(TEAM_STORAGE_KEY);
+    if (!raw) return INITIAL_STUDIO_TEAM_MEMBERS;
+    const parsed = JSON.parse(raw) as StudioTeamMember[];
+    return parsed.length > 0 ? parsed : INITIAL_STUDIO_TEAM_MEMBERS;
+  } catch {
+    return INITIAL_STUDIO_TEAM_MEMBERS;
+  }
+}
+
+export function saveStudioTeamMembers(next: StudioTeamMember[]): StudioTeamMember[] {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(next));
+      notifyUpdate();
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return next;
+}

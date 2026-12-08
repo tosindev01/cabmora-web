@@ -12,66 +12,13 @@ import {
 import { Modal, PersonAvatar, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
-
-type TeamRole = 'coordinator' | 'admin' | 'creator' | 'customer';
-type TeamStatus = 'active' | 'pending' | 'suspended';
-
-interface StudioTeamMember {
-  id: string;
-  first_name: string;
-  last_name: string;
-  full_name: string;
-  email: string;
-  role: TeamRole;
-  status: TeamStatus;
-  joined: string;
-  avatar_url?: string | null;
-}
-
-const TEAM_STORAGE_KEY = 'cabmora_creator_team_members_v1';
-
-const INITIAL_TEAM_MEMBERS: StudioTeamMember[] = [
-  {
-    id: 'tm-1',
-    first_name: 'Blessing',
-    last_name: 'Babade',
-    full_name: 'Blessing Babade',
-    email: 'babadeblessing49@gmail.com',
-    role: 'coordinator',
-    status: 'active',
-    joined: '24 Oct 2026',
-  },
-  {
-    id: 'tm-2',
-    first_name: 'Precious',
-    last_name: 'Oreva',
-    full_name: 'Precious Oreva',
-    email: 'preciousoreva34@gmail.com',
-    role: 'coordinator',
-    status: 'active',
-    joined: '13 Oct 2026',
-  },
-  {
-    id: 'tm-3',
-    first_name: 'Ajayi',
-    last_name: 'Adeoye',
-    full_name: 'Ajayi Adeoye',
-    email: 'clemzivibes@gmail.com',
-    role: 'coordinator',
-    status: 'active',
-    joined: '3 Oct 2026',
-  },
-  {
-    id: 'tm-4',
-    first_name: 'Taiwo',
-    last_name: 'Kehinde',
-    full_name: 'Taiwo Kehinde',
-    email: 'taiwo@cabmora.com',
-    role: 'admin',
-    status: 'active',
-    joined: '2 Sept 2026',
-  },
-];
+import {
+  getStudioTeamMembers,
+  saveStudioTeamMembers,
+  type StudioTeamMember,
+  type StudioTeamRole as TeamRole,
+  type StudioTeamStatus as TeamStatus,
+} from '@/shared/collaboration/studioWorkspaceStore';
 
 const ROLE_OPTIONS: {
   value: TeamRole;
@@ -112,21 +59,9 @@ function getInitials(member: Pick<StudioTeamMember, 'first_name' | 'last_name'>)
   );
 }
 
-function loadTeamMembers(): StudioTeamMember[] {
-  if (typeof window === 'undefined') return INITIAL_TEAM_MEMBERS;
-  try {
-    const raw = window.localStorage.getItem(TEAM_STORAGE_KEY);
-    if (!raw) return INITIAL_TEAM_MEMBERS;
-    const parsed = JSON.parse(raw) as StudioTeamMember[];
-    return parsed.length > 0 ? parsed : INITIAL_TEAM_MEMBERS;
-  } catch {
-    return INITIAL_TEAM_MEMBERS;
-  }
-}
-
 export default function CreatorTeamPage() {
   const { user } = useAuth();
-  const [members, setMembers] = useState<StudioTeamMember[]>(() => loadTeamMembers());
+  const [members, setMembers] = useState<StudioTeamMember[]>(() => getStudioTeamMembers());
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | TeamRole>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | TeamStatus>('All');
@@ -149,13 +84,7 @@ export default function CreatorTeamPage() {
 
   const saveMembers = (next: StudioTeamMember[]) => {
     setMembers(next);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage error
-      }
-    }
+    saveStudioTeamMembers(next);
   };
 
   const showToast = (msg: string) => {

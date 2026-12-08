@@ -20,6 +20,11 @@ import {
   Navigation,
   Share2,
   CloudSun,
+  Settings,
+  Lock,
+  CameraOff,
+  Droplets,
+  Users,
 } from 'lucide-react';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { Modal } from '@cabmora/ui';
@@ -33,10 +38,12 @@ import {
 } from '@cabmora/api-client';
 import { useAuth } from '@/shared/auth';
 import {
+  DEFAULT_PROJECT_PERMISSIONS,
   INITIAL_PROJECTS,
   PROJECT_DATA,
   STAGES,
   type Project,
+  type ProjectPermissions,
 } from '@/features/projects/data';
 import {
   FigmaCommentWorkspace,
@@ -45,12 +52,15 @@ import {
 import { ProjectCallPanel } from '@/shared/collaboration/ProjectCallPanel';
 import {
   PROJECT_WEATHER_FORECASTS,
+  STUDIO_WORKSPACE_EVENT,
   formatLiveCountdown,
   getProjectLogisticsMeta,
+  getStudioTeamMembers,
   shareCompletedProjectToCommunity,
+  type StudioTeamMember,
 } from '@/shared/collaboration/studioWorkspaceStore';
 
-type WorkspaceTab = 'canvas' | 'tasks' | 'calls' | 'activity';
+type WorkspaceTab = 'canvas' | 'tasks' | 'calls' | 'activity' | 'settings';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -205,10 +215,75 @@ export default function ProjectDetailsPage() {
   // Calls state
   const [calls, setCalls] = useState<ProjectCallDto[]>([]);
 
-  // Permissions Modal
+  // Individual Project Settings & Permissions State (persisted per project)
+  const buildInitialPermissions = (proj: Project): ProjectPermissions => {
+    const base = proj.permissions ?? DEFAULT_PROJECT_PERMISSIONS;
+    return {
+      ...DEFAULT_PROJECT_PERMISSIONS,
+      ...base,
+      download: { ...DEFAULT_PROJECT_PERMISSIONS.download, ...base.download },
+      viewing: { ...DEFAULT_PROJECT_PERMISSIONS.viewing, ...base.viewing },
+      security: {
+        disableScreenshots: base.security?.disableScreenshots ?? true,
+        enableWatermarks: base.security?.enableWatermarks ?? base.download.requireWatermark ?? true,
+      },
+      assignedTeamMemberIds:
+        base.assignedTeamMemberIds ?? DEFAULT_PROJECT_PERMISSIONS.assignedTeamMemberIds ?? [],
+      commenting: { ...DEFAULT_PROJECT_PERMISSIONS.commenting, ...base.commenting },
+      sharing: { ...DEFAULT_PROJECT_PERMISSIONS.sharing, ...base.sharing },
+    };
+  };
+
+  const [teamRoster, setTeamRoster] = useState<StudioTeamMember[]>(() => getStudioTeamMembers());
   const [isPermissionsModalOpen, setIsPermissionsModalOpen] = useState(false);
-  const [editPermissions, setEditPermissions] = useState(PROJECT_DATA.permissions);
+  const [editPermissions, setEditPermissions] = useState<ProjectPermissions>(() =>
+    buildInitialPermissions(matchedProject),
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditPermissions(buildInitialPermissions(matchedProject));
+  }, [matchedProject.id]);
+
+  useEffect(() => {
+    const syncTeam = () => setTeamRoster(getStudioTeamMembers());
+    window.addEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
+    return () => window.removeEventListener(STUDIO_WORKSPACE_EVENT, syncTeam);
+  }, []);
+
+  const persistProjectSettings = (nextPermissions: ProjectPermissions, notice?: string) => {
+    setEditPermissions(nextPermissions);
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('cabmora_studio_projects_v1');
+        const list: Project[] = raw ? (JSON.parse(raw) as Project[]) : INITIAL_PROJECTS;
+        const updated = list.map((p) =>
+          String(p.id) === String(matchedProject.id)
+            ? { ...p, permissions: nextPermissions }
+            : p,
+        );
+        window.localStorage.setItem('cabmora_studio_projects_v1', JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    if (notice) showToast(notice);
+  };
+
+  const toggleTeamMemberAssignment = (memberId: string) => {
+    const currentIds = editPermissions.assignedTeamMemberIds ?? [];
+    const nextIds = currentIds.includes(memberId)
+      ? currentIds.filter((x) => x !== memberId)
+      : [...currentIds, memberId];
+    setEditPermissions((prev) => ({
+      ...prev,
+      assignedTeamMemberIds: nextIds,
+    }));
+  };
+
+  const assignedMembers = teamRoster.filter((m) =>
+    (editPermissions.assignedTeamMemberIds ?? []).includes(m.id),
+  );
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -516,6 +591,40 @@ export default function ProjectDetailsPage() {
                   <p className="text-[12.5px] text-ink/65 truncate">
                     Client: {matchedProject.clientName} • {matchedProject.deliverables}
                   </p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sand border border-ink/10 text-[10.5px] font-medium text-ink/80">
+                      <Lock size={10} className="text-gold" />
+                      {editPermissions.viewing.accessLevel}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
+                        editPermissions.security?.disableScreenshots
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-sand text-ink/60 border-ink/10'
+                      }`}
+                    >
+                      <CameraOff size={10} />
+                      {editPermissions.security?.disableScreenshots
+                        ? 'Screenshots Disabled'
+                        : 'Screenshots Allowed'}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
+                        editPermissions.security?.enableWatermarks
+                          ? 'bg-gold/15 text-ink border-gold/40'
+                          : 'bg-sand text-ink/60 border-ink/10'
+                      }`}
+                    >
+                      <Droplets size={10} className="text-gold" />
+                      {editPermissions.security?.enableWatermarks
+                        ? 'Watermarks ON'
+                        : 'Watermarks OFF'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sand border border-ink/10 text-[10.5px] font-medium text-ink/80">
+                      <Users size={10} className="text-gold" />
+                      {assignedMembers.length} Team Assigned
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -591,7 +700,7 @@ export default function ProjectDetailsPage() {
                   onClick={() => setIsPermissionsModalOpen(true)}
                   className="px-3.5 py-2 rounded-xl border border-ink/15 text-[12px] font-medium hover:border-gold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Shield size={14} className="text-gold" /> Governance
+                  <Settings size={14} className="text-gold" /> Project Settings
                 </button>
               </div>
             </div>
@@ -619,6 +728,11 @@ export default function ProjectDetailsPage() {
                     id: 'activity',
                     label: 'Activity & Client Details',
                     icon: Activity,
+                  },
+                  {
+                    id: 'settings',
+                    label: 'Project Settings',
+                    icon: Settings,
                   },
                 ] as const
               ).map((tab) => {
@@ -798,90 +912,466 @@ export default function ProjectDetailsPage() {
                 </div>
               </div>
             )}
+            {/* TAB 5: INDIVIDUAL PROJECT SETTINGS */}
+            {activeTab === 'settings' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  persistProjectSettings(
+                    editPermissions,
+                    `Project settings saved for "${matchedProject.name}".`,
+                  );
+                }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+              >
+                {/* Left Column: Privacy, Screenshot Protection & Watermarks */}
+                <div className="lg:col-span-7 space-y-5">
+                  <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+                    <div className="border-b border-ink/10 pb-3">
+                      <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                        <Shield size={13} /> Privacy & Content Protection
+                      </div>
+                      <h3 className="font-serif text-[20px] font-semibold mt-0.5">
+                        Project Privacy, Screenshots & Watermarks
+                      </h3>
+                      <p className="text-[12.5px] text-ink/60">
+                        Configure access rules and protection controls individually for{' '}
+                        <strong className="text-ink">{matchedProject.name}</strong>.
+                      </p>
+                    </div>
+
+                    {/* 1. Project Privacy */}
+                    <div className="space-y-2">
+                      <label className="block text-[11.5px] uppercase tracking-wider font-semibold text-ink/65">
+                        Project Privacy Level
+                      </label>
+                      <select
+                        value={editPermissions.viewing.accessLevel}
+                        onChange={(e) =>
+                          setEditPermissions((prev) => ({
+                            ...prev,
+                            viewing: {
+                              ...prev.viewing,
+                              accessLevel: e.target
+                                .value as ProjectPermissions['viewing']['accessLevel'],
+                            },
+                          }))
+                        }
+                        className="w-full bg-sand border border-ink/15 rounded-xl px-4 py-2.5 text-[13px] font-medium outline-none focus:border-gold"
+                      >
+                        <option value="Private">Private (Creator Only)</option>
+                        <option value="Team Only">Team Only (Assigned Staff)</option>
+                        <option value="Client & Team Only">
+                          Client &amp; Team Only (Invite Restricted)
+                        </option>
+                        <option value="Password Protected">Password Protected Gallery</option>
+                        <option value="Public">Public (Anyone with Share Link)</option>
+                      </select>
+
+                      {editPermissions.viewing.accessLevel === 'Password Protected' && (
+                        <input
+                          type="text"
+                          value={editPermissions.viewing.password || ''}
+                          onChange={(e) =>
+                            setEditPermissions((prev) => ({
+                              ...prev,
+                              viewing: { ...prev.viewing, password: e.target.value },
+                            }))
+                          }
+                          placeholder="Set project access password..."
+                          className="w-full bg-white border border-ink/15 rounded-xl px-4 py-2.5 text-[13px] outline-none focus:border-gold mt-2"
+                        />
+                      )}
+                    </div>
+
+                    {/* 2. Disable Screenshots */}
+                    <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-sand/60 border border-ink/10 cursor-pointer">
+                      <div className="space-y-0.5">
+                        <div className="text-[13.5px] font-semibold text-ink flex items-center gap-2">
+                          <CameraOff size={15} className="text-gold" />
+                          <span>Disable Screenshots</span>
+                        </div>
+                        <p className="text-[12px] text-ink/60">
+                          Silently block screen capture shortcuts, printing, and right-click media
+                          saving on this project&rsquo;s client gallery.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={editPermissions.security?.disableScreenshots ?? true}
+                        onChange={(e) =>
+                          setEditPermissions((prev) => ({
+                            ...prev,
+                            security: {
+                              disableScreenshots: e.target.checked,
+                              enableWatermarks: prev.security?.enableWatermarks ?? true,
+                            },
+                          }))
+                        }
+                        className="w-5 h-5 accent-gold shrink-0 cursor-pointer"
+                      />
+                    </label>
+
+                    {/* 3. Enable Watermarks */}
+                    <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-sand/60 border border-ink/10 cursor-pointer">
+                      <div className="space-y-0.5">
+                        <div className="text-[13.5px] font-semibold text-ink flex items-center gap-2">
+                          <Droplets size={15} className="text-gold" />
+                          <span>Enable Watermarks</span>
+                        </div>
+                        <p className="text-[12px] text-ink/60">
+                          Apply your studio watermark to client previews and exports until the
+                          project balance is settled.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={editPermissions.security?.enableWatermarks ?? true}
+                        onChange={(e) =>
+                          setEditPermissions((prev) => ({
+                            ...prev,
+                            download: { ...prev.download, requireWatermark: e.target.checked },
+                            security: {
+                              disableScreenshots: prev.security?.disableScreenshots ?? true,
+                              enableWatermarks: e.target.checked,
+                            },
+                          }))
+                        }
+                        className="w-5 h-5 accent-gold shrink-0 cursor-pointer"
+                      />
+                    </label>
+
+                    {/* 4. Client Download & Public Sharing toggles */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <label className="flex items-center justify-between p-3.5 rounded-xl border border-ink/10 cursor-pointer">
+                        <span className="text-[12.5px] font-medium">
+                          Allow full-res downloads
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={editPermissions.download.enabled}
+                          onChange={(e) =>
+                            setEditPermissions((prev) => ({
+                              ...prev,
+                              download: { ...prev.download, enabled: e.target.checked },
+                            }))
+                          }
+                          className="w-4 h-4 accent-gold cursor-pointer"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between p-3.5 rounded-xl border border-ink/10 cursor-pointer">
+                        <span className="text-[12.5px] font-medium">
+                          Allow client share links
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={editPermissions.sharing.enabled}
+                          onChange={(e) =>
+                            setEditPermissions((prev) => ({
+                              ...prev,
+                              sharing: { ...prev.sharing, enabled: e.target.checked },
+                            }))
+                          }
+                          className="w-4 h-4 accent-gold cursor-pointer"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Assign Project to Team Members */}
+                <div className="lg:col-span-5 space-y-5">
+                  <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-4">
+                    <div className="flex items-center justify-between border-b border-ink/10 pb-3">
+                      <div>
+                        <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                          <Users size={13} /> Team Access
+                        </div>
+                        <h3 className="font-serif text-[20px] font-semibold mt-0.5">
+                          Assign Project to Team Members
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/team')}
+                        className="text-[11.5px] font-semibold text-gold hover:underline cursor-pointer"
+                      >
+                        Manage Team →
+                      </button>
+                    </div>
+
+                    <p className="text-[12px] text-ink/60">
+                      Assigned coordinators and team members can open deliverables, tasks, and
+                      client feedback for this project.
+                    </p>
+
+                    <div className="space-y-2.5">
+                      {teamRoster.map((member) => {
+                        const isAssigned = (editPermissions.assignedTeamMemberIds ?? []).includes(
+                          member.id,
+                        );
+                        const memberInitials = [member.first_name, member.last_name]
+                          .filter(Boolean)
+                          .map((part) => part[0]!.toUpperCase())
+                          .join('');
+                        return (
+                          <label
+                            key={member.id}
+                            className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
+                              isAssigned
+                                ? 'bg-gold/10 border-gold/50'
+                                : 'bg-sand/40 border-ink/10 hover:border-ink/25'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-full bg-forest text-canvas font-semibold text-[12px] flex items-center justify-center shrink-0">
+                                {memberInitials}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-[13px] font-semibold text-ink truncate">
+                                  {member.full_name}
+                                </div>
+                                <div className="text-[11px] text-ink/55 truncate">
+                                  {member.email} •{' '}
+                                  <span className="uppercase font-bold text-gold">
+                                    {member.role}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <input
+                              type="checkbox"
+                              checked={isAssigned}
+                              onChange={() => toggleTeamMemberAssignment(member.id)}
+                              className="w-4 h-4 accent-gold shrink-0 cursor-pointer"
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 rounded-xl bg-ink text-white hover:bg-gold hover:text-ink font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                    >
+                      <CheckCircle2 size={15} />
+                      <span>Save Project Settings</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </main>
 
-          {/* Governance / Permissions Modal */}
+          {/* Individual Project Settings Modal */}
           {isPermissionsModalOpen && (
             <Modal
               open
               onOpenChange={(next) => {
                 if (!next) setIsPermissionsModalOpen(false);
               }}
-              size="md"
-              title="Project Governance & Client Permissions"
+              size="lg"
+              title={`Project Settings — ${matchedProject.name}`}
+              description="Manage project privacy, screenshot protection, watermarks, and team member assignments."
             >
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  persistProjectSettings(
+                    editPermissions,
+                    `Project settings saved for "${matchedProject.name}".`,
+                  );
                   setIsPermissionsModalOpen(false);
-                  showToast('Project permissions updated.');
                 }}
-                className="space-y-4"
+                className="space-y-5"
               >
-                <label className="flex items-center justify-between p-3 rounded-xl border border-ink/10 cursor-pointer">
-                  <span className="text-[13px] font-medium">
-                    Allow client to download full-res masters
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={editPermissions.download.enabled}
+                {/* 1. Project Privacy */}
+                <div className="p-4 rounded-xl bg-canvas border border-ink/10 space-y-2.5">
+                  <label className="block text-[11px] uppercase tracking-wider font-bold text-ink/60">
+                    Project Privacy
+                  </label>
+                  <select
+                    value={editPermissions.viewing.accessLevel}
                     onChange={(e) =>
-                      setEditPermissions({
-                        ...editPermissions,
-                        download: { ...editPermissions.download, enabled: e.target.checked },
-                      })
-                    }
-                    className="w-4 h-4 accent-gold"
-                  />
-                </label>
-                <label className="flex items-center justify-between p-3 rounded-xl border border-ink/10 cursor-pointer">
-                  <span className="text-[13px] font-medium">
-                    Require watermarks on client downloads
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={editPermissions.download.requireWatermark}
-                    onChange={(e) =>
-                      setEditPermissions({
-                        ...editPermissions,
-                        download: {
-                          ...editPermissions.download,
-                          requireWatermark: e.target.checked,
+                      setEditPermissions((prev) => ({
+                        ...prev,
+                        viewing: {
+                          ...prev.viewing,
+                          accessLevel: e.target
+                            .value as ProjectPermissions['viewing']['accessLevel'],
                         },
-                      })
+                      }))
                     }
-                    className="w-4 h-4 accent-gold"
-                  />
-                </label>
-                <label className="flex items-center justify-between p-3 rounded-xl border border-ink/10 cursor-pointer">
-                  <span className="text-[13px] font-medium">
-                    Allow client to generate public share links
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={editPermissions.sharing.enabled}
-                    onChange={(e) =>
-                      setEditPermissions({
-                        ...editPermissions,
-                        sharing: { ...editPermissions.sharing, enabled: e.target.checked },
-                      })
-                    }
-                    className="w-4 h-4 accent-gold"
-                  />
-                </label>
+                    className="w-full bg-white border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13px] font-medium outline-none focus:border-gold"
+                  >
+                    <option value="Private">Private (Creator Only)</option>
+                    <option value="Team Only">Team Only (Assigned Staff)</option>
+                    <option value="Client & Team Only">
+                      Client &amp; Team Only (Invite Restricted)
+                    </option>
+                    <option value="Password Protected">Password Protected Gallery</option>
+                    <option value="Public">Public (Anyone with Link)</option>
+                  </select>
+                  {editPermissions.viewing.accessLevel === 'Password Protected' && (
+                    <input
+                      type="text"
+                      value={editPermissions.viewing.password || ''}
+                      onChange={(e) =>
+                        setEditPermissions((prev) => ({
+                          ...prev,
+                          viewing: { ...prev.viewing, password: e.target.value },
+                        }))
+                      }
+                      placeholder="Enter gallery password..."
+                      className="w-full bg-white border border-ink/15 rounded-xl px-3.5 py-2 text-[12.5px] outline-none focus:border-gold"
+                    />
+                  )}
+                </div>
+
+                {/* 2. Screenshot Protection & Watermarks */}
+                <div className="space-y-2.5">
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-ink/10 cursor-pointer">
+                    <div>
+                      <span className="text-[13px] font-semibold block">Disable Screenshots</span>
+                      <span className="text-[11.5px] text-ink/55">
+                        Block screenshot shortcuts, printing, and direct right-click saving.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={editPermissions.security?.disableScreenshots ?? true}
+                      onChange={(e) =>
+                        setEditPermissions((prev) => ({
+                          ...prev,
+                          security: {
+                            disableScreenshots: e.target.checked,
+                            enableWatermarks: prev.security?.enableWatermarks ?? true,
+                          },
+                        }))
+                      }
+                      className="w-4 h-4 accent-gold cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-ink/10 cursor-pointer">
+                    <div>
+                      <span className="text-[13px] font-semibold block">Enable Watermarks</span>
+                      <span className="text-[11.5px] text-ink/55">
+                        Display studio watermarks on client gallery previews and downloads.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={editPermissions.security?.enableWatermarks ?? true}
+                      onChange={(e) =>
+                        setEditPermissions((prev) => ({
+                          ...prev,
+                          download: { ...prev.download, requireWatermark: e.target.checked },
+                          security: {
+                            disableScreenshots: prev.security?.disableScreenshots ?? true,
+                            enableWatermarks: e.target.checked,
+                          },
+                        }))
+                      }
+                      className="w-4 h-4 accent-gold cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-ink/10 cursor-pointer">
+                    <span className="text-[13px] font-medium">
+                      Allow client to download full-res masters
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={editPermissions.download.enabled}
+                      onChange={(e) =>
+                        setEditPermissions((prev) => ({
+                          ...prev,
+                          download: { ...prev.download, enabled: e.target.checked },
+                        }))
+                      }
+                      className="w-4 h-4 accent-gold cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-ink/10 cursor-pointer">
+                    <span className="text-[13px] font-medium">
+                      Allow client to generate public share links
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={editPermissions.sharing.enabled}
+                      onChange={(e) =>
+                        setEditPermissions((prev) => ({
+                          ...prev,
+                          sharing: { ...prev.sharing, enabled: e.target.checked },
+                        }))
+                      }
+                      className="w-4 h-4 accent-gold cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                {/* 3. Assign Project to Team Members */}
+                <div className="p-4 rounded-xl bg-canvas border border-ink/10 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] uppercase tracking-wider font-bold text-ink/60">
+                      Assign to Team Members ({assignedMembers.length} selected)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPermissionsModalOpen(false);
+                        navigate('/team');
+                      }}
+                      className="text-[11px] font-semibold text-gold hover:underline cursor-pointer"
+                    >
+                      Open Team Management
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto">
+                    {teamRoster.map((member) => {
+                      const isAssigned = (editPermissions.assignedTeamMemberIds ?? []).includes(
+                        member.id,
+                      );
+                      return (
+                        <label
+                          key={member.id}
+                          className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border text-[12px] cursor-pointer ${
+                            isAssigned
+                              ? 'bg-gold/15 border-gold/50 font-semibold'
+                              : 'bg-white border-ink/10'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-ink">{member.full_name}</div>
+                            <div className="text-[10px] uppercase text-ink/50">{member.role}</div>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={isAssigned}
+                            onChange={() => toggleTeamMemberAssignment(member.id)}
+                            className="w-4 h-4 accent-gold shrink-0 cursor-pointer"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setIsPermissionsModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-ink/15 text-[12.5px]"
+                    className="px-4 py-2 rounded-xl border border-ink/15 text-[12.5px] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px]"
+                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark cursor-pointer"
                   >
-                    Save Permissions
+                    Save Project Settings
                   </button>
                 </div>
               </form>
