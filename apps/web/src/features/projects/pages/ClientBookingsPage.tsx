@@ -1,108 +1,102 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { CalendarCheck, ChevronLeft, ChevronRight, Inbox, Search, UserX } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  CalendarCheck,
-  MapPin,
-  Mail,
-  Phone,
-  MessageSquare,
-  Check,
-  Clock,
-  Sparkles,
-  Navigation,
-} from 'lucide-react';
+  ApiError,
+  creatorEnquiriesApi,
+  type CreatorEnquiry,
+  type CreatorEnquiryStatus,
+} from '@cabmora/api-client';
+import { Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
 import {
-  creatorLandingApi,
-  type CreatorBookingRequestDto,
-} from '@cabmora/api-client';
-import {
-  STUDIO_WORKSPACE_EVENT,
-  buildAiInvoiceDraft,
-  getClientBookingsList,
-  getProjectLogisticsMeta,
-  saveStudioInvoice,
-  updateClientBookingItemStatus,
-} from '@/shared/collaboration/studioWorkspaceStore';
+  ENQUIRY_STATUS_LABEL,
+  ENQUIRY_STATUS_PILL,
+  formatEnquiryDate,
+  nameCase,
+} from '@/features/projects/data/enquiryDisplay';
 
-type BookingFilter = 'all' | CreatorBookingRequestDto['status'];
+type StatusFilter = 'All' | CreatorEnquiryStatus;
 
+const PAGE_SIZE = 20;
+
+/**
+ * Creator Dashboard — Client Bookings / Enquiries lead pipeline.
+ *
+ * Mirrors the Administrator Enquiry Management screen, status rules, filters,
+ * pagination, and row-level operations via `/api/v1/creators/me/enquiries`.
+ */
 export default function ClientBookingsPage() {
   const { user } = useAuth();
-  const [bookings, setBookings] = useState<CreatorBookingRequestDto[]>(() =>
-    getClientBookingsList(),
-  );
-  const [filter, setFilter] = useState<BookingFilter>('all');
-  const [toast, setToast] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  const [items, setItems] = useState<CreatorEnquiry[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    let active = true;
-
-    creatorLandingApi
-      .listMyCreatorBookings()
-      .then((rows) => {
-        if (active && rows.length > 0) {
-          setBookings(rows);
-        }
-      })
-      .catch(() => undefined);
-
-    const handleSync = () => setBookings(getClientBookingsList());
-    window.addEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-    return () => {
-      active = false;
-      window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-    };
   }, []);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 4000);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchInput.trim());
+      setPage(0);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await creatorEnquiriesApi.listEnquiries({
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+        status: statusFilter === 'All' ? undefined : statusFilter,
+        q: debouncedQuery || undefined,
+      });
+      setItems(res.items);
+      setTotal(res.total);
+    } catch (err) {
+      setItems([]);
+      setTotal(0);
+      setError(err instanceof ApiError ? err.message : 'Could not load client bookings.');
+    }
+  }, [page, statusFilter, debouncedQuery]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const setStatus = async (id: string, nextStatus: CreatorEnquiryStatus) => {
+    setError(null);
+    try {
+      const updated = await creatorEnquiriesApi.updateEnquiry(id, { status: nextStatus });
+      setItems((prev) => (prev ? prev.map((e) => (e.id === id ? updated : e)) : prev));
+      if (statusFilter !== 'All') void load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not update that enquiry.');
+    }
   };
 
-  const handleStatusChange = (
-    id: string,
-    status: CreatorBookingRequestDto['status'],
-    clientName: string,
-  ) => {
-    const updated = updateClientBookingItemStatus(id, status);
-    setBookings(updated);
-    showToast(`Updated booking status for ${clientName} to "${status.toUpperCase()}".`);
-  };
-
-  const handleGenerateRetainerInvoice = (b: CreatorBookingRequestDto) => {
-    const numericBudget = Number(b.budget_range.replace(/[^0-9]/g, '')) || 6500;
-    const invoice = buildAiInvoiceDraft({
-      clientName: b.client_name,
-      clientEmail: b.client_email,
-      projectTitle: `${b.service_title} (${b.event_type})`,
-      amount: Math.round(numericBudget / 2),
-      includeDrone: true,
-    });
-    saveStudioInvoice(invoice);
-    showToast(
-      `AI generated 50% Retainer Invoice ${invoice.id} ($${invoice.amount.toLocaleString()}) for ${b.client_name}!`,
-    );
-  };
-
-  const shown = bookings.filter((b) => filter === 'all' || b.status === filter);
+  const rows = items ?? [];
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const firstShown = total === 0 ? 0 : page * PAGE_SIZE + 1;
+  const lastShown = page * PAGE_SIZE + rows.length;
+  const unassigned = rows.filter((e) => !e.assigned_to).length;
 
   return (
     <PortalShell>
       {({ toggleSidebar }) => (
         <>
-          {toast && (
-            <div className="fixed top-6 right-6 z-50 bg-forest text-canvas border border-gold px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2 text-[13px] font-semibold">
-              <Check size={16} className="text-gold" />
-              <span>{toast}</span>
-            </div>
-          )}
-
           <PortalTopbar
-            title="Client Bookings & Shoot Enquiries"
-            subtitle="Manage incoming client booking requests, venue distances, contracts, and AI retainer invoices"
+            title="Client Bookings"
+            subtitle="Work leads from first contact through to a booked project."
             icon={CalendarCheck}
             onToggleSidebar={toggleSidebar}
           >
@@ -116,163 +110,234 @@ export default function ClientBookingsPage() {
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
-            <div className="max-w-[1220px] mx-auto space-y-6">
-              {/* Summary Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {[
-                  {
-                    label: 'Total Bookings',
-                    value: bookings.length,
-                    id: 'all' as BookingFilter,
-                  },
-                  {
-                    label: 'New Requests',
-                    value: bookings.filter((b) => b.status === 'new').length,
-                    id: 'new' as BookingFilter,
-                  },
-                  {
-                    label: 'Contacted',
-                    value: bookings.filter((b) => b.status === 'contacted').length,
-                    id: 'contacted' as BookingFilter,
-                  },
-                  {
-                    label: 'Confirmed & Booked',
-                    value: bookings.filter((b) => b.status === 'booked').length,
-                    id: 'booked' as BookingFilter,
-                  },
-                ].map((stat) => (
-                  <button
-                    key={stat.label}
-                    type="button"
-                    onClick={() => setFilter(stat.id)}
-                    className={`p-5 rounded-2xl border text-left transition-all cursor-pointer hover:-translate-y-0.5 hover:shadow-md ${
-                      filter === stat.id
-                        ? 'bg-forest text-canvas border-gold'
-                        : 'bg-white border-ink/10 text-ink hover:border-gold'
-                    }`}
-                  >
-                    <div
-                      className={`text-[11px] uppercase tracking-[0.14em] font-semibold ${
-                        filter === stat.id ? 'text-gold' : 'text-ink/50'
-                      }`}
-                    >
-                      {stat.label}
-                    </div>
-                    <div className="font-serif text-[30px] font-bold mt-1">{stat.value}</div>
-                  </button>
-                ))}
+            <div className="max-w-[1320px] mx-auto space-y-6">
+              <div className="border-b border-ink/10 pb-4">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="w-6 h-px bg-gold" />
+                  <span className="text-[11.5px] tracking-[0.3em] uppercase text-gold font-medium">
+                    Studio Pipeline
+                  </span>
+                </div>
+                <h1 className="font-serif text-[32px] leading-tight text-ink">Enquiries</h1>
+                <p className="text-ink/55 text-[15.5px] font-light mt-1">
+                  Work leads from first contact through to a booked project.
+                </p>
               </div>
 
-              {/* Bookings List */}
-              <div className="space-y-4">
-                {shown.map((b) => {
-                  const logistics = getProjectLogisticsMeta(b.location);
-                  return (
-                    <div
-                      key={b.id}
-                      className="bg-white border border-ink/10 hover:border-gold rounded-2xl p-6 shadow-sm transition-all space-y-4"
+              {error && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-200 text-red-800 px-5 py-3 rounded-xl text-[14.5px]"
+                >
+                  {error}
+                </div>
+              )}
+
+              {unassigned > 0 && (
+                <div className="bg-amber-50 border border-amber-200 text-amber-900 px-5 py-3 rounded-xl text-[14.5px] flex items-center gap-2">
+                  <UserX size={16} className="flex-shrink-0" />
+                  {unassigned}{' '}
+                  {unassigned === 1
+                    ? 'enquiry on this page has'
+                    : 'enquiries on this page have'}{' '}
+                  nobody assigned.
+                </div>
+              )}
+
+              <div className="bg-white border border-ink/10 p-4 rounded-xl shadow-xs space-y-4 md:space-y-0 md:flex md:items-center md:justify-between gap-4">
+                <div className="relative flex-1 max-w-md">
+                  <Search
+                    size={18}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40"
+                  />
+                  <input
+                    type="search"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Search by name, email or event..."
+                    aria-label="Search enquiries"
+                    className="w-full bg-canvas border border-ink/15 pl-10 pr-4 py-2.5 text-[14.5px] outline-none focus:border-gold focus:ring-1 focus:ring-gold/30 transition-all rounded-lg"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="creator-enquiry-status-filter"
+                    className="text-[12.5px] uppercase tracking-[0.1em] font-bold text-ink/50"
+                  >
+                    Status
+                  </label>
+                  <Select
+                    id="creator-enquiry-status-filter"
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value as StatusFilter);
+                      setPage(0);
+                    }}
+                    className="bg-canvas border border-ink/15 pl-3 pr-9 py-2 text-[13.5px] font-medium outline-none focus:border-gold rounded-lg min-w-[170px]"
+                  >
+                    <option value="All">All statuses</option>
+                    {(Object.keys(ENQUIRY_STATUS_LABEL) as CreatorEnquiryStatus[]).map((status) => (
+                      <option key={status} value={status}>
+                        {ENQUIRY_STATUS_LABEL[status]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div className="bg-white border border-ink/10 rounded-xl shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[14.5px] table-fixed min-w-[880px]">
+                    <colgroup>
+                      <col className="w-[28%]" />
+                      <col className="w-[20%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[16%]" />
+                      <col className="w-[18%]" />
+                    </colgroup>
+                    <thead>
+                      <tr className="bg-canvas border-b border-ink/10 text-ink/60 uppercase tracking-[0.08em] text-[11.5px] font-bold">
+                        <th className="py-3 px-4">Client</th>
+                        <th className="py-3 px-4">Event</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Assigned</th>
+                        <th className="py-3 px-4">Received</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink/5">
+                      {items === null ? (
+                        <tr>
+                          <td colSpan={5} className="text-center py-12 text-ink/50 text-[15.5px]">
+                            Loading enquiries…
+                          </td>
+                        </tr>
+                      ) : rows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="text-center py-12 text-ink/50 text-[15.5px]">
+                            <Inbox size={24} className="mx-auto mb-3 opacity-40" />
+                            No enquiries match these filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        rows.map((enquiry) => (
+                          <tr
+                            key={enquiry.id}
+                            onClick={(e) => {
+                              if (
+                                (e.target as HTMLElement).closest(
+                                  'button, select, a, [data-no-row-nav]',
+                                )
+                              ) {
+                                return;
+                              }
+                              navigate(`/bookings/${enquiry.id}`);
+                            }}
+                            className="hover:bg-canvas/60 transition-colors cursor-pointer"
+                          >
+                            <td className="py-3 px-4">
+                              <div className="min-w-0">
+                                <Link
+                                  to={`/bookings/${enquiry.id}`}
+                                  className="font-semibold text-ink truncate block hover:text-gold transition-colors"
+                                >
+                                  {nameCase(enquiry.full_name)}
+                                </Link>
+                                <div className="text-[12.5px] text-ink/50 truncate">
+                                  {enquiry.email}
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4 min-w-0">
+                              <div className="truncate text-ink/80">{enquiry.event_type}</div>
+                              <div className="text-[12.5px] text-ink/45">
+                                {formatEnquiryDate(enquiry.event_date)}
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4" data-no-row-nav>
+                              {enquiry.allowed_next_statuses.length === 0 ? (
+                                <span
+                                  className={`inline-block px-2.5 py-1 rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap ${ENQUIRY_STATUS_PILL[enquiry.status]}`}
+                                >
+                                  {ENQUIRY_STATUS_LABEL[enquiry.status]}
+                                </span>
+                              ) : (
+                                <Select
+                                  aria-label={`Status for ${nameCase(enquiry.full_name)}`}
+                                  value={enquiry.status}
+                                  onChange={(e) =>
+                                    void setStatus(
+                                      enquiry.id,
+                                      e.target.value as CreatorEnquiryStatus,
+                                    )
+                                  }
+                                  chevronInset="sm"
+                                  className={`pl-2.5 pr-7 py-1 rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em] outline-none w-full ${ENQUIRY_STATUS_PILL[enquiry.status]}`}
+                                >
+                                  <option value={enquiry.status}>
+                                    {ENQUIRY_STATUS_LABEL[enquiry.status]}
+                                  </option>
+                                  {enquiry.allowed_next_statuses.map((status) => (
+                                    <option key={status} value={status}>
+                                      {ENQUIRY_STATUS_LABEL[status]}
+                                    </option>
+                                  ))}
+                                </Select>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-4 min-w-0">
+                              {enquiry.assigned_to_name ? (
+                                <span className="truncate block text-ink/80">
+                                  {enquiry.assigned_to_name}
+                                </span>
+                              ) : (
+                                <span className="text-ink/35 italic">Unassigned</span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-4 text-ink/60 whitespace-nowrap">
+                              {formatEnquiryDate(enquiry.created_at)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 border-t border-ink/10 px-4 py-3">
+                  <p className="text-[13.5px] text-ink/60 tabular-nums">
+                    {total === 0
+                      ? 'No enquiries'
+                      : `Showing ${firstShown}–${lastShown} of ${total}`}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPage(Math.max(0, page - 1))}
+                      disabled={page === 0}
+                      aria-label="Previous page"
+                      className="p-1.5 rounded border border-ink/15 text-ink/70 hover:bg-canvas disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink/5 pb-4">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold uppercase tracking-wider ${
-                                b.status === 'booked'
-                                  ? 'bg-emerald-500/15 text-emerald-800'
-                                  : b.status === 'new'
-                                    ? 'bg-gold/25 text-ink'
-                                    : 'bg-sand text-ink/70'
-                              }`}
-                            >
-                              {b.status}
-                            </span>
-                            <span className="text-[11.5px] text-gold font-semibold uppercase tracking-wider">
-                              {b.event_type} • {b.company_or_brand}
-                            </span>
-                          </div>
-                          <h3 className="font-serif text-[22px] font-bold text-ink">
-                            {b.client_name} — {b.service_title}
-                          </h3>
-                          <div className="flex flex-wrap items-center gap-4 text-[12px] text-ink/60">
-                            <span className="flex items-center gap-1">
-                              <Mail size={13} className="text-gold" /> {b.client_email}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Phone size={13} className="text-gold" /> {b.client_phone}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Clock size={13} className="text-gold" /> Preferred Date:{' '}
-                              <strong className="text-ink">{b.preferred_date}</strong>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <div className="text-[10.5px] uppercase tracking-wider text-ink/45">
-                            Proposed Package Budget
-                          </div>
-                          <div className="font-serif text-[26px] font-bold text-ink">
-                            {b.budget_range}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                        <div className="lg:col-span-7 space-y-2">
-                          <p className="text-[13px] text-ink/75 leading-relaxed">
-                            {b.project_brief}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-3 text-[12px]">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sand text-ink font-medium">
-                              <MapPin size={13} className="text-gold" /> Venue: {b.location}
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-800 font-semibold">
-                              <Navigation size={12} /> {logistics.venueDistanceKm} km to reach venue
-                              ({logistics.venueTravelTime})
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="lg:col-span-5 flex flex-wrap lg:justify-end items-center gap-2">
-                          {b.status !== 'booked' && (
-                            <button
-                              type="button"
-                              onClick={() => handleStatusChange(b.id, 'booked', b.client_name)}
-                              className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Check size={14} />
-                              <span>Confirm & Book</span>
-                            </button>
-                          )}
-                          {b.status === 'new' && (
-                            <button
-                              type="button"
-                              onClick={() => handleStatusChange(b.id, 'contacted', b.client_name)}
-                              className="px-3.5 py-2 rounded-xl border border-ink/15 hover:border-gold text-[12px] font-medium cursor-pointer"
-                            >
-                              Mark Contacted
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleGenerateRetainerInvoice(b)}
-                            className="px-3.5 py-2 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Sparkles size={13} />
-                            <span>Invoice</span>
-                          </button>
-                          <Link
-                            to="/messages"
-                            className="px-3.5 py-2 rounded-xl bg-ink text-white hover:bg-gold hover:text-ink text-[12px] font-semibold flex items-center gap-1.5"
-                          >
-                            <MessageSquare size={13} />
-                            <span>Message & Call</span>
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="text-[13.5px] text-ink/70 tabular-nums">
+                      Page {page + 1} of {pageCount}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPage(Math.min(pageCount - 1, page + 1))}
+                      disabled={page + 1 >= pageCount}
+                      aria-label="Next page"
+                      className="p-1.5 rounded border border-ink/15 text-ink/70 hover:bg-canvas disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </main>

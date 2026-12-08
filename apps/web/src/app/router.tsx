@@ -36,6 +36,7 @@ import CabmoraAiPage from '@/features/projects/pages/CabmoraAiPage';
 import CreatorReferralsPage from '@/features/projects/pages/CreatorReferralsPage';
 import CommunityPage from '@/features/projects/pages/CommunityPage';
 import ClientBookingsPage from '@/features/projects/pages/ClientBookingsPage';
+import ClientBookingDetailPage from '@/features/projects/pages/ClientBookingDetailPage';
 import CreatorTeamPage from '@/features/projects/pages/CreatorTeamPage';
 
 import GalleriesPage from '@/features/media/pages/GalleriesPage';
@@ -162,6 +163,7 @@ export default function AppRouter() {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectDetailsPage />} />
           <Route path="/bookings" element={<ClientBookingsPage />} />
+          <Route path="/bookings/:id" element={<ClientBookingDetailPage />} />
           <Route path="/community" element={<CommunityPage />} />
           <Route path="/team" element={<CreatorTeamPage />} />
           <Route path="/ai" element={<CabmoraAiPage />} />

@@ -7,6 +7,7 @@ export type { Page, QueryValue } from './pagination';
 export * as authApi from './auth';
 export * as accountApi from './account';
 export * as collaborationApi from './collaboration';
+export * as creatorEnquiriesApi from './creatorEnquiries';
 export * as creatorLandingApi from './creatorLanding';
 export * as supportApi from './support';
 export * as notificationsApi from './notifications';
@@ -31,6 +32,20 @@ export type {
   TaskPriority,
   TaskStatus,
 } from './collaboration';
+export type {
+  CreatorAvailability,
+  CreatorBookedSlot,
+  CreatorConsultation,
+  CreatorConsultationStatus,
+  CreatorConversionResult,
+  CreatorEnquiry,
+  CreatorEnquiryDetail,
+  CreatorEnquiryEvent,
+  CreatorEnquiryPatch,
+  CreatorEnquiryStatus,
+  CreatorExistingAccount,
+  CreatorMeetingProvider,
+} from './creatorEnquiries';
 export type {
   CreatorBookingRequestDto,
   CreatorBookingSubmission,
