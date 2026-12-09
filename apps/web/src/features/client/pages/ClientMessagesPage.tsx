@@ -1,331 +1,237 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { CheckCheck, FolderOpen, MessageSquare, Send } from 'lucide-react';
 import {
-  Send,
-  Phone,
-  Video,
-  Mic,
-  MicOff,
-  PhoneOff,
-  CheckCheck,
-  Navigation,
-  Clock,
-  ImagePlus,
-} from 'lucide-react';
-import { Modal } from '@cabmora/ui';
+  ApiError,
+  collaborationApi,
+  type DirectMessageThreadDto,
+} from '@cabmora/api-client';
 import { ClientPortalShell } from '@/features/client/components/ClientPortalShell';
-import {
-  STUDIO_WORKSPACE_EVENT,
-  getPendingMessages,
-  getProjectLogisticsMeta,
-  replyToPendingMessage,
-  type PendingClientMessage,
-} from '@/shared/collaboration/studioWorkspaceStore';
 
-const SAMPLE_CLIENT_INSPIRATION =
-  'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=800&h=550&fit=crop';
+function formatTime(iso?: string | null) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function ClientMessagesPage() {
-  const [threads, setThreads] = useState<PendingClientMessage[]>(() => getPendingMessages());
-  const [selectedId, setSelectedId] = useState<string>(() => getPendingMessages()[0]?.id ?? '');
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const [threads, setThreads] = useState<DirectMessageThreadDto[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [attachPhoto, setAttachPhoto] = useState(false);
+  const [sending, setSending] = useState(false);
 
-  // Live Audio / Video Call with Creator
-  const [activeCallMode, setActiveCallMode] = useState<'video' | 'audio' | null>(null);
-  const [isMicMuted, setIsMicMuted] = useState(false);
-  const [callSeconds, setCallSeconds] = useState(0);
-
-  useEffect(() => {
-    const handleSync = () => setThreads(getPendingMessages());
-    window.addEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-    return () => window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
+  const loadThreads = useCallback(async () => {
+    try {
+      const data = await collaborationApi.listMessageThreads();
+      setThreads(data);
+      setSelectedId((prev) => {
+        if (prev && data.some((t) => t.project_id === prev)) return prev;
+        return data[0]?.project_id ?? '';
+      });
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load your messages.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    if (!activeCallMode) {
-      setCallSeconds(0);
-      return;
-    }
-    const timer = window.setInterval(() => setCallSeconds((s) => s + 1), 1000);
+    void loadThreads();
+    const timer = window.setInterval(() => {
+      void loadThreads();
+    }, 3000);
     return () => window.clearInterval(timer);
-  }, [activeCallMode]);
+  }, [loadThreads]);
 
-  const activeThread = threads.find((t) => t.id === selectedId) ?? threads[0]!;
-  const logistics = getProjectLogisticsMeta(activeThread.projectId);
+  const activeThread =
+    threads.find((t) => t.project_id === selectedId) ?? threads[0] ?? null;
 
-  const formatCallTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [activeThread?.messages.length, selectedId]);
+
+  const handleSelectThread = (projectId: string) => {
+    setSelectedId(projectId);
+    void collaborationApi.markThreadRead(projectId).then(() => loadThreads()).catch(() => undefined);
   };
 
-  const handleSend = (e: FormEvent) => {
+  const handleSend = async (e: FormEvent) => {
     e.preventDefault();
-    if (!draft.trim() && !attachPhoto) return;
-    const text =
-      draft.trim() || `Shared a reference photo for ${activeThread.projectTitle}.`;
-    const updated = replyToPendingMessage(
-      activeThread.id,
-      text,
-      attachPhoto ? SAMPLE_CLIENT_INSPIRATION : undefined,
-      'client',
-    );
-    setThreads(updated);
-    setDraft('');
-    setAttachPhoto(false);
-  };
-
-  const handleEndCall = () => {
-    if (!activeCallMode) return;
-    const duration = formatCallTime(Math.max(15, callSeconds));
-    const updated = replyToPendingMessage(
-      activeThread.id,
-      `Client ${activeCallMode === 'video' ? 'Video' : 'Audio'} Call with Lead Creator Sarah Cabmora (${duration})`,
-      undefined,
-      'client',
-      {
-        mode: activeCallMode,
-        status: 'completed',
-        duration,
-      },
-    );
-    setThreads(updated);
-    setActiveCallMode(null);
+    if (!activeThread || !draft.trim() || sending) return;
+    setSending(true);
+    try {
+      await collaborationApi.sendDirectMessage(activeThread.project_id, draft.trim());
+      setDraft('');
+      await loadThreads();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not send your message.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
     <ClientPortalShell
-      title="Messages & Live Studio Calls"
-      subtitle="Direct conversation and audio/video calls with your photographer & videographer"
+      title="Messages"
+      subtitle="Direct real-time chat with your studio team."
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Project Thread Selector */}
-        <div className="lg:col-span-4 space-y-2.5">
-          {threads.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setSelectedId(t.id)}
-              className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                t.id === activeThread.id
-                  ? 'border-gold bg-gold/10 shadow-sm'
-                  : 'border-ink/10 bg-white hover:border-gold/50'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-serif text-[16px] font-semibold text-ink truncate">
-                  {t.projectTitle}
-                </span>
-                <span className="text-[11px] text-ink/45 shrink-0">{t.receivedAt}</span>
-              </div>
-              <div className="text-[11.5px] text-gold font-medium mt-0.5">
-                Lead Creator: Sarah Cabmora • ● Online
-              </div>
-              <p className="text-[12px] text-ink/60 truncate mt-1">{t.preview}</p>
-            </button>
-          ))}
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-2.5 rounded-xl text-[13px]"
+        >
+          {error}
         </div>
+      )}
 
-        {/* Active Conversation & Call Box */}
-        <section className="lg:col-span-8 bg-white border border-ink/10 rounded-2xl overflow-hidden shadow-sm flex flex-col min-h-[540px]">
-          <header className="p-4 sm:p-5 bg-forest text-canvas border-b border-gold/30 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <img
-                src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop"
-                alt="Sarah Cabmora"
-                className="w-10 h-10 rounded-full object-cover border border-gold"
-              />
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-serif text-[17px] font-bold text-white">
-                    Sarah Cabmora (Lead Creator)
-                  </h3>
-                  <span className="text-[10.5px] text-emerald-400">● Online</span>
-                </div>
-                <div className="text-[11.5px] text-canvas/70 flex flex-wrap items-center gap-2">
-                  <span>{activeThread.projectTitle}</span>
-                  <span>•</span>
-                  <span className="text-gold flex items-center gap-1">
-                    <Navigation size={11} /> {logistics.venueDistanceKm} km to venue
-                  </span>
-                  <span>•</span>
-                  <span className="text-rose-300 flex items-center gap-1">
-                    <Clock size={11} /> {logistics.targetOffsetHours}h left
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveCallMode('audio')}
-                className="px-3 py-2 rounded-xl bg-forest-light hover:bg-gold hover:text-ink text-canvas text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Phone size={14} />
-                <span>Audio Call</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveCallMode('video')}
-                className="px-3.5 py-2 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Video size={14} />
-                <span>Video Call</span>
-              </button>
-              <Link
-                to={`/client/projects/${activeThread.projectId}`}
-                className="px-3 py-2 rounded-xl border border-canvas/20 text-[12px] text-canvas hover:border-gold"
-              >
-                Gallery
-              </Link>
-            </div>
-          </header>
-
-          {/* Messages Stream */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4 max-h-[380px] bg-canvas/50">
-            {activeThread.replies.map((msg) => {
-              const mine = msg.sender === 'client';
+      {loading ? (
+        <div className="bg-white border border-ink/10 rounded-2xl p-12 text-center text-ink/50 text-[14px]">
+          Loading your conversations…
+        </div>
+      ) : threads.length === 0 ? (
+        <div className="bg-white border border-ink/10 rounded-2xl p-12 text-center space-y-4">
+          <MessageSquare size={34} className="mx-auto text-ink/25" strokeWidth={1.4} />
+          <h3 className="font-serif text-[22px] text-ink">No active conversations yet</h3>
+          <p className="text-[14px] text-ink/55 max-w-md mx-auto">
+            Once you have an active project booked with Cabmora, your direct message thread with
+            your studio appears here automatically.
+          </p>
+          <Link
+            to="/contact"
+            className="inline-block px-5 py-2.5 rounded-lg bg-ink text-canvas text-[12px] uppercase tracking-[0.14em] font-semibold hover:bg-gold hover:text-ink transition-colors"
+          >
+            Send an Inquiry
+          </Link>
+        </div>
+      ) : (
+        <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px] max-h-[calc(100vh-220px)]">
+          <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-ink/10 divide-y divide-ink/10 overflow-y-auto">
+            {threads.map((t) => {
+              const active = activeThread?.project_id === t.project_id;
               return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
+                <button
+                  key={t.project_id}
+                  type="button"
+                  onClick={() => handleSelectThread(t.project_id)}
+                  className={`w-full text-left p-4 transition-colors cursor-pointer ${
+                    active ? 'bg-gold/10' : 'hover:bg-canvas/70'
+                  }`}
                 >
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-4 py-3 text-[13.5px] space-y-2 ${
-                      msg.callEvent
-                        ? 'bg-forest text-canvas border border-gold/40'
-                        : mine
-                          ? 'bg-ink text-canvas rounded-br-sm'
-                          : 'bg-white text-ink border border-ink/10 rounded-bl-sm shadow-xs'
-                    }`}
-                  >
-                    {msg.callEvent ? (
-                      <div className="flex items-center gap-2.5">
-                        {msg.callEvent.mode === 'video' ? (
-                          <Video size={16} className="text-gold" />
-                        ) : (
-                          <Phone size={16} className="text-gold" />
-                        )}
-                        <div>
-                          <div className="font-semibold text-[13px]">{msg.text}</div>
-                          <div className="text-[11px] text-gold">
-                            Call Duration: {msg.callEvent.duration}
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <p>{msg.text}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-medium text-[14.5px] text-ink truncate">
+                      {t.project_title}
+                    </span>
+                    {t.unread_count > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-gold text-ink text-[10.5px] font-bold">
+                        {t.unread_count}
+                      </span>
                     )}
-
-                    {msg.imageUrl && (
-                      <img
-                        src={msg.imageUrl}
-                        alt="Shared reference"
-                        className="w-full max-h-48 object-cover rounded-xl"
-                      />
-                    )}
-
-                    <div
-                      className={`text-[10.5px] flex items-center gap-1 ${
-                        mine ? 'text-canvas/60 justify-end' : 'text-ink/45'
-                      }`}
-                    >
-                      <span>{mine ? 'You' : 'Sarah Cabmora'} • {msg.time}</span>
-                      {mine && <CheckCheck size={12} />}
-                    </div>
                   </div>
-                </div>
+                  <p className="text-[12.5px] text-ink/55 line-clamp-1 mt-1">
+                    {t.last_message_preview}
+                  </p>
+                </button>
               );
             })}
-          </div>
+          </aside>
 
-          {/* Input Box */}
-          <form onSubmit={handleSend} className="p-4 bg-white border-t border-ink/10 space-y-2">
-            {attachPhoto && (
-              <div className="text-[11.5px] text-gold bg-sand px-3 py-1.5 rounded-lg flex items-center justify-between">
-                <span>Attached: Reference Portrait Select</span>
-                <button
-                  type="button"
-                  onClick={() => setAttachPhoto(false)}
-                  className="text-ink/60 hover:text-ink"
+          <section className="lg:col-span-8 flex flex-col min-h-0">
+            {activeThread && (
+              <>
+                <header className="px-6 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-serif text-[20px] text-ink leading-tight">
+                      {activeThread.project_title}
+                    </h2>
+                    <p className="text-[12.5px] text-ink/55">Cabmora Studio Team</p>
+                  </div>
+                  <Link
+                    to={`/client/projects/${activeThread.project_id}`}
+                    className="px-3.5 py-2 rounded-lg border border-ink/15 text-[12px] font-medium text-ink/75 hover:border-gold hover:text-ink inline-flex items-center gap-1.5"
+                  >
+                    <FolderOpen size={13} /> View Project
+                  </Link>
+                </header>
+
+                <div
+                  ref={chatScrollRef}
+                  className="flex-1 overflow-y-auto p-6 space-y-4 bg-canvas/40"
                 >
-                  Remove
-                </button>
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAttachPhoto((v) => !v)}
-                className="p-2.5 rounded-xl border border-ink/15 text-ink/65 hover:border-gold hover:text-gold transition-colors cursor-pointer"
-                title="Attach reference photo"
-              >
-                <ImagePlus size={16} />
-              </button>
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Write a message to your photographer Sarah Cabmora..."
-                className="flex-1 rounded-xl border border-ink/15 bg-canvas px-4 py-2.5 text-[13.5px] outline-none focus:border-gold"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2.5 rounded-xl bg-ink text-white hover:bg-gold hover:text-ink font-semibold text-[13px] flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Send size={15} />
-                <span>Send</span>
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
-
-      {/* Live Call Modal for Client */}
-      {activeCallMode && (
-        <Modal
-          open
-          onOpenChange={(next) => !next && handleEndCall()}
-          size="lg"
-          tone="dark"
-          title={`Live ${activeCallMode === 'video' ? 'Video' : 'Audio'} Call with Sarah Cabmora (${formatCallTime(callSeconds)})`}
-        >
-          <div className="space-y-4">
-            <div className="relative rounded-2xl overflow-hidden bg-noir border border-gold/30 h-72 flex flex-col items-center justify-center gap-3">
-              <img
-                src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop"
-                alt="Sarah Cabmora"
-                className="w-24 h-24 rounded-full object-cover border-2 border-gold"
-              />
-              <div className="text-center">
-                <div className="font-serif text-[18px] font-bold text-white">Sarah Cabmora</div>
-                <div className="text-[12px] text-gold">
-                  {activeThread.projectTitle} • {formatCallTime(callSeconds)}
+                  {activeThread.messages.length === 0 ? (
+                    <div className="py-12 text-center text-[13.5px] text-ink/45">
+                      Send a message below to reach your photographer or studio coordinator in real
+                      time.
+                    </div>
+                  ) : (
+                    activeThread.messages.map((m) => {
+                      const isMe = m.sender_role === 'customer';
+                      return (
+                        <div
+                          key={m.id}
+                          className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                        >
+                          <div
+                            className={`max-w-[78%] rounded-2xl px-4 py-3 text-[14px] leading-relaxed ${
+                              isMe
+                                ? 'bg-ink text-canvas'
+                                : 'bg-white border border-ink/10 text-ink'
+                            }`}
+                          >
+                            <div
+                              className={`text-[11px] mb-1 font-medium ${
+                                isMe ? 'text-gold' : 'text-ink/50'
+                              }`}
+                            >
+                              {m.sender_name}
+                            </div>
+                            <p className="whitespace-pre-wrap">{m.body}</p>
+                            <div
+                              className={`text-[10.5px] mt-1.5 flex items-center justify-end gap-1 ${
+                                isMe ? 'text-canvas/55' : 'text-ink/40'
+                              }`}
+                            >
+                              <span>{formatTime(m.created_at)}</span>
+                              {isMe && <CheckCheck size={12} />}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsMicMuted((m) => !m)}
-                className="px-4 py-2 rounded-xl bg-forest border border-canvas/15 text-canvas text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                {isMicMuted ? <MicOff size={15} /> : <Mic size={15} />}
-                <span>{isMicMuted ? 'Unmute' : 'Mute'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleEndCall}
-                className="px-5 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <PhoneOff size={15} />
-                <span>End Call</span>
-              </button>
-            </div>
-          </div>
-        </Modal>
+
+                <form
+                  onSubmit={handleSend}
+                  className="p-4 border-t border-ink/10 bg-white flex items-center gap-3"
+                >
+                  <input
+                    type="text"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Write a message to your studio…"
+                    className="flex-1 bg-canvas border border-ink/15 rounded-xl px-4 py-2.5 text-[14px] outline-none focus:border-gold"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || !draft.trim()}
+                    className="px-5 py-2.5 rounded-xl bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <Send size={14} />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </>
+            )}
+          </section>
+        </div>
       )}
     </ClientPortalShell>
   );

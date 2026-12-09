@@ -31,10 +31,11 @@ import { CLIENT_NAV, CLIENT_NAV_FOOTER, CLIENT_NAV_SECONDARY } from '@/shared/po
 import { useAuth } from '@/shared/auth';
 import {
   collaborationApi,
+  creatorProjectsApi,
   type CommunityFeedDto,
   type CommunityPostDto,
+  type Project,
 } from '@cabmora/api-client';
-import { INITIAL_PROJECTS } from '@/features/projects/data';
 import {
   STUDIO_WORKSPACE_EVENT,
   addCommunityPostComment,
@@ -59,80 +60,7 @@ interface NearbyCreatorProfile {
   completedJobsCount: number;
 }
 
-const NEARBY_CREATORS: NearbyCreatorProfile[] = [
-  {
-    id: 'creator-klemzy',
-    name: 'Klemzy Films',
-    handle: '@klemzy_films',
-    location: 'Lagos, Nigeria',
-    distanceKm: 4.2,
-    roleLabel: '4K Music Video & Cinema Director',
-    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&h=200&fit=crop',
-    online: true,
-    verified: true,
-    completedJobsCount: 28,
-  },
-  {
-    id: 'creator-grace',
-    name: 'Grace Visuals',
-    handle: '@grace_visuals',
-    location: 'Lagos, Nigeria',
-    distanceKm: 6.8,
-    roleLabel: 'Luxury Editorial & Sunset Photographer',
-    avatar: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=200&h=200&fit=crop',
-    online: true,
-    verified: true,
-    completedJobsCount: 34,
-  },
-  {
-    id: 'creator-lenspro',
-    name: 'Lens Pro',
-    handle: '@lenspro_uk',
-    location: 'London, UK',
-    distanceKm: 2.4,
-    roleLabel: 'Anamorphic DOP & Gimbal Operator',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop',
-    online: true,
-    verified: true,
-    completedJobsCount: 19,
-  },
-  {
-    id: 'creator-dara',
-    name: 'Dara Shots',
-    handle: '@dara_shots',
-    location: 'London, UK',
-    distanceKm: 5.1,
-    roleLabel: 'Fashion Campaign & Beauty Retoucher',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&h=200&fit=crop',
-    online: true,
-    verified: true,
-    completedJobsCount: 41,
-  },
-  {
-    id: 'creator-tunde',
-    name: 'Tunde Media',
-    handle: '@tunde_media',
-    location: 'Manchester, UK',
-    distanceKm: 9.3,
-    roleLabel: 'Aerial Drone & Commercial Producer',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
-    online: true,
-    verified: true,
-    completedJobsCount: 23,
-  },
-  {
-    id: 'creator-sarah',
-    name: 'Sarah Cabmora',
-    handle: '@sarahcabmora_studio',
-    location: 'London, UK',
-    distanceKm: 1.2,
-    roleLabel: 'Lead Editorial & Destination Wedding',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&h=200&fit=crop',
-    online: true,
-    verified: true,
-    completedJobsCount: 52,
-  },
-];
+const NEARBY_CREATORS: NearbyCreatorProfile[] = [];
 
 function getPostHashtags(post: CommunityPostDto): string[] {
   if (post.creator_name.toLowerCase().includes('klemzy')) {
@@ -188,25 +116,24 @@ export default function CommunityPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Share Completed Job Modal State (The ONLY way to post to Community)
-  const completedProjects = useMemo(() => {
-    let source = INITIAL_PROJECTS;
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = window.localStorage.getItem('cabmora_studio_projects_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw) as typeof INITIAL_PROJECTS;
-          if (parsed.length > 0) source = parsed;
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
-    return source.filter((p) => p.status === 'Completed');
+  const [completedProjects, setCompletedProjects] = useState<Project[]>([]);
+  useEffect(() => {
+    let active = true;
+    creatorProjectsApi
+      .listProjects({ limit: 100 })
+      .then((page) => {
+        if (!active) return;
+        const done = page.items.filter((p) => p.stage === 'delivered' || p.stage === 'closed');
+        setCompletedProjects(done);
+        if (done[0]) setSelectedCompletedId((prev) => prev || done[0]!.id);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [selectedCompletedId, setSelectedCompletedId] = useState<number>(
-    completedProjects[0]?.id ?? 4,
-  );
+  const [selectedCompletedId, setSelectedCompletedId] = useState<string>('');
   const [shareCaption, setShareCaption] = useState('');
 
   // Collaborate / Book Proposal Modal State
@@ -328,22 +255,22 @@ export default function CommunityPage() {
       completedProjects.find((p) => p.id === selectedCompletedId) ?? completedProjects[0];
     if (!proj) return;
     const updated = shareCompletedProjectToCommunity({
-      projectId: String(proj.id),
-      projectTitle: proj.name,
-      projectType: proj.type,
-      clientName: proj.clientName,
-      location: proj.location,
-      deliverablesSummary: proj.deliverables,
+      projectId: proj.id,
+      projectTitle: proj.title,
+      projectType: proj.event_type || 'Editorial',
+      clientName: proj.customer_name || 'Studio Client',
+      location: proj.location || 'Studio Location',
+      deliverablesSummary: `${proj.summary?.photos ?? 0} Photos • Delivered`,
       caption:
         shareCaption.trim() ||
-        `Completed and delivered "${proj.name}" in ${proj.location} (${proj.deliverables}). Open to collaborating with creators and clients on upcoming shoots!`,
-      mediaUrls: [proj.image],
-      creatorName: user?.full_name || 'Sarah Cabmora',
+        `Completed and delivered "${proj.title}"${proj.location ? ` in ${proj.location}` : ''}. Open to collaborating with creators and clients on upcoming shoots!`,
+      mediaUrls: [],
+      creatorName: user?.full_name || 'Studio Creator',
     });
     setFeed(updated);
     setShareCaption('');
     setIsShareModalOpen(false);
-    showToast(`Completed job "${proj.name}" published to Cabmora Community!`);
+    showToast(`Completed job "${proj.title}" published to Cabmora Community!`);
   };
 
   const handleSendCollaboration = (e: FormEvent) => {
@@ -1154,14 +1081,19 @@ export default function CommunityPage() {
                   </label>
                   <select
                     value={selectedCompletedId}
-                    onChange={(e) => setSelectedCompletedId(Number(e.target.value))}
+                    onChange={(e) => setSelectedCompletedId(e.target.value)}
                     className="w-full border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13px] font-medium outline-none focus:border-gold bg-white"
                   >
-                    {completedProjects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        ✓ {p.name} — {p.clientName} ({p.location})
-                      </option>
-                    ))}
+                    {completedProjects.length === 0 ? (
+                      <option value="">No delivered projects available yet</option>
+                    ) : (
+                      completedProjects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          ✓ {p.title} — {p.customer_name || 'Studio Client'}
+                          {p.location ? ` (${p.location})` : ''}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 

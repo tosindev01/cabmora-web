@@ -1,513 +1,296 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CheckCheck, Folder, MessageSquare, Search, Send } from 'lucide-react';
 import {
-  MessageSquare,
-  Send,
-  FileText,
-  Check,
-  ImagePlus,
-  Phone,
-  Video,
-  Mic,
-  MicOff,
-  PhoneOff,
-  CheckCheck,
-  Search,
-  X,
-} from 'lucide-react';
-import { Modal } from '@cabmora/ui';
+  ApiError,
+  collaborationApi,
+  type DirectMessageThreadDto,
+} from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import {
-  STUDIO_WORKSPACE_EVENT,
-  buildAiInvoiceDraft,
-  getPendingMessages,
-  markMessageRead,
-  replyToPendingMessage,
-  saveStudioInvoice,
-  type PendingClientMessage,
-} from '@/shared/collaboration/studioWorkspaceStore';
+import { useAuth } from '@/shared/auth';
 
-const SAMPLE_PROOF_IMAGE =
-  'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&h=550&fit=crop';
+function formatTime(iso?: string | null) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function MessagesPage() {
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedProject = searchParams.get('project');
+
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
-  const [threads, setThreads] = useState<PendingClientMessage[]>(() => getPendingMessages());
-  const [selectedId, setSelectedId] = useState<string>(() => getPendingMessages()[0]?.id ?? '');
+  const [threads, setThreads] = useState<DirectMessageThreadDto[]>([]);
+  const [selectedId, setSelectedId] = useState<string>(requestedProject ?? '');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [replyText, setReplyText] = useState('');
-  const [attachSampleProof, setAttachSampleProof] = useState(false);
-  const [invoiceBanner, setInvoiceBanner] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
-  // Live Call State inside Conversation
-  const [activeCallMode, setActiveCallMode] = useState<'video' | 'audio' | null>(null);
-  const [isMicMuted, setIsMicMuted] = useState(false);
-  const [callSeconds, setCallSeconds] = useState(0);
+  const loadThreads = useCallback(async () => {
+    try {
+      const data = await collaborationApi.listMessageThreads();
+      setThreads(data);
+      setSelectedId((prev) => {
+        if (requestedProject && data.some((t) => t.project_id === requestedProject)) {
+          return requestedProject;
+        }
+        if (prev && data.some((t) => t.project_id === prev)) return prev;
+        return data[0]?.project_id ?? '';
+      });
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load messages.');
+    } finally {
+      setLoading(false);
+    }
+  }, [requestedProject]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const handleSync = () => setThreads(getPendingMessages());
-    window.addEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-    return () => window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-  }, []);
-
-  useEffect(() => {
-    if (!activeCallMode) {
-      setCallSeconds(0);
-      return;
-    }
-    const timer = window.setInterval(() => setCallSeconds((s) => s + 1), 1000);
+    void loadThreads();
+    const timer = window.setInterval(() => {
+      void loadThreads();
+    }, 3000);
     return () => window.clearInterval(timer);
-  }, [activeCallMode]);
+  }, [loadThreads]);
 
   const filteredThreads = threads.filter(
     (t) =>
-      t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.projectTitle.toLowerCase().includes(searchQuery.toLowerCase()),
+      t.client_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.project_title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.client_email.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const activeThread =
-    threads.find((t) => t.id === selectedId) ?? filteredThreads[0] ?? threads[0];
+    threads.find((t) => t.project_id === selectedId) ?? filteredThreads[0] ?? null;
 
-  const scrollChatToBottom = () => {
-    window.setTimeout(() => {
-      if (chatScrollRef.current) {
-        chatScrollRef.current.scrollTo({
-          top: chatScrollRef.current.scrollHeight,
-          behavior: 'smooth',
-        });
-      }
-    }, 50);
+  const handleSelectThread = (projectId: string) => {
+    setSelectedId(projectId);
+    void collaborationApi.markThreadRead(projectId).then(() => loadThreads()).catch(() => undefined);
   };
 
-  const formatCallTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [activeThread?.messages.length, selectedId]);
 
-  const handleSelectThread = (id: string) => {
-    setSelectedId(id);
-    setThreads(markMessageRead(id));
-    scrollChatToBottom();
-  };
-
-  const handleSendReply = (e: FormEvent) => {
+  const handleSend = async (e: FormEvent) => {
     e.preventDefault();
-    if (!activeThread || (!replyText.trim() && !attachSampleProof)) return;
-    const text =
-      replyText.trim() ||
-      `Shared updated proof plate and studio schedule for ${activeThread.projectTitle}.`;
-    const updated = replyToPendingMessage(
-      activeThread.id,
-      text,
-      attachSampleProof ? SAMPLE_PROOF_IMAGE : undefined,
-      'creator',
-    );
-    setThreads(updated);
-    setReplyText('');
-    setAttachSampleProof(false);
-    scrollChatToBottom();
-  };
-
-  const handleEndCall = () => {
-    if (!activeThread || !activeCallMode) return;
-    const durationStr = formatCallTime(Math.max(12, callSeconds));
-    const roomUrl = `https://meet.jit.si/cabmora-${activeThread.projectId}-${activeThread.id}`;
-    const updated = replyToPendingMessage(
-      activeThread.id,
-      `${activeCallMode === 'video' ? 'Video' : 'Audio'} call with ${activeThread.clientName} (${durationStr})`,
-      undefined,
-      'creator',
-      {
-        mode: activeCallMode,
-        status: 'completed',
-        duration: durationStr,
-        roomUrl,
-      },
-    );
-    setThreads(updated);
-    setActiveCallMode(null);
-    scrollChatToBottom();
-  };
-
-  const handleGenerateInvoice = (thread: PendingClientMessage) => {
-    const inv = buildAiInvoiceDraft({
-      clientName: thread.clientName,
-      clientEmail: thread.clientEmail,
-      projectTitle: thread.projectTitle,
-      amount: thread.suggestedInvoiceAmount || 4850,
-      includeDrone: true,
-    });
-    saveStudioInvoice(inv);
-    const updated = replyToPendingMessage(
-      thread.id,
-      `Issued Invoice ${inv.id} ($${inv.amount.toLocaleString()}) for ${thread.projectTitle}.`,
-      undefined,
-      'creator',
-    );
-    setThreads(updated);
-    setInvoiceBanner(
-      `Issued Invoice ${inv.id} ($${inv.amount.toLocaleString()}) to ${thread.clientName}`,
-    );
-    scrollChatToBottom();
+    if (!activeThread || !replyText.trim() || sending) return;
+    setSending(true);
+    try {
+      await collaborationApi.sendDirectMessage(activeThread.project_id, replyText.trim());
+      setReplyText('');
+      await loadThreads();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not send message.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
     <PortalShell>
       {({ toggleSidebar }) => (
-        <div className="flex flex-col h-screen overflow-hidden">
-          <PortalTopbar title="Messages" onToggleSidebar={toggleSidebar}>
+        <>
+          <PortalTopbar
+            title="Messages"
+            subtitle="Real-time direct conversations with your clients, persisted in PostgreSQL."
+            icon={MessageSquare}
+            onToggleSidebar={toggleSidebar}
+          >
             <PortalBell />
-            <PortalAvatar src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop" />
+            <PortalAvatar src={user?.avatar_url ?? ''} />
           </PortalTopbar>
 
-          <main className="h-[calc(100vh-5rem)] p-4 sm:p-6 lg:p-8 overflow-hidden bg-canvas flex flex-col gap-4">
-            {invoiceBanner && (
-              <div className="px-5 py-2.5 rounded-xl bg-forest text-canvas border border-gold/40 flex items-center justify-between text-[12.5px] shrink-0">
-                <span className="flex items-center gap-2 font-medium">
-                  <Check size={14} className="text-gold" /> {invoiceBanner}
-                </span>
-                <div className="flex items-center gap-3">
-                  <Link to="/billing" className="text-gold underline font-semibold">
-                    View in Billing →
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setInvoiceBanner(null)}
-                    className="text-canvas/60 hover:text-white"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
+          <main className="flex-1 p-6 lg:p-8 overflow-hidden flex flex-col">
+            {error && (
+              <div
+                role="alert"
+                className="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-2.5 rounded-xl text-[13px]"
+              >
+                {error}
               </div>
             )}
 
-            {/* Clean Unified White Card Split Layout */}
-            <div className="flex-1 min-h-0 bg-white border border-ink/10 rounded-2xl shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-              {/* Left 4 Columns: Client Conversations List */}
-              <aside className="lg:col-span-4 border-r border-ink/10 flex flex-col h-full overflow-hidden bg-white">
-                <div className="p-4 border-b border-ink/10 shrink-0">
-                  <div className="relative">
-                    <Search
-                      size={15}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40"
-                    />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search clients or projects..."
-                      className="w-full bg-canvas border border-ink/10 rounded-xl pl-9 pr-3.5 py-2 text-[12.5px] text-ink placeholder:text-ink/40 outline-none focus:border-gold transition-colors"
-                    />
+            {loading ? (
+              <div className="bg-white border border-ink/10 rounded-2xl p-12 text-center text-ink/50 text-[14px]">
+                Loading conversations…
+              </div>
+            ) : threads.length === 0 ? (
+              <div className="bg-white border border-ink/10 rounded-2xl p-12 text-center space-y-4">
+                <MessageSquare size={34} className="mx-auto text-ink/25" strokeWidth={1.4} />
+                <h3 className="font-serif text-[22px] text-ink">No conversations yet</h3>
+                <p className="text-[14px] text-ink/55 max-w-md mx-auto">
+                  Conversation threads are automatically created for every project. Create a
+                  project or convert an enquiry in{' '}
+                  <Link to="/bookings" className="text-gold-deep underline">
+                    Client Bookings
+                  </Link>{' '}
+                  to start messaging your client in real time.
+                </p>
+              </div>
+            ) : (
+              <div className="flex-1 min-h-[540px] max-h-[calc(100vh-160px)] bg-white border border-ink/10 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+                {/* Thread list */}
+                <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-ink/10 flex flex-col min-h-0">
+                  <div className="p-4 border-b border-ink/10">
+                    <div className="relative">
+                      <Search
+                        size={15}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/40"
+                      />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search client or project..."
+                        className="w-full bg-canvas border border-ink/15 rounded-lg pl-9 pr-3 py-2 text-[13.5px] outline-none focus:border-gold"
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex-1 overflow-y-auto divide-y divide-ink/5">
-                  {filteredThreads.map((thread) => {
-                    const isSelected = activeThread?.id === thread.id;
-                    return (
-                      <button
-                        key={thread.id}
-                        type="button"
-                        onClick={() => handleSelectThread(thread.id)}
-                        className={`w-full p-4 text-left transition-colors flex items-start gap-3.5 cursor-pointer ${
-                          isSelected
-                            ? 'bg-sand/80 border-l-4 border-gold'
-                            : 'bg-white hover:bg-canvas'
-                        }`}
-                      >
-                        <div className="relative shrink-0">
-                          <img
-                            src={thread.clientAvatar}
-                            alt={thread.clientName}
-                            className="w-11 h-11 rounded-full object-cover border border-ink/10"
-                          />
-                          <span
-                            className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"
-                            title="Online"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[13.5px] text-ink truncate">
-                              {thread.clientName}
-                            </span>
-                            <span className="text-[11px] text-ink/45 shrink-0">
-                              {thread.receivedAt}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11.5px] text-gold font-medium truncate">
-                              {thread.projectTitle}
-                            </span>
-                            {thread.unread && (
-                              <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
-                            )}
-                          </div>
-
-                          <p className="text-[12px] text-ink/55 line-clamp-1">{thread.preview}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </aside>
-
-              {/* Right 8 Columns: Active Conversation Stream */}
-              {activeThread ? (
-                <section className="lg:col-span-8 flex flex-col h-full overflow-hidden bg-white">
-                  {/* Clean Conversation Header */}
-                  <header className="px-6 py-4 border-b border-ink/10 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="relative shrink-0">
-                        <img
-                          src={activeThread.clientAvatar}
-                          alt={activeThread.clientName}
-                          className="w-10 h-10 rounded-full object-cover border border-ink/10"
-                        />
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="font-serif text-[18px] font-semibold text-ink truncate">
-                          {activeThread.clientName}
-                        </h3>
-                        <p className="text-[12px] text-ink/55 truncate">
-                          {activeThread.projectTitle} •{' '}
-                          <span className="text-emerald-600 font-medium">Online</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setActiveCallMode('audio')}
-                        className="px-3.5 py-2 rounded-xl border border-ink/15 bg-white text-ink hover:border-gold text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-                        title="Start Audio Call"
-                      >
-                        <Phone size={14} className="text-gold" />
-                        <span>Audio Call</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveCallMode('video')}
-                        className="px-3.5 py-2 rounded-xl border border-ink/15 bg-white text-ink hover:border-gold text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-                        title="Start Video Call"
-                      >
-                        <Video size={14} className="text-gold" />
-                        <span>Video Call</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleGenerateInvoice(activeThread)}
-                        className="px-3.5 py-2 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <FileText size={14} />
-                        <span>Invoice</span>
-                      </button>
-                    </div>
-                  </header>
-
-                  {/* Active Call Strip (if an audio call is running inline) */}
-                  {activeCallMode === 'audio' && (
-                    <div className="px-6 py-3 bg-forest text-canvas border-b border-gold/30 flex items-center justify-between gap-4 shrink-0">
-                      <div className="flex items-center gap-2.5 text-[12.5px]">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                        <span className="font-semibold">
-                          Audio Call with {activeThread.clientName}
-                        </span>
-                        <span className="font-mono text-gold">{formatCallTime(callSeconds)}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
+                  <div className="flex-1 overflow-y-auto divide-y divide-ink/10">
+                    {filteredThreads.map((t) => {
+                      const active = activeThread?.project_id === t.project_id;
+                      return (
                         <button
+                          key={t.project_id}
                           type="button"
-                          onClick={() => setIsMicMuted((m) => !m)}
-                          className="px-3 py-1 rounded-lg bg-forest-light text-canvas text-[11.5px] flex items-center gap-1 cursor-pointer"
+                          onClick={() => handleSelectThread(t.project_id)}
+                          className={`w-full text-left p-4 transition-colors cursor-pointer ${
+                            active ? 'bg-gold/10' : 'hover:bg-canvas/70'
+                          }`}
                         >
-                          {isMicMuted ? <MicOff size={13} /> : <Mic size={13} />}
-                          <span>{isMicMuted ? 'Unmute' : 'Mute'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleEndCall}
-                          className="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11.5px] font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <PhoneOff size={13} />
-                          <span>End</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Messages Feed — Clean, Airy Canvas Stream */}
-                  <div
-                    ref={chatScrollRef}
-                    className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4 bg-canvas/60"
-                  >
-                    {activeThread.replies.map((msg) => {
-                      if (msg.callEvent) {
-                        return (
-                          <div key={msg.id} className="flex justify-center py-1">
-                            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sand border border-ink/10 text-[11.5px] text-ink/70">
-                              {msg.callEvent.mode === 'video' ? (
-                                <Video size={13} className="text-gold" />
-                              ) : (
-                                <Phone size={13} className="text-gold" />
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="font-medium text-[14.5px] text-ink truncate">
+                              {t.client_name}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {t.unread_count > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-gold text-ink text-[10.5px] font-bold">
+                                  {t.unread_count}
+                                </span>
                               )}
-                              <span className="font-medium text-ink">{msg.text}</span>
-                              <span className="text-ink/45">• {msg.time}</span>
+                              <span className="text-[11px] text-ink/45 tabular-nums">
+                                {formatTime(t.last_message_at)}
+                              </span>
                             </div>
                           </div>
-                        );
-                      }
-
-                      const isCreator = msg.sender === 'creator';
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`flex flex-col ${isCreator ? 'items-end' : 'items-start'}`}
-                        >
-                          <div
-                            className={`max-w-[75%] rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed space-y-2 ${
-                              isCreator
-                                ? 'bg-ink text-white rounded-br-sm'
-                                : 'bg-white text-ink border border-ink/10 rounded-bl-sm shadow-2xs'
-                            }`}
-                          >
-                            <p>{msg.text}</p>
-                            {msg.imageUrl && (
-                              <img
-                                src={msg.imageUrl}
-                                alt="Shared attachment"
-                                className="w-full max-h-52 object-cover rounded-xl border border-ink/10"
-                              />
-                            )}
+                          <div className="text-[12px] text-gold-deep font-medium truncate mt-0.5">
+                            {t.project_title}
                           </div>
-                          <div className="mt-1 px-1 flex items-center gap-1 text-[10.5px] text-ink/45">
-                            <span>{msg.time}</span>
-                            {isCreator && <CheckCheck size={12} className="text-gold" />}
-                          </div>
-                        </div>
+                          <p className="text-[12.5px] text-ink/55 line-clamp-1 mt-1">
+                            {t.last_message_preview}
+                          </p>
+                        </button>
                       );
                     })}
                   </div>
+                </aside>
 
-                  {/* Clean Bottom Message Composer */}
-                  <form
-                    onSubmit={handleSendReply}
-                    className="px-5 py-3.5 bg-white border-t border-ink/10 space-y-2 shrink-0"
-                  >
-                    {attachSampleProof && (
-                      <div className="flex items-center justify-between text-[11.5px] text-ink bg-sand px-3 py-1.5 rounded-lg border border-ink/10">
-                        <span className="flex items-center gap-1.5 font-medium">
-                          <ImagePlus size={14} className="text-gold" />
-                          Attached: High-Res Golden Hour Proof Plate
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setAttachSampleProof(false)}
-                          className="text-ink/50 hover:text-ink"
+                {/* Active chat */}
+                <section className="lg:col-span-8 flex flex-col min-h-0">
+                  {activeThread ? (
+                    <>
+                      <header className="px-6 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
+                        <div>
+                          <h2 className="font-serif text-[20px] text-ink leading-tight">
+                            {activeThread.client_name}
+                          </h2>
+                          <div className="text-[12.5px] text-ink/55 flex items-center gap-2 mt-0.5">
+                            <span>{activeThread.project_title}</span>
+                            {activeThread.client_email && <span>• {activeThread.client_email}</span>}
+                          </div>
+                        </div>
+                        <Link
+                          to={`/projects/${activeThread.project_id}`}
+                          className="px-3.5 py-2 rounded-lg border border-ink/15 text-[12px] font-medium text-ink/75 hover:border-gold hover:text-ink inline-flex items-center gap-1.5"
                         >
-                          Remove
-                        </button>
+                          <Folder size={13} /> Open Project
+                        </Link>
+                      </header>
+
+                      <div
+                        ref={chatScrollRef}
+                        className="flex-1 overflow-y-auto p-6 space-y-4 bg-canvas/40"
+                      >
+                        {activeThread.messages.length === 0 ? (
+                          <div className="py-12 text-center text-[13.5px] text-ink/45">
+                            No messages yet. Send the first message below — your client will see it
+                            immediately in their portal.
+                          </div>
+                        ) : (
+                          activeThread.messages.map((m) => {
+                            const isMe = m.sender_role !== 'customer';
+                            return (
+                              <div
+                                key={m.id}
+                                className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                              >
+                                <div
+                                  className={`max-w-[78%] rounded-2xl px-4 py-3 text-[14px] leading-relaxed ${
+                                    isMe
+                                      ? 'bg-ink text-canvas'
+                                      : 'bg-white border border-ink/10 text-ink'
+                                  }`}
+                                >
+                                  <div
+                                    className={`text-[11px] mb-1 font-medium ${
+                                      isMe ? 'text-gold' : 'text-ink/50'
+                                    }`}
+                                  >
+                                    {m.sender_name}
+                                  </div>
+                                  <p className="whitespace-pre-wrap">{m.body}</p>
+                                  <div
+                                    className={`text-[10.5px] mt-1.5 flex items-center justify-end gap-1 ${
+                                      isMe ? 'text-canvas/55' : 'text-ink/40'
+                                    }`}
+                                  >
+                                    <span>{formatTime(m.created_at)}</span>
+                                    {isMe && <CheckCheck size={12} />}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
                       </div>
-                    )}
 
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setAttachSampleProof((v) => !v)}
-                        className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
-                          attachSampleProof
-                            ? 'bg-gold/15 border-gold text-ink'
-                            : 'bg-canvas border-ink/10 text-ink/60 hover:border-gold hover:text-ink'
-                        }`}
-                        title="Attach image"
+                      <form
+                        onSubmit={handleSend}
+                        className="p-4 border-t border-ink/10 bg-white flex items-center gap-3"
                       >
-                        <ImagePlus size={17} />
-                      </button>
-
-                      <input
-                        type="text"
-                        value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
-                        placeholder={`Message ${activeThread.clientName}...`}
-                        className="flex-1 bg-canvas border border-ink/10 rounded-xl px-4 py-2.5 text-[13.5px] text-ink placeholder:text-ink/40 outline-none focus:border-gold transition-colors"
-                      />
-
-                      <button
-                        type="submit"
-                        disabled={!replyText.trim() && !attachSampleProof}
-                        className="px-5 py-2.5 rounded-xl bg-ink text-white hover:bg-gold hover:text-ink disabled:opacity-40 font-semibold text-[13px] flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Send size={14} />
-                        <span>Send</span>
-                      </button>
-                    </div>
-                  </form>
+                        <input
+                          type="text"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder={`Message ${activeThread.client_name}…`}
+                          className="flex-1 bg-canvas border border-ink/15 rounded-xl px-4 py-2.5 text-[14px] outline-none focus:border-gold"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sending || !replyText.trim()}
+                          className="px-5 py-2.5 rounded-xl bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
+                        >
+                          <Send size={14} />
+                          <span>Send</span>
+                        </button>
+                      </form>
+                    </>
+                  ) : null}
                 </section>
-              ) : (
-                <div className="lg:col-span-8 flex items-center justify-center p-8">
-                  <div className="text-center">
-                    <MessageSquare size={40} className="mx-auto text-ink/20 mb-3" />
-                    <h2 className="font-serif text-[20px] text-ink">Select a conversation</h2>
-                  </div>
-                </div>
-              )}
-            </div>
-          </main>
-
-          {/* Video Call Modal */}
-          {activeCallMode === 'video' && activeThread && (
-            <Modal
-              open
-              onOpenChange={(next) => !next && handleEndCall()}
-              size="lg"
-              tone="dark"
-              title={`Video Call with ${activeThread.clientName} (${formatCallTime(callSeconds)})`}
-            >
-              <div className="space-y-4">
-                <div className="relative rounded-2xl overflow-hidden bg-noir border border-gold/30 h-80 flex items-center justify-center">
-                  <img
-                    src={activeThread.clientAvatar}
-                    alt={activeThread.clientName}
-                    className="w-24 h-24 rounded-full object-cover border-2 border-gold shadow-xl"
-                  />
-                  <div className="absolute bottom-4 left-4 px-3 py-1.5 rounded-xl bg-noir/80 text-canvas text-[12px] font-medium">
-                    {activeThread.clientName} • {activeThread.projectTitle}
-                  </div>
-                  <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono">
-                    ● {formatCallTime(callSeconds)}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsMicMuted((m) => !m)}
-                    className="px-4 py-2 rounded-xl bg-forest border border-canvas/15 text-canvas text-[12.5px] font-medium flex items-center gap-2 cursor-pointer"
-                  >
-                    {isMicMuted ? <MicOff size={15} /> : <Mic size={15} />}
-                    <span>{isMicMuted ? 'Unmute' : 'Mute'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleEndCall}
-                    className="px-5 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-[12.5px] font-semibold flex items-center gap-2 cursor-pointer"
-                  >
-                    <PhoneOff size={15} />
-                    <span>End Call</span>
-                  </button>
-                </div>
               </div>
-            </Modal>
-          )}
-        </div>
+            )}
+          </main>
+        </>
       )}
     </PortalShell>
   );

@@ -8,6 +8,7 @@ export * as authApi from './auth';
 export * as accountApi from './account';
 export * as collaborationApi from './collaboration';
 export * as creatorEnquiriesApi from './creatorEnquiries';
+export * as creatorProjectsApi from './creatorProjects';
 export * as creatorLandingApi from './creatorLanding';
 export * as supportApi from './support';
 export * as notificationsApi from './notifications';
@@ -25,6 +26,8 @@ export type {
   CreatorBriefingDto,
   CreatorReferralEntryDto,
   CreatorReferralSummaryDto,
+  DirectMessageItemDto,
+  DirectMessageThreadDto,
   ProjectCallDto,
   ProjectCommentDto,
   ProjectTaskDto,
@@ -46,6 +49,11 @@ export type {
   CreatorExistingAccount,
   CreatorMeetingProvider,
 } from './creatorEnquiries';
+export type {
+  CreatorCustomerOption,
+  CreatorProjectCreate,
+  CreatorProjectPatch,
+} from './creatorProjects';
 export type {
   CreatorBookingRequestDto,
   CreatorBookingSubmission,

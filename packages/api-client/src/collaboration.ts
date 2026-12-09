@@ -583,3 +583,50 @@ export function updateProjectSettings(
     body: JSON.stringify(payload),
   });
 }
+
+export interface DirectMessageItemDto {
+  id: string;
+  project_id: string;
+  sender_id: string;
+  sender_role: 'customer' | 'creator' | 'admin';
+  sender_name: string;
+  body: string;
+  attachment_url?: string | null;
+  created_at: string;
+}
+
+export interface DirectMessageThreadDto {
+  project_id: string;
+  project_title: string;
+  client_id?: string | null;
+  client_name: string;
+  client_email: string;
+  stage: string;
+  unread_count: number;
+  last_message_preview: string;
+  last_message_at?: string | null;
+  messages: DirectMessageItemDto[];
+}
+
+export function listMessageThreads() {
+  return apiFetch<DirectMessageThreadDto[]>('/messages/threads');
+}
+
+export function sendDirectMessage(projectId: string, body: string, attachmentUrl?: string) {
+  return apiFetch<DirectMessageItemDto>(
+    `/messages/threads/${encodeURIComponent(projectId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        body,
+        attachment_url: attachmentUrl ?? null,
+      }),
+    },
+  );
+}
+
+export function markThreadRead(projectId: string) {
+  return apiFetch<void>(`/messages/threads/${encodeURIComponent(projectId)}/read`, {
+    method: 'POST',
+  });
+}
