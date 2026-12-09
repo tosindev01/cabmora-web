@@ -215,7 +215,7 @@ export default function ProfilePage() {
     collaborationApi
       .getCommunityFollowers()
       .then((res) => {
-        if (active && res.followers.length > 0) {
+        if (active) {
           setFollowers(res.followers);
         }
       })

@@ -36,18 +36,9 @@ import {
   type CommunityPostDto,
   type Project,
 } from '@cabmora/api-client';
-import {
-  STUDIO_WORKSPACE_EVENT,
-  addCommunityPostComment,
-  createCommunityCollaborationRequest,
-  getCommunityState,
-  hydrateCommunityState,
-  respondToCommunityCollaboration,
-  shareCompletedProjectToCommunity,
-  toggleCommunityPostLike,
-} from '@/shared/collaboration/studioWorkspaceStore';
+import { INITIAL_COMMUNITY_FEED } from '@/shared/collaboration/studioWorkspaceStore';
 
-interface NearbyCreatorProfile {
+interface ActiveCreatorProfile {
   id: string;
   name: string;
   handle: string;
@@ -55,27 +46,67 @@ interface NearbyCreatorProfile {
   distanceKm: number;
   roleLabel: string;
   avatar: string;
-  online: boolean;
-  verified: boolean;
   completedJobsCount: number;
 }
 
-const NEARBY_CREATORS: NearbyCreatorProfile[] = [];
+const LEGACY_COMMUNITY_STORAGE_KEYS = [
+  'cabmora_community_feed_v1',
+  'cabmora_community_feed_v2',
+  'cabmora_community_feed_live_v1',
+];
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CM';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+}
+
+function AvatarCircle({
+  src,
+  name,
+  sizeClass = 'w-10 h-10',
+  textClass = 'text-[13px]',
+}: {
+  src?: string | null;
+  name: string;
+  sizeClass?: string;
+  textClass?: string;
+}) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={`${sizeClass} rounded-full object-cover border border-gold/50 shrink-0`}
+      />
+    );
+  }
+  return (
+    <div
+      aria-label={name}
+      className={`${sizeClass} ${textClass} rounded-full bg-gold/20 border border-gold/50 text-gold font-serif font-semibold flex items-center justify-center shrink-0`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
 
 function getPostHashtags(post: CommunityPostDto): string[] {
-  if (post.creator_name.toLowerCase().includes('klemzy')) {
-    return ['#MusicVideo', '#Filmmaking', '#CreativeLife', '#4KAnamorphic'];
+  const type = post.project_type.toLowerCase();
+  if (type.includes('wedding')) {
+    return ['#DestinationWedding', '#WeddingCoverage', '#CabmoraStudio', '#VerifiedDelivery'];
   }
-  if (post.creator_name.toLowerCase().includes('grace')) {
-    return ['#GoldenHour', '#EditorialPhotography', '#LuxuryVisuals', '#CompletedJob'];
+  if (type.includes('editorial') || type.includes('fashion')) {
+    return ['#Editorial', '#StudioProduction', '#CabmoraStudio', '#VerifiedDelivery'];
   }
-  if (post.project_type.toLowerCase().includes('wedding')) {
-    return ['#DestinationWedding', '#CinemaDelivery', '#CabmoraStudio', '#ColorGrading'];
+  if (type.includes('commercial') || type.includes('video') || type.includes('film')) {
+    return ['#CommercialProduction', '#Filmmaking', '#CabmoraStudio', '#VerifiedDelivery'];
   }
-  if (post.project_type.toLowerCase().includes('editorial')) {
-    return ['#HauteCouture', '#FashionEditorial', '#ParisLookbook', '#StudioDelivery'];
+  if (type.includes('corporate') || type.includes('event')) {
+    return ['#CorporateEvent', '#EventCoverage', '#CabmoraStudio', '#VerifiedDelivery'];
   }
-  return ['#MediumFormat', '#PortraitSession', '#GoldenHour', '#VerifiedDelivery'];
+  return ['#CabmoraStudio', '#CompletedJob', '#VerifiedDelivery'];
 }
 
 function isVideoPost(post: CommunityPostDto): boolean {
@@ -93,19 +124,15 @@ function isVideoPost(post: CommunityPostDto): boolean {
 export default function CommunityPage() {
   const { user } = useAuth();
   const isClientViewer = user?.role === 'customer';
-  const [feed, setFeed] = useState<CommunityFeedDto>(() => getCommunityState());
+  const [feed, setFeed] = useState<CommunityFeedDto>(INITIAL_COMMUNITY_FEED);
+  const [loadingFeed, setLoadingFeed] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
-  const [shareCounts, setShareCounts] = useState<Record<string, number>>({
-    'post-100': 12,
-    'post-100b': 9,
-    'post-101': 15,
-    'post-102': 18,
-    'post-103': 11,
-  });
+  const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
+  const [submitting, setSubmitting] = useState(false);
 
-  // Reference UI Interactive Filters & Search
+  // Interactive Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCreatorFilter, setSelectedCreatorFilter] = useState<string | null>(null);
   const [nearbyLocationActive, setNearbyLocationActive] = useState(false);
@@ -117,7 +144,24 @@ export default function CommunityPage() {
 
   // Share Completed Job Modal State (The ONLY way to post to Community)
   const [completedProjects, setCompletedProjects] = useState<Project[]>([]);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [selectedCompletedId, setSelectedCompletedId] = useState<string>('');
+  const [shareCaption, setShareCaption] = useState('');
+
+  // Collaborate / Book Proposal Modal State
+  const [collabTargetPost, setCollabTargetPost] = useState<CommunityPostDto | null>(null);
+  const [proposedRole, setProposedRole] = useState('');
+  const [proposedDate, setProposedDate] = useState('');
+  const [budgetOrSplit, setBudgetOrSplit] = useState('');
+  const [collabMessage, setCollabMessage] = useState('');
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 4200);
+  };
+
   useEffect(() => {
+    if (isClientViewer) return;
     let active = true;
     creatorProjectsApi
       .listProjects({ limit: 100 })
@@ -131,62 +175,70 @@ export default function CommunityPage() {
     return () => {
       active = false;
     };
-  }, []);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [selectedCompletedId, setSelectedCompletedId] = useState<string>('');
-  const [shareCaption, setShareCaption] = useState('');
-
-  // Collaborate / Book Proposal Modal State
-  const [collabTargetPost, setCollabTargetPost] = useState<CommunityPostDto | null>(null);
-  const [proposedRole, setProposedRole] = useState(
-    isClientViewer
-      ? 'Book Creator for Full Campaign / Event Coverage'
-      : 'Second Photographer & 4K Aerial Drone Operator',
-  );
-  const [proposedDate, setProposedDate] = useState('Nov 22, 2025');
-  const [budgetOrSplit, setBudgetOrSplit] = useState(
-    isClientViewer ? '$7,500 Production Budget' : '$1,850 Day Rate / 30% Split',
-  );
-  const [collabMessage, setCollabMessage] = useState('');
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 4200);
-  };
+  }, [isClientViewer]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    let active = true;
+    // Purge any legacy cached mock community feed from browser localStorage
+    if (typeof window !== 'undefined') {
+      for (const key of LEGACY_COMMUNITY_STORAGE_KEYS) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // ignore
+        }
+      }
+    }
 
+    let active = true;
     const syncFromServer = () => {
       collaborationApi
         .getCommunityFeed()
         .then((serverFeed) => {
           if (active) {
-            setFeed(hydrateCommunityState(serverFeed));
+            setFeed(serverFeed);
+            setLoadingFeed(false);
           }
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (active) setLoadingFeed(false);
+        });
     };
     syncFromServer();
     const pollTimer = window.setInterval(syncFromServer, 5000);
-
-    const handleSync = () => setFeed(getCommunityState());
-    window.addEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
     return () => {
       active = false;
       window.clearInterval(pollTimer);
-      window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
     };
   }, []);
+
+  // Derive active creators dynamically from real live posts in PostgreSQL
+  const activeCreators = useMemo<ActiveCreatorProfile[]>(() => {
+    const byId = new Map<string, ActiveCreatorProfile>();
+    for (const post of feed.posts) {
+      const existing = byId.get(post.creator_id);
+      if (existing) {
+        existing.completedJobsCount += 1;
+      } else {
+        byId.set(post.creator_id, {
+          id: post.creator_id,
+          name: post.creator_name,
+          handle: post.creator_handle,
+          location: post.location || 'Studio Network',
+          distanceKm: post.venue_distance_km || 0,
+          roleLabel: post.creator_specialization || 'Verified Cabmora Creator',
+          avatar: post.creator_avatar,
+          completedJobsCount: 1,
+        });
+      }
+    }
+    return Array.from(byId.values());
+  }, [feed.posts]);
 
   const filteredPosts = useMemo(() => {
     return feed.posts.filter((post) => {
       if (selectedCreatorFilter && post.creator_id !== selectedCreatorFilter) {
-        const matchByName = post.creator_name
-          .toLowerCase()
-          .includes(selectedCreatorFilter.replace('creator-', ''));
-        if (!matchByName) return false;
+        return false;
       }
 
       if (searchQuery.trim()) {
@@ -212,19 +264,25 @@ export default function CommunityPage() {
     const nextState = !nearbyLocationActive;
     setNearbyLocationActive(nextState);
     if (nextState) {
-      showToast('GPS Location active: Prioritizing verified creators & shoots near London, UK.');
+      showToast('Location filter active: Prioritizing verified creators & shoots near you.');
     } else {
       showToast('Showing global Cabmora Community feed.');
     }
   };
 
-  const handleLikePost = (post: CommunityPostDto) => {
-    const { state, autoFollowedCreatorName } = toggleCommunityPostLike(post.id);
-    setFeed(state);
-    if (autoFollowedCreatorName) {
-      showToast(
-        `First Like: You liked this completed project & automatically followed ${autoFollowedCreatorName}!`,
-      );
+  const handleLikePost = async (post: CommunityPostDto) => {
+    const wasAutoFollowed = feed.auto_followed_creator_ids.includes(post.creator_id);
+    const willLike = !post.liked_by_me;
+    try {
+      const updated = await collaborationApi.toggleLikeCommunityPost(post.id);
+      setFeed(updated);
+      if (willLike && !wasAutoFollowed) {
+        showToast(
+          `First Like: You liked this completed project & automatically followed ${post.creator_name}!`,
+        );
+      }
+    } catch {
+      showToast('Could not update like right now. Please try again.');
     }
   };
 
@@ -239,109 +297,108 @@ export default function CommunityPage() {
     showToast(`Copied showcase link for ${post.creator_name}'s completed job!`);
   };
 
-  const handleAddComment = (postId: string, e: FormEvent) => {
+  const handleAddComment = async (postId: string, e: FormEvent) => {
     e.preventDefault();
     const text = commentInputs[postId]?.trim();
     if (!text) return;
-    const updated = addCommunityPostComment({
-      postId,
-      text,
-      authorName: user?.full_name || user?.email || 'Cabmora Member',
-      authorRole: isClientViewer ? 'client' : 'creator',
-      authorAvatar: user?.avatar_url || '',
-    });
-    setFeed(updated);
-    setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
-    setExpandedComments((prev) => ({ ...prev, [postId]: true }));
+    try {
+      const updated = await collaborationApi.commentOnCommunityPost(postId, {
+        text,
+        author_role: isClientViewer ? 'client' : 'creator',
+      });
+      setFeed(updated);
+      setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
+      setExpandedComments((prev) => ({ ...prev, [postId]: true }));
+    } catch {
+      showToast('Could not post comment right now. Please try again.');
+    }
   };
 
-  const handleShareCompletedJob = (e: FormEvent) => {
+  const handleShareCompletedJob = async (e: FormEvent) => {
     e.preventDefault();
     const proj =
       completedProjects.find((p) => p.id === selectedCompletedId) ?? completedProjects[0];
-    if (!proj) return;
-    const updated = shareCompletedProjectToCommunity({
-      projectId: proj.id,
-      projectTitle: proj.title,
-      projectType: proj.event_type || 'Editorial',
-      clientName: proj.customer_name || 'Studio Client',
-      location: proj.location || 'Studio Location',
-      deliverablesSummary: `${proj.summary?.photos ?? 0} Photos • Delivered`,
-      caption:
-        shareCaption.trim() ||
-        `Completed and delivered "${proj.title}"${proj.location ? ` in ${proj.location}` : ''}. Open to collaborating with creators and clients on upcoming shoots!`,
-      mediaUrls: [],
-      creatorName: user?.full_name || 'Studio Creator',
-    });
-    setFeed(updated);
-    setShareCaption('');
-    setIsShareModalOpen(false);
-    showToast(`Completed job "${proj.title}" published to Cabmora Community!`);
+    if (!proj) {
+      showToast('Complete and deliver a project first to publish it to Community.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const updated = await collaborationApi.shareCompletedJobToCommunity({
+        project_id: proj.id,
+        project_title: proj.title,
+        project_type: proj.event_type || 'Editorial',
+        client_name: proj.customer_name || 'Studio Client',
+        location: proj.location || '',
+        deliverables_summary: `${proj.summary?.photos ?? 0} Photos • Delivered`,
+        caption:
+          shareCaption.trim() ||
+          `Completed and delivered "${proj.title}"${proj.location ? ` in ${proj.location}` : ''}. Open to collaborating with creators and clients on upcoming shoots!`,
+        media_urls: [],
+      });
+      setFeed(updated);
+      setShareCaption('');
+      setIsShareModalOpen(false);
+      showToast(`Completed job "${proj.title}" published to Cabmora Community!`);
+    } catch {
+      showToast('Could not publish completed job. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSendCollaboration = (e: FormEvent) => {
+  const handleSendCollaboration = async (e: FormEvent) => {
     e.preventDefault();
     if (!collabTargetPost) return;
-    const updated = createCommunityCollaborationRequest({
-      postId: collabTargetPost.id,
-      projectTitle: collabTargetPost.project_title,
-      targetCreatorId: collabTargetPost.creator_id,
-      targetCreatorName: collabTargetPost.creator_name,
-      proposedRole,
-      proposedDate,
-      budgetOrSplit,
-      message:
-        collabMessage.trim() ||
-        `Loved your completed project "${collabTargetPost.project_title}"! Let's collaborate on an upcoming production.`,
-      requesterName:
-        user?.full_name || user?.email || 'Cabmora Member',
-      requesterRole: isClientViewer ? 'client' : 'creator',
-    });
-    setFeed(updated);
-    setCollabTargetPost(null);
-    setCollabMessage('');
-    showToast(`Collaboration request sent to ${collabTargetPost.creator_name}!`);
+    setSubmitting(true);
+    try {
+      const updated = await collaborationApi.requestCommunityCollaboration({
+        post_id: collabTargetPost.id,
+        project_title: collabTargetPost.project_title,
+        target_creator_id: collabTargetPost.creator_id,
+        target_creator_name: collabTargetPost.creator_name,
+        proposed_role: proposedRole.trim(),
+        proposed_date: proposedDate.trim(),
+        budget_or_split: budgetOrSplit.trim(),
+        message:
+          collabMessage.trim() ||
+          `Interested in collaborating after seeing "${collabTargetPost.project_title}".`,
+        requester_role: isClientViewer ? 'client' : 'creator',
+      });
+      setFeed(updated);
+      const targetName = collabTargetPost.creator_name;
+      setCollabTargetPost(null);
+      setProposedRole('');
+      setProposedDate('');
+      setBudgetOrSplit('');
+      setCollabMessage('');
+      showToast(`Collaboration request sent to ${targetName}!`);
+    } catch {
+      showToast('Could not send collaboration request. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleRespondCollaboration = (collabId: string, action: 'accept' | 'decline') => {
-    const updated = respondToCommunityCollaboration(collabId, action);
-    setFeed(updated);
-    showToast(
-      action === 'accept'
-        ? 'Collaboration accepted! Added to your active studio collaborations.'
-        : 'Collaboration request declined.',
-    );
+  const handleRespondCollaboration = async (collabId: string, action: 'accept' | 'decline') => {
+    try {
+      const updated = await collaborationApi.respondCommunityCollaboration(collabId, action);
+      setFeed(updated);
+      showToast(
+        action === 'accept'
+          ? 'Collaboration accepted! Added to your active studio collaborations.'
+          : 'Collaboration request declined.',
+      );
+    } catch {
+      showToast('Could not update collaboration status. Please try again.');
+    }
   };
 
-  const openBookOrCollabForCreator = (creator: NearbyCreatorProfile) => {
-    const matchingPost =
-      feed.posts.find(
-        (p) =>
-          p.creator_id === creator.id ||
-          p.creator_name.toLowerCase() === creator.name.toLowerCase(),
-      ) ?? {
-        id: `post-${creator.id}`,
-        project_id: 'comp-nearby',
-        project_title: `${creator.name} — Verified Studio Collaboration`,
-        project_type: 'Commercial',
-        client_name: 'Cabmora Studio Network',
-        location: creator.location,
-        venue_distance_km: creator.distanceKm,
-        completed_date: 'Verified Creator',
-        deliverables_summary: creator.roleLabel,
-        creator_id: creator.id,
-        creator_name: creator.name,
-        creator_handle: creator.handle,
-        creator_specialization: creator.roleLabel,
-        creator_avatar: creator.avatar,
-        caption: '',
-        media_urls: [],
-        likes_count: 100,
-        liked_by_me: false,
-        comments: [],
-        created_at: 'Just now',
-      };
-    setCollabTargetPost(matchingPost);
+  const openBookOrCollabForCreator = (creator: ActiveCreatorProfile) => {
+    const matchingPost = feed.posts.find((p) => p.creator_id === creator.id);
+    if (matchingPost) {
+      setCollabTargetPost(matchingPost);
+    }
   };
 
   const navConfig = isClientViewer
@@ -365,7 +422,7 @@ export default function CommunityPage() {
 
           <PortalTopbar
             title="Cabmora Community"
-            subtitle="Connect • Collaborate • Grow — Verified completed studio jobs & nearby creators"
+            subtitle="Connect • Collaborate • Grow — Verified completed studio jobs & creators"
             icon={Users}
             onToggleSidebar={toggleSidebar}
           >
@@ -398,12 +455,10 @@ export default function CommunityPage() {
 
           <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto bg-canvas">
             <div className="max-w-[920px] mx-auto">
-              {/* ── MAIN COMMUNITY FEED (Full-Width Centered Layout in Cabmora Forest & Gold Colors) ── */}
               <div className="min-w-0">
                 <div className="bg-forest-dark text-canvas rounded-3xl border border-gold/30 shadow-2xl overflow-hidden">
-                  {/* 1. HERO COMMUNITY HEADER (Layout from reference image, styled in Cabmora Forest & Gold) */}
+                  {/* 1. HERO COMMUNITY HEADER */}
                   <div className="relative px-5 sm:px-8 pt-7 pb-6 bg-gradient-to-b from-forest via-forest-dark to-forest-dark border-b border-canvas/10">
-                    {/* Decorative subtle clapperboard watermark on right */}
                     <Clapperboard
                       size={120}
                       className="hidden sm:block absolute right-6 top-6 text-gold/10 -rotate-12 pointer-events-none"
@@ -441,17 +496,21 @@ export default function CommunityPage() {
                           <Search size={19} />
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const firstPost = feed.posts[0];
-                            if (firstPost) setCollabTargetPost(firstPost);
-                          }}
-                          className="h-12 px-4 rounded-full bg-forest-light/80 border border-gold/40 hover:bg-gold hover:text-ink text-canvas flex flex-col items-center justify-center transition-all cursor-pointer shadow-md"
-                        >
-                          <BookOpen size={15} className="text-gold group-hover:text-ink" />
-                          <span className="text-[10.5px] font-bold leading-tight mt-0.5">Book</span>
-                        </button>
+                        {feed.posts.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const firstPost = feed.posts[0];
+                              if (firstPost) setCollabTargetPost(firstPost);
+                            }}
+                            className="h-12 px-4 rounded-full bg-forest-light/80 border border-gold/40 hover:bg-gold hover:text-ink text-canvas flex flex-col items-center justify-center transition-all cursor-pointer shadow-md"
+                          >
+                            <BookOpen size={15} className="text-gold group-hover:text-ink" />
+                            <span className="text-[10.5px] font-bold leading-tight mt-0.5">
+                              Book
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -463,7 +522,7 @@ export default function CommunityPage() {
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search creators near you..."
+                        placeholder="Search creators or completed jobs..."
                         className="flex-1 bg-transparent px-3 text-[13.5px] text-white placeholder:text-canvas/50 outline-none"
                       />
                       {searchQuery && (
@@ -490,81 +549,89 @@ export default function CommunityPage() {
                       </button>
                     </div>
 
-                    {/* 3. NEARBY CREATORS CAROUSEL */}
-                    <div className="mt-6">
-                      <div className="flex items-center justify-between mb-3.5">
-                        <div className="inline-flex items-center gap-2 text-[15px] font-bold text-white">
-                          <MapPin size={16} className="text-gold fill-gold/20" />
-                          <span>Nearby Creators</span>
-                          {selectedCreatorFilter && (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedCreatorFilter(null)}
-                              className="ml-2 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[11px] font-semibold hover:bg-gold hover:text-ink cursor-pointer"
-                            >
-                              Clear filter ✕
-                            </button>
-                          )}
+                    {/* 3. ACTIVE CREATORS CAROUSEL — Only shown when real creators have published posts */}
+                    {activeCreators.length > 0 && (
+                      <div className="mt-6">
+                        <div className="flex items-center justify-between mb-3.5">
+                          <div className="inline-flex items-center gap-2 text-[15px] font-bold text-white">
+                            <MapPin size={16} className="text-gold fill-gold/20" />
+                            <span>Active Creators</span>
+                            {selectedCreatorFilter && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCreatorFilter(null)}
+                                className="ml-2 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[11px] font-semibold hover:bg-gold hover:text-ink cursor-pointer"
+                              >
+                                Clear filter ✕
+                              </button>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAllCreatorsModal(true)}
+                            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-gold hover:underline cursor-pointer"
+                          >
+                            <span>See all</span>
+                            <ArrowRight size={14} />
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowAllCreatorsModal(true)}
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-gold hover:underline cursor-pointer"
-                        >
-                          <span>See all</span>
-                          <ArrowRight size={14} />
-                        </button>
-                      </div>
 
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                        {NEARBY_CREATORS.map((creator) => {
-                          const isSelected = selectedCreatorFilter === creator.id;
-                          return (
-                            <div
-                              key={creator.id}
-                              className="flex flex-col items-center text-center group"
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSelectedCreatorFilter(isSelected ? null : creator.id)
-                                }
-                                className="relative cursor-pointer focus:outline-none"
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                          {activeCreators.slice(0, 6).map((creator) => {
+                            const isSelected = selectedCreatorFilter === creator.id;
+                            return (
+                              <div
+                                key={creator.id}
+                                className="flex flex-col items-center text-center group"
                               >
-                                <div
-                                  className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full p-[2.5px] transition-transform group-hover:scale-105 ${
-                                    isSelected
-                                      ? 'bg-gold ring-2 ring-gold/60'
-                                      : 'bg-gradient-to-tr from-gold-deep via-gold to-gold-tint'
-                                  }`}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedCreatorFilter(isSelected ? null : creator.id)
+                                  }
+                                  className="relative cursor-pointer focus:outline-none"
                                 >
-                                  <img
-                                    src={creator.avatar}
-                                    alt={creator.name}
-                                    className="w-full h-full rounded-full object-cover border-2 border-forest-dark"
+                                  <div
+                                    className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full p-[2.5px] transition-transform group-hover:scale-105 ${
+                                      isSelected
+                                        ? 'bg-gold ring-2 ring-gold/60'
+                                        : 'bg-gradient-to-tr from-gold-deep via-gold to-gold-tint'
+                                    }`}
+                                  >
+                                    {creator.avatar ? (
+                                      <img
+                                        src={creator.avatar}
+                                        alt={creator.name}
+                                        className="w-full h-full rounded-full object-cover border-2 border-forest-dark"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full rounded-full bg-forest-dark border-2 border-forest-dark text-gold font-serif font-bold text-[18px] flex items-center justify-center">
+                                        {getInitials(creator.name)}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <span
+                                    title="Verified Cabmora Creator"
+                                    className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-forest-dark"
                                   />
-                                </div>
-                                {/* Online Green Indicator Dot */}
-                                <span
-                                  title="Online & Open to Collaborate"
-                                  className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-forest-dark"
-                                />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openBookOrCollabForCreator(creator)}
-                                className="mt-2 text-[12px] font-semibold text-canvas/90 group-hover:text-gold truncate max-w-[100px] cursor-pointer"
-                              >
-                                {creator.name}
-                              </button>
-                              <span className="text-[10px] text-canvas/55">
-                                {creator.distanceKm} km
-                              </span>
-                            </div>
-                          );
-                        })}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openBookOrCollabForCreator(creator)}
+                                  className="mt-2 text-[12px] font-semibold text-canvas/90 group-hover:text-gold truncate max-w-[100px] cursor-pointer"
+                                >
+                                  {creator.name}
+                                </button>
+                                <span className="text-[10px] text-canvas/55 truncate max-w-[100px]">
+                                  {creator.completedJobsCount}{' '}
+                                  {creator.completedJobsCount === 1 ? 'job' : 'jobs'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
                   {/* Verified Completed-Job Rule Pill Bar */}
@@ -589,9 +656,38 @@ export default function CommunityPage() {
                     )}
                   </div>
 
-                  {/* 5. COMMUNITY FEED CARDS (Exact layout from reference image) */}
+                  {/* COMMUNITY FEED CARDS */}
                   <div className="p-4 sm:p-6 space-y-5 bg-forest-dark">
-                    {filteredPosts.length === 0 ? (
+                    {loadingFeed ? (
+                      <div className="p-10 rounded-2xl bg-forest border border-canvas/10 text-center">
+                        <p className="text-[14px] text-canvas/70">
+                          Loading live Cabmora Community feed...
+                        </p>
+                      </div>
+                    ) : feed.posts.length === 0 ? (
+                      <div className="p-10 rounded-2xl bg-forest border border-canvas/10 text-center space-y-3">
+                        <div className="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 text-gold flex items-center justify-center mx-auto">
+                          <Clapperboard size={22} />
+                        </div>
+                        <h3 className="font-serif text-[20px] font-semibold text-white">
+                          No completed jobs shared yet
+                        </h3>
+                        <p className="text-[13.5px] text-canvas/70 max-w-md mx-auto">
+                          When creators mark a studio project as Delivered and publish it here,
+                          verified showcases appear in real time for clients and collaborators.
+                        </p>
+                        {!isClientViewer && (
+                          <button
+                            type="button"
+                            onClick={() => setIsShareModalOpen(true)}
+                            className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gold text-ink text-[12.5px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer"
+                          >
+                            <Plus size={14} />
+                            <span>Post Completed Job</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : filteredPosts.length === 0 ? (
                       <div className="p-10 rounded-2xl bg-forest border border-canvas/10 text-center space-y-3">
                         <p className="text-[14px] text-canvas/75">
                           No completed project posts matched your filter.
@@ -615,7 +711,7 @@ export default function CommunityPage() {
                         const isCommentsOpen = Boolean(expandedComments[post.id]);
                         const hashtags = getPostHashtags(post);
                         const videoBadge = isVideoPost(post);
-                        const shareCount = shareCounts[post.id] ?? 12;
+                        const shareCount = shareCounts[post.id] ?? 0;
 
                         return (
                           <article
@@ -626,11 +722,17 @@ export default function CommunityPage() {
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-3.5">
                                 <div className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shrink-0">
-                                  <img
-                                    src={post.creator_avatar}
-                                    alt={post.creator_name}
-                                    className="w-full h-full rounded-full object-cover border border-forest-dark"
-                                  />
+                                  {post.creator_avatar ? (
+                                    <img
+                                      src={post.creator_avatar}
+                                      alt={post.creator_name}
+                                      className="w-full h-full rounded-full object-cover border border-forest-dark"
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full rounded-full bg-forest-dark border border-forest-dark text-gold font-serif font-bold text-[14px] flex items-center justify-center">
+                                      {getInitials(post.creator_name)}
+                                    </div>
+                                  )}
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -647,14 +749,20 @@ export default function CommunityPage() {
                                       ✓ Completed Job
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1.5 text-[12px] text-canvas/65 mt-0.5">
-                                    <MapPin size={12} className="text-gold shrink-0" />
-                                    <span>{post.location}</span>
-                                    <span>•</span>
+                                  <div className="flex items-center gap-1.5 text-[12px] text-canvas/65 mt-0.5 flex-wrap">
+                                    {post.location && (
+                                      <>
+                                        <MapPin size={12} className="text-gold shrink-0" />
+                                        <span>{post.location}</span>
+                                        <span>•</span>
+                                      </>
+                                    )}
                                     <span>{post.created_at}</span>
-                                    <span className="hidden sm:inline text-gold/80">
-                                      • {post.venue_distance_km} km away
-                                    </span>
+                                    {post.venue_distance_km > 0 && (
+                                      <span className="hidden sm:inline text-gold/80">
+                                        • {post.venue_distance_km} km away
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -683,44 +791,67 @@ export default function CommunityPage() {
                               </div>
                             </div>
 
-                            {/* Hero Media Frame with top-right 00:35 / Deliverable overlay */}
-                            <div className="relative rounded-2xl overflow-hidden border border-canvas/10 bg-forest-dark">
-                              <img
-                                src={post.media_urls[0]}
-                                alt={post.project_title}
-                                className="w-full h-64 sm:h-80 object-cover"
-                              />
+                            {/* Hero Media Frame or Clean Showcase Card when no cover image was attached */}
+                            {post.media_urls.length > 0 ? (
+                              <div className="relative rounded-2xl overflow-hidden border border-canvas/10 bg-forest-dark">
+                                <img
+                                  src={post.media_urls[0]}
+                                  alt={post.project_title}
+                                  className="w-full h-64 sm:h-80 object-cover"
+                                />
 
-                              {/* Top-Right Video Duration / Photo Badge (Matches ▶ 00:35 in reference UI) */}
-                              <div className="absolute top-3.5 right-3.5 px-3 py-1 rounded-full bg-forest-dark/85 backdrop-blur-md border border-canvas/15 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-lg">
-                                {videoBadge ? (
-                                  <>
-                                    <Play size={12} className="fill-white text-white" />
-                                    <span>00:35</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Camera size={12} className="text-gold" />
-                                    <span>{post.project_type}</span>
-                                  </>
-                                )}
+                                <div className="absolute top-3.5 right-3.5 px-3 py-1 rounded-full bg-forest-dark/85 backdrop-blur-md border border-canvas/15 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-lg">
+                                  {videoBadge ? (
+                                    <>
+                                      <Play size={12} className="fill-white text-white" />
+                                      <span>Video</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Camera size={12} className="text-gold" />
+                                      <span>{post.project_type}</span>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-forest-dark/95 via-forest-dark/70 to-transparent flex flex-wrap items-end justify-between gap-2">
+                                  <div>
+                                    <div className="text-[10px] uppercase tracking-wider font-bold text-gold">
+                                      {post.project_type} • Client: {post.client_name}
+                                    </div>
+                                    <div className="text-[13.5px] font-serif font-bold text-white">
+                                      {post.project_title}
+                                    </div>
+                                  </div>
+                                  {post.deliverables_summary && (
+                                    <span className="text-[11px] text-canvas/80 bg-forest/80 px-2.5 py-1 rounded-lg border border-canvas/10">
+                                      {post.deliverables_summary}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-
-                              {/* Bottom Verified Completed Project Overlay Bar */}
-                              <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-forest-dark/95 via-forest-dark/70 to-transparent flex flex-wrap items-end justify-between gap-2">
+                            ) : (
+                              <div className="rounded-2xl border border-gold/25 bg-forest-dark/90 p-5 flex flex-wrap items-center justify-between gap-3">
                                 <div>
-                                  <div className="text-[10px] uppercase tracking-wider font-bold text-gold">
+                                  <div className="text-[10.5px] uppercase tracking-wider font-bold text-gold">
                                     {post.project_type} • Client: {post.client_name}
                                   </div>
-                                  <div className="text-[13.5px] font-serif font-bold text-white">
+                                  <div className="text-[16px] font-serif font-bold text-white mt-0.5">
                                     {post.project_title}
                                   </div>
+                                  {post.completed_date && (
+                                    <div className="text-[11.5px] text-canvas/60 mt-1">
+                                      {post.completed_date}
+                                    </div>
+                                  )}
                                 </div>
-                                <span className="text-[11px] text-canvas/80 bg-forest/80 px-2.5 py-1 rounded-lg border border-canvas/10">
-                                  {post.deliverables_summary}
-                                </span>
+                                {post.deliverables_summary && (
+                                  <span className="text-[11.5px] text-canvas/85 bg-forest px-3 py-1.5 rounded-xl border border-canvas/15">
+                                    {post.deliverables_summary}
+                                  </span>
+                                )}
                               </div>
-                            </div>
+                            )}
 
                             {/* Secondary thumbnails if post has multiple images */}
                             {post.media_urls.length > 1 && (
@@ -736,12 +867,12 @@ export default function CommunityPage() {
                               </div>
                             )}
 
-                            {/* Engagement Bar: ❤️ 243   💬 48   ↗ 12   |   👥 Following ▾ */}
+                            {/* Engagement Bar */}
                             <div className="pt-1 flex items-center justify-between gap-3 border-t border-canvas/10">
                               <div className="flex items-center gap-5">
                                 <button
                                   type="button"
-                                  onClick={() => handleLikePost(post)}
+                                  onClick={() => void handleLikePost(post)}
                                   className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-canvas/90 hover:text-gold transition-colors cursor-pointer"
                                 >
                                   <Heart
@@ -813,10 +944,11 @@ export default function CommunityPage() {
                                     key={cm.id}
                                     className="p-3 rounded-2xl bg-forest-dark/90 border border-canvas/10 flex items-start gap-3"
                                   >
-                                    <img
+                                    <AvatarCircle
                                       src={cm.author_avatar}
-                                      alt={cm.author_name}
-                                      className="w-8 h-8 rounded-full object-cover border border-gold/40 shrink-0"
+                                      name={cm.author_name}
+                                      sizeClass="w-8 h-8"
+                                      textClass="text-[11px]"
                                     />
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center justify-between gap-2">
@@ -839,23 +971,17 @@ export default function CommunityPage() {
                               </div>
                             )}
 
-                            {/* Inline Comment Input Bar (Avatar + Pill Input + Emoji + Gold Send Plane) */}
+                            {/* Inline Comment Input Bar */}
                             <form
-                              onSubmit={(e) => handleAddComment(post.id, e)}
+                              onSubmit={(e) => void handleAddComment(post.id, e)}
                               className="flex items-center gap-3 pt-1"
                             >
-                              {user?.avatar_url ? (
-                                <img
-                                  src={user.avatar_url}
-                                  alt="Your avatar"
-                                  className="w-9 h-9 rounded-full object-cover border border-gold/50 shrink-0"
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-full bg-gold/20 border border-gold/50 text-gold font-serif text-[13px] font-semibold flex items-center justify-center shrink-0">
-                                  {(user?.first_name?.charAt(0) ?? 'U').toUpperCase()}
-                                  {(user?.last_name?.charAt(0) ?? '').toUpperCase()}
-                                </div>
-                              )}
+                              <AvatarCircle
+                                src={user?.avatar_url}
+                                name={user?.full_name || user?.email || 'Member'}
+                                sizeClass="w-9 h-9"
+                                textClass="text-[13px]"
+                              />
                               <div className="flex-1 flex items-center bg-forest-dark/95 border border-canvas/15 focus-within:border-gold rounded-full px-4 py-2">
                                 <input
                                   type="text"
@@ -931,83 +1057,89 @@ export default function CommunityPage() {
                   </button>
                 </div>
 
-                <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
-                  {feed.collaborations.map((col) => (
-                    <div
-                      key={col.id}
-                      className="p-4 rounded-2xl border border-gold/25 bg-forest-dark text-canvas space-y-3 shadow-md"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <img
-                            src={col.requester_avatar}
-                            alt={col.requester_name}
-                            className="w-10 h-10 rounded-full object-cover border border-gold/50 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-[13.5px] text-white truncate">
-                                {col.requester_name}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9px] font-bold uppercase">
-                                {col.requester_role}
-                              </span>
-                            </div>
-                            <div className="text-[11.5px] text-gold font-medium truncate">
-                              {col.proposed_role}
+                {feed.collaborations.length === 0 ? (
+                  <div className="p-6 rounded-2xl border border-ink/10 bg-canvas text-center text-[13px] text-ink/60">
+                    No collaboration requests yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+                    {feed.collaborations.map((col) => (
+                      <div
+                        key={col.id}
+                        className="p-4 rounded-2xl border border-gold/25 bg-forest-dark text-canvas space-y-3 shadow-md"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <AvatarCircle
+                              src={col.requester_avatar}
+                              name={col.requester_name}
+                              sizeClass="w-10 h-10"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-[13.5px] text-white truncate">
+                                  {col.requester_name}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9px] font-bold uppercase">
+                                  {col.requester_role}
+                                </span>
+                              </div>
+                              <div className="text-[11.5px] text-gold font-medium truncate">
+                                {col.proposed_role}
+                              </div>
                             </div>
                           </div>
+                          <span className="text-[10.5px] text-canvas/50 shrink-0">
+                            {col.created_at}
+                          </span>
                         </div>
-                        <span className="text-[10.5px] text-canvas/50 shrink-0">
-                          {col.created_at}
-                        </span>
-                      </div>
 
-                      <div className="text-[12px] text-canvas/85 bg-forest p-3 rounded-xl border border-canvas/10">
-                        <div className="font-semibold text-white">{col.project_title}</div>
-                        <div className="text-[11px] text-gold/90 mt-0.5">
-                          {col.proposed_date} • {col.budget_or_split}
-                        </div>
-                        <p className="mt-1.5 text-canvas/75 leading-relaxed">{col.message}</p>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <span
-                          className={`text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
-                            col.status === 'accepted'
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                              : col.status === 'declined'
-                                ? 'bg-danger/20 text-danger border border-danger/30'
-                                : 'bg-gold/20 text-gold border border-gold/30'
-                          }`}
-                        >
-                          {col.status}
-                        </span>
-
-                        {col.status === 'pending' && (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleRespondCollaboration(col.id, 'accept')}
-                              className="px-3.5 py-1.5 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[11.5px] font-bold flex items-center gap-1 cursor-pointer"
-                            >
-                              <Check size={13} />
-                              <span>Accept</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRespondCollaboration(col.id, 'decline')}
-                              className="px-3.5 py-1.5 rounded-xl border border-danger/40 text-danger hover:bg-danger/15 text-[11.5px] font-semibold flex items-center gap-1 cursor-pointer"
-                            >
-                              <X size={13} />
-                              <span>Decline</span>
-                            </button>
+                        <div className="text-[12px] text-canvas/85 bg-forest p-3 rounded-xl border border-canvas/10">
+                          <div className="font-semibold text-white">{col.project_title}</div>
+                          <div className="text-[11px] text-gold/90 mt-0.5">
+                            {col.proposed_date} • {col.budget_or_split}
                           </div>
-                        )}
+                          <p className="mt-1.5 text-canvas/75 leading-relaxed">{col.message}</p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span
+                            className={`text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                              col.status === 'accepted'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                : col.status === 'declined'
+                                  ? 'bg-danger/20 text-danger border border-danger/30'
+                                  : 'bg-gold/20 text-gold border border-gold/30'
+                            }`}
+                          >
+                            {col.status}
+                          </span>
+
+                          {col.status === 'pending' && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleRespondCollaboration(col.id, 'accept')}
+                                className="px-3.5 py-1.5 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[11.5px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <Check size={13} />
+                                <span>Accept</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleRespondCollaboration(col.id, 'decline')}
+                                className="px-3.5 py-1.5 rounded-xl border border-danger/40 text-danger hover:bg-danger/15 text-[11.5px] font-semibold flex items-center gap-1 cursor-pointer"
+                              >
+                                <X size={13} />
+                                <span>Decline</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </Modal>
           )}
@@ -1025,39 +1157,42 @@ export default function CommunityPage() {
                   Creators & clients following your studio (your outgoing following list is kept
                   private).
                 </p>
-                <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
-                  {feed.followers.map((fol) => (
-                    <div
-                      key={fol.id}
-                      className="p-3.5 rounded-2xl bg-forest text-canvas border border-gold/25 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={fol.avatar}
-                          alt={fol.name}
-                          className="w-10 h-10 rounded-full object-cover border border-gold/50 shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[13.5px] font-semibold text-white truncate">
-                              {fol.name}
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase">
-                              {fol.role}
-                            </span>
-                          </div>
-                          <div className="text-[11.5px] text-canvas/70 truncate">
-                            {fol.specialization}
-                          </div>
-                          <div className="text-[10.5px] text-gold mt-0.5">
-                            Followed {fol.followed_at}
-                            {fol.auto_followed_via_like ? ' • Auto-followed on first like' : ''}
+                {feed.followers.length === 0 ? (
+                  <div className="p-6 rounded-2xl border border-ink/10 bg-canvas text-center text-[13px] text-ink/60">
+                    No followers yet. Creators and clients who like your completed jobs will appear
+                    here automatically.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+                    {feed.followers.map((fol) => (
+                      <div
+                        key={fol.id}
+                        className="p-3.5 rounded-2xl bg-forest text-canvas border border-gold/25 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <AvatarCircle src={fol.avatar} name={fol.name} sizeClass="w-10 h-10" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[13.5px] font-semibold text-white truncate">
+                                {fol.name}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase">
+                                {fol.role}
+                              </span>
+                            </div>
+                            <div className="text-[11.5px] text-canvas/70 truncate">
+                              {fol.specialization}
+                            </div>
+                            <div className="text-[10.5px] text-gold mt-0.5">
+                              Followed {fol.followed_at}
+                              {fol.auto_followed_via_like ? ' • Auto-followed on first like' : ''}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </Modal>
           )}
@@ -1070,13 +1205,13 @@ export default function CommunityPage() {
               size="md"
               title="Post Completed Studio Job to Community"
             >
-              <form onSubmit={handleShareCompletedJob} className="space-y-4">
+              <form onSubmit={(e) => void handleShareCompletedJob(e)} className="space-y-4">
                 <div className="p-3.5 rounded-xl bg-sand border border-gold/40 text-[12.5px] text-ink/80 flex items-start gap-2.5">
                   <CheckCircle2 size={16} className="text-gold shrink-0 mt-0.5" />
                   <span>
                     <strong>Verified Portfolio Policy:</strong> Only projects marked{' '}
-                    <strong>Completed</strong> in your studio workspace can be shared to the
-                    Cabmora Community feed.
+                    <strong>Delivered</strong> or <strong>Closed</strong> in your studio workspace
+                    can be shared to the Cabmora Community feed.
                   </span>
                 </div>
 
@@ -1111,7 +1246,7 @@ export default function CommunityPage() {
                     required
                     value={shareCaption}
                     onChange={(e) => setShareCaption(e.target.value)}
-                    placeholder="On set for a new shoot! Share your camera setup, deliverables, and what creator or client collaborations you're open to..."
+                    placeholder="Share your shoot story, deliverables, and what creator or client collaborations you're open to..."
                     className="w-full border border-ink/15 rounded-xl p-3.5 text-[13px] outline-none focus:border-gold"
                   />
                 </div>
@@ -1126,10 +1261,11 @@ export default function CommunityPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark flex items-center gap-1.5 cursor-pointer"
+                    disabled={submitting || completedProjects.length === 0}
+                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Share2 size={14} />
-                    <span>Publish Completed Job</span>
+                    <span>{submitting ? 'Publishing...' : 'Publish Completed Job'}</span>
                   </button>
                 </div>
               </form>
@@ -1144,7 +1280,7 @@ export default function CommunityPage() {
               size="md"
               title={`Collaborate with ${collabTargetPost.creator_name}`}
             >
-              <form onSubmit={handleSendCollaboration} className="space-y-4">
+              <form onSubmit={(e) => void handleSendCollaboration(e)} className="space-y-4">
                 <p className="text-[13px] text-ink/65">
                   Send a direct collaboration or booking proposal referencing{' '}
                   <strong className="text-ink">{collabTargetPost.project_title}</strong>.{' '}
@@ -1161,6 +1297,11 @@ export default function CommunityPage() {
                     required
                     value={proposedRole}
                     onChange={(e) => setProposedRole(e.target.value)}
+                    placeholder={
+                      isClientViewer
+                        ? 'e.g. Full Event Photography & Film Coverage'
+                        : 'e.g. Second Shooter / Aerial Cinematographer'
+                    }
                     className="w-full border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13px] outline-none focus:border-gold"
                   />
                 </div>
@@ -1175,18 +1316,20 @@ export default function CommunityPage() {
                       required
                       value={proposedDate}
                       onChange={(e) => setProposedDate(e.target.value)}
+                      placeholder="e.g. 14 Oct 2026"
                       className="w-full border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13px] outline-none focus:border-gold"
                     />
                   </div>
                   <div>
                     <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink/60 mb-1">
-                      Day Rate / Revenue Split
+                      Day Rate / Budget
                     </label>
                     <input
                       type="text"
                       required
                       value={budgetOrSplit}
                       onChange={(e) => setBudgetOrSplit(e.target.value)}
+                      placeholder="e.g. £1,500 or 30% Split"
                       className="w-full border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13px] outline-none focus:border-gold"
                     />
                   </div>
@@ -1215,64 +1358,77 @@ export default function CommunityPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark flex items-center gap-1.5 cursor-pointer"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Handshake size={14} />
-                    <span>Send Collaboration Request</span>
+                    <span>{submitting ? 'Sending...' : 'Send Collaboration Request'}</span>
                   </button>
                 </div>
               </form>
             </Modal>
           )}
 
-          {/* Modal 3: See All Nearby Creators Directory */}
+          {/* Modal 3: See All Active Creators Directory */}
           {showAllCreatorsModal && (
             <Modal
               open
               onOpenChange={(next) => !next && setShowAllCreatorsModal(false)}
               size="md"
-              title="Nearby Verified Cabmora Creators"
+              title="Verified Cabmora Creators"
             >
               <div className="space-y-3">
-                {NEARBY_CREATORS.map((creator) => (
-                  <div
-                    key={creator.id}
-                    className="p-3.5 rounded-2xl border border-ink/10 bg-canvas flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={creator.avatar}
-                        alt={creator.name}
-                        className="w-12 h-12 rounded-full object-cover border-2 border-gold shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-[14px] text-ink truncate">
-                            {creator.name}
-                          </span>
-                          <span className="text-[11px] text-gold font-semibold">
-                            • {creator.distanceKm} km
-                          </span>
-                        </div>
-                        <div className="text-[12px] text-ink/65 truncate">{creator.roleLabel}</div>
-                        <div className="text-[11px] text-ink/50">
-                          {creator.location} • {creator.completedJobsCount} Completed Studio Jobs
+                {activeCreators.length === 0 ? (
+                  <div className="p-6 rounded-2xl border border-ink/10 bg-canvas text-center text-[13px] text-ink/60">
+                    No creators have published completed jobs yet.
+                  </div>
+                ) : (
+                  activeCreators.map((creator) => (
+                    <div
+                      key={creator.id}
+                      className="p-3.5 rounded-2xl border border-ink/10 bg-canvas flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <AvatarCircle
+                          src={creator.avatar}
+                          name={creator.name}
+                          sizeClass="w-12 h-12"
+                          textClass="text-[15px]"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-[14px] text-ink truncate">
+                              {creator.name}
+                            </span>
+                            {creator.distanceKm > 0 && (
+                              <span className="text-[11px] text-gold font-semibold">
+                                • {creator.distanceKm} km
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[12px] text-ink/65 truncate">
+                            {creator.roleLabel}
+                          </div>
+                          <div className="text-[11px] text-ink/50">
+                            {creator.location} • {creator.completedJobsCount} Completed Studio{' '}
+                            {creator.completedJobsCount === 1 ? 'Job' : 'Jobs'}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAllCreatorsModal(false);
-                        openBookOrCollabForCreator(creator);
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-forest text-canvas hover:bg-gold hover:text-ink text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
-                    >
-                      Collaborate
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAllCreatorsModal(false);
+                          openBookOrCollabForCreator(creator);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-forest text-canvas hover:bg-gold hover:text-ink text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
+                      >
+                        Collaborate
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             </Modal>
           )}

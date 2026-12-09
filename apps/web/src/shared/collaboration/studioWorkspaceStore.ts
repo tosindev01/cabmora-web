@@ -544,14 +544,16 @@ export function ensureRichClientBriefing(
 }
 
 export function getCommunityState(): CommunityFeedDto {
-  if (typeof window === 'undefined') return INITIAL_COMMUNITY_FEED;
-  try {
-    const raw = window.localStorage.getItem(COMMUNITY_STORAGE_KEY);
-    if (!raw) return INITIAL_COMMUNITY_FEED;
-    return JSON.parse(raw) as CommunityFeedDto;
-  } catch {
-    return INITIAL_COMMUNITY_FEED;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(COMMUNITY_STORAGE_KEY);
+      window.localStorage.removeItem('cabmora_community_feed_v2');
+      window.localStorage.removeItem('cabmora_community_feed_v1');
+    } catch {
+      // ignore
+    }
   }
+  return INITIAL_COMMUNITY_FEED;
 }
 
 function saveCommunityState(next: CommunityFeedDto): CommunityFeedDto {

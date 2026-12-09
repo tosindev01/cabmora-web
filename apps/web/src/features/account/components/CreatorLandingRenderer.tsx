@@ -57,7 +57,7 @@ export function CreatorLandingRenderer({
     collaborationApi
       .getCommunityFollowers()
       .then((res) => {
-        if (active && res.followers.length > 0) setPublicFollowers(res.followers);
+        if (active) setPublicFollowers(res.followers);
       })
       .catch(() => undefined);
     return () => {
