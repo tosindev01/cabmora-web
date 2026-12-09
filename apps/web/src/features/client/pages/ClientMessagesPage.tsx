@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, FolderOpen, MessageSquare, Send } from 'lucide-react';
+import { CheckCheck, FolderOpen, MessageSquare, Phone, Send, Video } from 'lucide-react';
 import {
   ApiError,
   collaborationApi,
   type DirectMessageThreadDto,
 } from '@cabmora/api-client';
 import { ClientPortalShell } from '@/features/client/components/ClientPortalShell';
+import {
+  DirectCallModal,
+  buildCallRoomUrl,
+  extractCallLink,
+  type DirectCallMode,
+} from '@/shared/collaboration/DirectCallModal';
 
 function formatTime(iso?: string | null) {
   if (!iso) return '';
@@ -24,6 +30,7 @@ export default function ClientMessagesPage() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [callMode, setCallMode] = useState<DirectCallMode | null>(null);
 
   const loadThreads = useCallback(async () => {
     try {
@@ -75,6 +82,37 @@ export default function ClientMessagesPage() {
       setError(err instanceof ApiError ? err.message : 'Could not send your message.');
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleStartCall = async (mode: DirectCallMode) => {
+    if (!activeThread) return;
+    setCallMode(mode);
+    const roomUrl = buildCallRoomUrl(activeThread.project_id, mode);
+    const label = mode === 'video' ? 'video call' : 'audio call';
+    try {
+      await collaborationApi.sendDirectMessage(
+        activeThread.project_id,
+        `Started a live ${label} for ${activeThread.project_title}. Join here: ${roomUrl}`,
+      );
+      void loadThreads();
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleEndCall = async (durationLabel: string) => {
+    const endedMode = callMode;
+    setCallMode(null);
+    if (!activeThread || !endedMode) return;
+    try {
+      await collaborationApi.sendDirectMessage(
+        activeThread.project_id,
+        `Ended ${endedMode} call (${durationLabel}).`,
+      );
+      void loadThreads();
+    } catch {
+      // ignore
     }
   };
 
@@ -147,18 +185,38 @@ export default function ClientMessagesPage() {
             {activeThread && (
               <>
                 <header className="px-6 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
-                  <div>
-                    <h2 className="font-serif text-[20px] text-ink leading-tight">
+                  <div className="min-w-0">
+                    <h2 className="font-serif text-[20px] text-ink leading-tight truncate">
                       {activeThread.project_title}
                     </h2>
                     <p className="text-[12.5px] text-ink/55">Cabmora Studio Team</p>
                   </div>
-                  <Link
-                    to={`/client/projects/${activeThread.project_id}`}
-                    className="px-3.5 py-2 rounded-lg border border-ink/15 text-[12px] font-medium text-ink/75 hover:border-gold hover:text-ink inline-flex items-center gap-1.5"
-                  >
-                    <FolderOpen size={13} /> View Project
-                  </Link>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleStartCall('audio')}
+                      title="Start Audio Call"
+                      aria-label="Start Audio Call"
+                      className="p-2.5 rounded-lg border border-ink/15 text-ink/75 hover:border-gold hover:bg-gold/10 hover:text-ink transition-colors cursor-pointer"
+                    >
+                      <Phone size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleStartCall('video')}
+                      title="Start Video Call"
+                      aria-label="Start Video Call"
+                      className="p-2.5 rounded-lg border border-ink/15 text-ink/75 hover:border-gold hover:bg-gold/10 hover:text-ink transition-colors cursor-pointer"
+                    >
+                      <Video size={15} />
+                    </button>
+                    <Link
+                      to={`/client/projects/${activeThread.project_id}`}
+                      className="px-3.5 py-2 rounded-lg border border-ink/15 text-[12px] font-medium text-ink/75 hover:border-gold hover:text-ink inline-flex items-center gap-1.5"
+                    >
+                      <FolderOpen size={13} /> View Project
+                    </Link>
+                  </div>
                 </header>
 
                 <div
@@ -173,6 +231,7 @@ export default function ClientMessagesPage() {
                   ) : (
                     activeThread.messages.map((m) => {
                       const isMe = m.sender_role === 'customer';
+                      const callLink = extractCallLink(m.body);
                       return (
                         <div
                           key={m.id}
@@ -192,7 +251,24 @@ export default function ClientMessagesPage() {
                             >
                               {m.sender_name}
                             </div>
-                            <p className="whitespace-pre-wrap">{m.body}</p>
+                            <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                            {callLink && (
+                              <a
+                                href={callLink.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark transition-colors"
+                              >
+                                {callLink.mode === 'video' ? (
+                                  <Video size={13} />
+                                ) : (
+                                  <Phone size={13} />
+                                )}
+                                <span>
+                                  Join {callLink.mode === 'video' ? 'Video' : 'Audio'} Call
+                                </span>
+                              </a>
+                            )}
                             <div
                               className={`text-[10.5px] mt-1.5 flex items-center justify-end gap-1 ${
                                 isMe ? 'text-canvas/55' : 'text-ink/40'
@@ -232,6 +308,17 @@ export default function ClientMessagesPage() {
             )}
           </section>
         </div>
+      )}
+
+      {activeThread && (
+        <DirectCallModal
+          open={Boolean(callMode)}
+          mode={callMode}
+          projectId={activeThread.project_id}
+          projectTitle={activeThread.project_title}
+          participantName="Cabmora Studio Team"
+          onEndCall={(duration) => void handleEndCall(duration)}
+        />
       )}
     </ClientPortalShell>
   );

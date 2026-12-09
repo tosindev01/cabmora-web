@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCheck, Folder, MessageSquare, Search, Send } from 'lucide-react';
+import { CheckCheck, Folder, MessageSquare, Phone, Search, Send, Video } from 'lucide-react';
 import {
   ApiError,
   collaborationApi,
   type DirectMessageThreadDto,
 } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import { useAuth } from '@/shared/auth';
+import {
+  DirectCallModal,
+  buildCallRoomUrl,
+  extractCallLink,
+  type DirectCallMode,
+} from '@/shared/collaboration/DirectCallModal';
 
 function formatTime(iso?: string | null) {
   if (!iso) return '';
@@ -18,7 +23,6 @@ function formatTime(iso?: string | null) {
 }
 
 export default function MessagesPage() {
-  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const requestedProject = searchParams.get('project');
 
@@ -30,6 +34,7 @@ export default function MessagesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
+  const [callMode, setCallMode] = useState<DirectCallMode | null>(null);
 
   const loadThreads = useCallback(async () => {
     try {
@@ -95,6 +100,37 @@ export default function MessagesPage() {
     }
   };
 
+  const handleStartCall = async (mode: DirectCallMode) => {
+    if (!activeThread) return;
+    setCallMode(mode);
+    const roomUrl = buildCallRoomUrl(activeThread.project_id, mode);
+    const label = mode === 'video' ? 'video call' : 'audio call';
+    try {
+      await collaborationApi.sendDirectMessage(
+        activeThread.project_id,
+        `Started a live ${label} for ${activeThread.project_title}. Join here: ${roomUrl}`,
+      );
+      void loadThreads();
+    } catch {
+      // Call modal remains open even if message logging fails
+    }
+  };
+
+  const handleEndCall = async (durationLabel: string) => {
+    const endedMode = callMode;
+    setCallMode(null);
+    if (!activeThread || !endedMode) return;
+    try {
+      await collaborationApi.sendDirectMessage(
+        activeThread.project_id,
+        `Ended ${endedMode} call (${durationLabel}).`,
+      );
+      void loadThreads();
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <PortalShell>
       {({ toggleSidebar }) => (
@@ -106,7 +142,7 @@ export default function MessagesPage() {
             onToggleSidebar={toggleSidebar}
           >
             <PortalBell />
-            <PortalAvatar src={user?.avatar_url ?? ''} />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-8 overflow-hidden flex flex-col">
@@ -200,21 +236,41 @@ export default function MessagesPage() {
                   {activeThread ? (
                     <>
                       <header className="px-6 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
-                        <div>
-                          <h2 className="font-serif text-[20px] text-ink leading-tight">
+                        <div className="min-w-0">
+                          <h2 className="font-serif text-[20px] text-ink leading-tight truncate">
                             {activeThread.client_name}
                           </h2>
-                          <div className="text-[12.5px] text-ink/55 flex items-center gap-2 mt-0.5">
+                          <div className="text-[12.5px] text-ink/55 flex items-center gap-2 mt-0.5 truncate">
                             <span>{activeThread.project_title}</span>
                             {activeThread.client_email && <span>• {activeThread.client_email}</span>}
                           </div>
                         </div>
-                        <Link
-                          to={`/projects/${activeThread.project_id}`}
-                          className="px-3.5 py-2 rounded-lg border border-ink/15 text-[12px] font-medium text-ink/75 hover:border-gold hover:text-ink inline-flex items-center gap-1.5"
-                        >
-                          <Folder size={13} /> Open Project
-                        </Link>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleStartCall('audio')}
+                            title="Start Audio Call"
+                            aria-label="Start Audio Call"
+                            className="p-2.5 rounded-lg border border-ink/15 text-ink/75 hover:border-gold hover:bg-gold/10 hover:text-ink transition-colors cursor-pointer"
+                          >
+                            <Phone size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleStartCall('video')}
+                            title="Start Video Call"
+                            aria-label="Start Video Call"
+                            className="p-2.5 rounded-lg border border-ink/15 text-ink/75 hover:border-gold hover:bg-gold/10 hover:text-ink transition-colors cursor-pointer"
+                          >
+                            <Video size={15} />
+                          </button>
+                          <Link
+                            to={`/projects/${activeThread.project_id}`}
+                            className="px-3.5 py-2 rounded-lg border border-ink/15 text-[12px] font-medium text-ink/75 hover:border-gold hover:text-ink inline-flex items-center gap-1.5"
+                          >
+                            <Folder size={13} /> Open Project
+                          </Link>
+                        </div>
                       </header>
 
                       <div
@@ -229,6 +285,7 @@ export default function MessagesPage() {
                         ) : (
                           activeThread.messages.map((m) => {
                             const isMe = m.sender_role !== 'customer';
+                            const callLink = extractCallLink(m.body);
                             return (
                               <div
                                 key={m.id}
@@ -248,7 +305,24 @@ export default function MessagesPage() {
                                   >
                                     {m.sender_name}
                                   </div>
-                                  <p className="whitespace-pre-wrap">{m.body}</p>
+                                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                                  {callLink && (
+                                    <a
+                                      href={callLink.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark transition-colors"
+                                    >
+                                      {callLink.mode === 'video' ? (
+                                        <Video size={13} />
+                                      ) : (
+                                        <Phone size={13} />
+                                      )}
+                                      <span>
+                                        Join {callLink.mode === 'video' ? 'Video' : 'Audio'} Call
+                                      </span>
+                                    </a>
+                                  )}
                                   <div
                                     className={`text-[10.5px] mt-1.5 flex items-center justify-end gap-1 ${
                                       isMe ? 'text-canvas/55' : 'text-ink/40'
@@ -290,6 +364,17 @@ export default function MessagesPage() {
               </div>
             )}
           </main>
+
+          {activeThread && (
+            <DirectCallModal
+              open={Boolean(callMode)}
+              mode={callMode}
+              projectId={activeThread.project_id}
+              projectTitle={activeThread.project_title}
+              participantName={activeThread.client_name}
+              onEndCall={(duration) => void handleEndCall(duration)}
+            />
+          )}
         </>
       )}
     </PortalShell>
