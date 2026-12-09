@@ -13,6 +13,7 @@ interface AvatarFieldProps {
   /** Hand back the account the server returned, so the rest of the page and
    *  the session both see the new picture without a reload. */
   onUploaded: (user: User) => void;
+  tone?: 'light' | 'dark';
 }
 
 function initials(user: User): string {
@@ -27,7 +28,8 @@ function initials(user: User): string {
  * there is no picture the initials stand in — a generic silhouette tells the
  * reader nothing about whose account they are looking at.
  */
-export function AvatarField({ user, onUploaded }: AvatarFieldProps) {
+export function AvatarField({ user, onUploaded, tone = 'light' }: AvatarFieldProps) {
+  const isDark = tone === 'dark';
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,17 +59,23 @@ export function AvatarField({ user, onUploaded }: AvatarFieldProps) {
   return (
     <div className="flex items-center gap-6">
       <div className="relative shrink-0">
-        <div className="w-20 h-20 rounded-full overflow-hidden bg-ink/8 flex items-center justify-center">
+        <div
+          className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center border ${
+            isDark ? 'bg-panel-800 border-gold/40' : 'bg-ink/8 border-ink/10'
+          }`}
+        >
           {user.avatar_url ? (
             <img
               src={user.avatar_url}
               alt=""
               className="w-full h-full object-cover"
-              /* Decorative: the name sits beside it, so announcing the picture
-                 as well only repeats what was just read. */
             />
           ) : (
-            <span className="font-serif text-[22px] text-ink/45">{initials(user)}</span>
+            <span
+              className={`font-serif text-[22px] ${isDark ? 'text-gold' : 'text-ink/45'}`}
+            >
+              {initials(user)}
+            </span>
           )}
         </div>
         {busy && (
@@ -94,12 +102,18 @@ export function AvatarField({ user, onUploaded }: AvatarFieldProps) {
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="inline-flex items-center gap-2 text-[11px] tracking-[0.15em] uppercase font-medium text-ink border border-ink/15 px-5 py-3 hover:border-ink hover:bg-ink hover:text-canvas transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className={`inline-flex items-center gap-2 text-[11px] tracking-[0.15em] uppercase font-medium border px-5 py-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+            isDark
+              ? 'text-canvas border-canvas/25 bg-panel-800 hover:border-gold hover:bg-gold hover:text-ink'
+              : 'text-ink border-ink/15 hover:border-ink hover:bg-ink hover:text-canvas'
+          }`}
         >
           <Camera size={14} />
           {busy ? 'Uploading…' : user.avatar_url ? 'Change picture' : 'Add a picture'}
         </button>
-        <p className="text-[12px] text-ink/45 mt-2">JPEG, PNG or WebP, up to 8 MB.</p>
+        <p className={`text-[12px] mt-2 ${isDark ? 'text-canvas/55' : 'text-ink/45'}`}>
+          JPEG, PNG or WebP, up to 8 MB.
+        </p>
         {error && (
           <p role="alert" className="text-[12px] text-red-700 mt-2">
             {error}

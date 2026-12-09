@@ -112,12 +112,7 @@ export default function CreatorReferralsPage() {
             onToggleSidebar={toggleSidebar}
           >
             <PortalBell />
-            <PortalAvatar
-              src={
-                user?.avatar_url ||
-                'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
-              }
-            />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">

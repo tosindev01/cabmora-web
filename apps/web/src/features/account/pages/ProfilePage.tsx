@@ -244,7 +244,7 @@ export default function ProfilePage() {
     day_rate: business.dayRate,
     tax_id: business.taxId,
     cover_url: coverUrl,
-    avatar_url: avatarUrl || DEFAULT_STUDIO_PROFILE.avatar_url,
+    avatar_url: avatarUrl,
     primary_email: contact.primaryEmail,
     secondary_email: contact.secondaryEmail,
     phone: contact.phone,
@@ -421,7 +421,9 @@ export default function ProfilePage() {
                   {/* Avatar + Name */}
                   <div className="flex items-end gap-5">
                     <div className="relative group">
-                      {user && <AvatarField user={user} onUploaded={() => void refresh()} />}
+                      {user && (
+                        <AvatarField user={user} tone="dark" onUploaded={() => void refresh()} />
+                      )}
 
                       <span
                         className="absolute bottom-2 right-2 w-4 h-4 bg-emerald-500 border-2 border-panel-900 rounded-full"
@@ -1067,23 +1069,23 @@ export default function ProfilePage() {
                       </div>
 
                       <div className="flex flex-col items-center justify-center space-y-4 py-4">
-                        <div className="w-32 h-32 rounded-2xl overflow-hidden border-2 border-gold shadow-2xl relative">
-                          <img
-                            src={avatarUrl}
-                            alt="Avatar Preview"
-                            className="w-full h-full object-cover"
-                          />
+                        <div className="w-32 h-32 rounded-2xl overflow-hidden border-2 border-gold shadow-2xl relative bg-panel-800 flex items-center justify-center">
+                          {avatarUrl ? (
+                            <img
+                              src={avatarUrl}
+                              alt="Avatar Preview"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="font-serif text-[36px] text-gold">
+                              {(user?.first_name?.charAt(0) ?? 'U').toUpperCase()}
+                              {(user?.last_name?.charAt(0) ?? '').toUpperCase()}
+                            </span>
+                          )}
                         </div>
-
-                        {/* One uploader on the page. The second control here
-                            pointed at the same mockup, and "reset to sample"
-                            set the picture back to a stock photograph of a
-                            stranger — which was only ever sensible while
-                            nothing was being saved. */}
-                        <p className="text-[11px] text-canvas/40 text-center">
-                          Change your picture at the top of this page. JPEG, PNG or WebP, up to 8
-                          MB.
-                        </p>
+                        {user && (
+                          <AvatarField user={user} tone="dark" onUploaded={() => void refresh()} />
+                        )}
                       </div>
                     </div>
 

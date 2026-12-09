@@ -9,7 +9,6 @@ import {
 } from '@cabmora/api-client';
 import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import { useAuth } from '@/shared/auth';
 import { SendInquiryForm } from '@/shared/enquiry';
 import {
   ENQUIRY_STATUS_LABEL,
@@ -29,7 +28,6 @@ const PAGE_SIZE = 20;
  * pagination, and row-level operations via `/api/v1/creators/me/enquiries`.
  */
 export default function ClientBookingsPage() {
-  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [items, setItems] = useState<CreatorEnquiry[] | null>(null);
@@ -103,12 +101,7 @@ export default function ClientBookingsPage() {
             onToggleSidebar={toggleSidebar}
           >
             <PortalBell />
-            <PortalAvatar
-              src={
-                user?.avatar_url ||
-                'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
-              }
-            />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">

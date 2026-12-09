@@ -12,7 +12,6 @@ import {
 import { Modal, PersonAvatar, Select } from '@cabmora/ui';
 import { collaborationApi } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import { useAuth } from '@/shared/auth';
 import {
   getStudioTeamMembers,
   saveStudioTeamMembers,
@@ -61,7 +60,6 @@ function getInitials(member: Pick<StudioTeamMember, 'first_name' | 'last_name'>)
 }
 
 export default function CreatorTeamPage() {
-  const { user } = useAuth();
   const [members, setMembers] = useState<StudioTeamMember[]>(() => getStudioTeamMembers());
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | TeamRole>('All');
@@ -235,12 +233,7 @@ export default function CreatorTeamPage() {
             onToggleSidebar={toggleSidebar}
           >
             <PortalBell />
-            <PortalAvatar
-              src={
-                user?.avatar_url ||
-                'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
-              }
-            />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-5 sm:p-6 lg:p-10 overflow-y-auto">

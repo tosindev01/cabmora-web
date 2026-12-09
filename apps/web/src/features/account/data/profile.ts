@@ -535,45 +535,10 @@ export const DEFAULT_STUDIO_PROFILE: CreatorStudioProfileDto = {
   portfolio_items: DEFAULT_PORTFOLIO_ITEMS,
 };
 
-export const DEFAULT_BOOKING_REQUESTS: CreatorBookingRequestDto[] = [
-  {
-    id: 'bk-101',
-    creator_slug: 'sarah-cabmora',
-    client_name: 'Amara Okafor',
-    client_email: 'amara@atelierlara.com',
-    client_phone: '+44 20 7946 0192',
-    company_or_brand: 'Atelier Lara London',
-    service_title: 'Commercial & Editorial Campaign',
-    event_type: 'Editorial / Commercial',
-    preferred_date: '2026-12-14',
-    location: 'Mayfair, London',
-    budget_range: '$5,000 – $10,000',
-    project_brief:
-      'Looking for a 2-day editorial campaign shoot (stills + 4K motion) for our Resort 2027 capsule collection.',
-    status: 'new',
-    created_at: '2026-11-10T14:30:00Z',
-  },
-  {
-    id: 'bk-102',
-    creator_slug: 'sarah-cabmora',
-    client_name: 'Marcus & Elena Sterling',
-    client_email: 'm.sterling@sterlingventures.io',
-    client_phone: '+1 (212) 555-0148',
-    company_or_brand: 'Private Commission',
-    service_title: 'Destination Wedding & Weekend Story',
-    event_type: 'Destination Wedding',
-    preferred_date: '2027-05-22',
-    location: 'Amalfi Coast, Italy',
-    budget_range: '$10,000+',
-    project_brief:
-      'Two-day celebration at Villa Cimbrone in Ravello. Interested in both 35mm analog stills and a full narrative film.',
-    status: 'contacted',
-    created_at: '2026-11-08T09:15:00Z',
-  },
-];
+export const DEFAULT_BOOKING_REQUESTS: CreatorBookingRequestDto[] = [];
 
-const LOCAL_PROFILE_STORAGE_KEY = 'cabmora_creator_studio_profile_v1';
-const LOCAL_BOOKINGS_STORAGE_KEY = 'cabmora_creator_studio_bookings_v1';
+const LOCAL_PROFILE_STORAGE_KEY = 'cabmora_creator_studio_profile_live_v1';
+const LOCAL_BOOKINGS_STORAGE_KEY = 'cabmora_creator_studio_bookings_live_v1';
 
 function readLocalProfile(): CreatorStudioProfileDto | null {
   if (typeof window === 'undefined') return null;

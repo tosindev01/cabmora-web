@@ -158,19 +158,24 @@ export default function CommunityPage() {
     window.scrollTo(0, 0);
     let active = true;
 
-    collaborationApi
-      .getCommunityFeed()
-      .then((serverFeed) => {
-        if (active && serverFeed.posts.length > 0) {
-          setFeed(hydrateCommunityState(serverFeed));
-        }
-      })
-      .catch(() => undefined);
+    const syncFromServer = () => {
+      collaborationApi
+        .getCommunityFeed()
+        .then((serverFeed) => {
+          if (active) {
+            setFeed(hydrateCommunityState(serverFeed));
+          }
+        })
+        .catch(() => undefined);
+    };
+    syncFromServer();
+    const pollTimer = window.setInterval(syncFromServer, 5000);
 
     const handleSync = () => setFeed(getCommunityState());
     window.addEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
     return () => {
       active = false;
+      window.clearInterval(pollTimer);
       window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
     };
   }, []);
@@ -226,7 +231,7 @@ export default function CommunityPage() {
   const handleSharePostLink = (post: CommunityPostDto) => {
     setShareCounts((prev) => ({
       ...prev,
-      [post.id]: (prev[post.id] ?? 12) + 1,
+      [post.id]: (prev[post.id] ?? 0) + 1,
     }));
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       void navigator.clipboard.writeText(`${window.location.origin}/community?post=${post.id}`);
@@ -241,8 +246,9 @@ export default function CommunityPage() {
     const updated = addCommunityPostComment({
       postId,
       text,
-      authorName: user?.full_name || (isClientViewer ? 'Elena Vance' : 'Sarah Cabmora'),
+      authorName: user?.full_name || user?.email || 'Cabmora Member',
       authorRole: isClientViewer ? 'client' : 'creator',
+      authorAvatar: user?.avatar_url || '',
     });
     setFeed(updated);
     setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
@@ -288,7 +294,7 @@ export default function CommunityPage() {
         collabMessage.trim() ||
         `Loved your completed project "${collabTargetPost.project_title}"! Let's collaborate on an upcoming production.`,
       requesterName:
-        user?.full_name || (isClientViewer ? 'Elena Vance (Client)' : 'Sarah Cabmora'),
+        user?.full_name || user?.email || 'Cabmora Member',
       requesterRole: isClientViewer ? 'client' : 'creator',
     });
     setFeed(updated);
@@ -387,12 +393,7 @@ export default function CommunityPage() {
                 </span>
               )}
             </button>
-            <PortalAvatar
-              src={
-                user?.avatar_url ||
-                'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
-              }
-            />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto bg-canvas">
@@ -843,14 +844,18 @@ export default function CommunityPage() {
                               onSubmit={(e) => handleAddComment(post.id, e)}
                               className="flex items-center gap-3 pt-1"
                             >
-                              <img
-                                src={
-                                  user?.avatar_url ||
-                                  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
-                                }
-                                alt="Your avatar"
-                                className="w-9 h-9 rounded-full object-cover border border-gold/50 shrink-0"
-                              />
+                              {user?.avatar_url ? (
+                                <img
+                                  src={user.avatar_url}
+                                  alt="Your avatar"
+                                  className="w-9 h-9 rounded-full object-cover border border-gold/50 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-9 h-9 rounded-full bg-gold/20 border border-gold/50 text-gold font-serif text-[13px] font-semibold flex items-center justify-center shrink-0">
+                                  {(user?.first_name?.charAt(0) ?? 'U').toUpperCase()}
+                                  {(user?.last_name?.charAt(0) ?? '').toUpperCase()}
+                                </div>
+                              )}
                               <div className="flex-1 flex items-center bg-forest-dark/95 border border-canvas/15 focus-within:border-gold rounded-full px-4 py-2">
                                 <input
                                   type="text"

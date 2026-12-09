@@ -23,7 +23,6 @@ import {
 } from '@cabmora/api-client';
 import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import { useAuth } from '@/shared/auth';
 import { CreatorBookingAvailabilityGrid } from '@/features/projects/components/CreatorBookingAvailabilityGrid';
 import { ConvertBookingModal } from '@/features/projects/components/ConvertBookingModal';
 import {
@@ -62,7 +61,6 @@ function toLocalInputValue(date: Date): string {
 
 export default function ClientBookingDetailPage() {
   const { id = '' } = useParams();
-  const { user } = useAuth();
   const [enquiry, setEnquiry] = useState<CreatorEnquiryDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -134,12 +132,7 @@ export default function ClientBookingDetailPage() {
             onToggleSidebar={toggleSidebar}
           >
             <PortalBell />
-            <PortalAvatar
-              src={
-                user?.avatar_url ||
-                'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
-              }
-            />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">

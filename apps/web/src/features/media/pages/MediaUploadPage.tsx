@@ -227,7 +227,7 @@ export default function MediaUploadPage() {
           >
             <PortalBell />
 
-            <PortalAvatar src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop" />
+            <PortalAvatar />
           </PortalTopbar>
 
           {/* Dashboard Content */}

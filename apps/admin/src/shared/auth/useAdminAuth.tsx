@@ -48,19 +48,37 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   // as no session.
   useEffect(() => {
     let cancelled = false;
-    authApi
-      .fetchMe()
-      .then((me) => {
-        if (!cancelled) setStaff(CONSOLE_ROLES.includes(me.role) ? me : null);
-      })
-      .catch(() => {
-        if (!cancelled) setStaff(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const sync = () => {
+      authApi
+        .fetchMe()
+        .then((me) => {
+          if (!cancelled) setStaff(CONSOLE_ROLES.includes(me.role) ? me : null);
+        })
+        .catch(() => {
+          if (!cancelled) setStaff(null);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    };
+    sync();
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        bc = new BroadcastChannel('cabmora-auth-sync');
+        bc.onmessage = () => sync();
+      } catch {
+        bc = null;
+      }
+    }
+    const onFocus = () => sync();
+    window.addEventListener('focus', onFocus);
+
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', onFocus);
+      bc?.close();
     };
   }, []);
 

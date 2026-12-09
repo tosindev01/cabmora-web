@@ -32,6 +32,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       setUser(await authApi.fetchMe());
+      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+        try {
+          const bc = new BroadcastChannel('cabmora-auth-sync');
+          bc.postMessage({ type: 'refresh' });
+          bc.close();
+        } catch {
+          // ignore
+        }
+      }
     } catch {
       setUser(null);
     }
@@ -39,19 +48,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    authApi
-      .fetchMe()
-      .then((me) => {
-        if (!cancelled) setUser(me);
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const sync = () => {
+      authApi
+        .fetchMe()
+        .then((me) => {
+          if (!cancelled) setUser(me);
+        })
+        .catch(() => {
+          if (!cancelled) setUser(null);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    };
+    sync();
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        bc = new BroadcastChannel('cabmora-auth-sync');
+        bc.onmessage = () => sync();
+      } catch {
+        bc = null;
+      }
+    }
+    const onFocus = () => sync();
+    window.addEventListener('focus', onFocus);
+
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', onFocus);
+      bc?.close();
     };
   }, []);
 

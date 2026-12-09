@@ -1,645 +1,604 @@
-import { useEffect, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
   Clock,
   CreditCard,
-  Download,
-  HardDrive,
-  MoreVertical,
+  FileText,
   Plus,
-  Settings,
-  Sparkles,
+  Send,
+  XCircle,
 } from 'lucide-react';
-import { Modal } from '@cabmora/ui';
+import {
+  ApiError,
+  creatorBillingApi,
+  creatorProjectsApi,
+  type BillingStats,
+  type Invoice,
+  type InvoiceDetail,
+  type PaymentRow,
+  type Project,
+} from '@cabmora/api-client';
+import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import {
-  INVOICE_STATUS_STYLE,
-  PAYMENT_HISTORY,
-  PAYMENT_METHODS,
-  type InvoiceStatus,
-} from '@/features/billing/data';
-import {
-  STUDIO_WORKSPACE_EVENT,
-  buildAiInvoiceDraft,
-  getStudioInvoices,
-  markStudioInvoicePaid,
-  saveStudioInvoice,
-  type CreatorGeneratedInvoice,
-} from '@/shared/collaboration/studioWorkspaceStore';
 
-const AVATAR = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop';
+function fmtMoney(minor: number, currency = 'GBP') {
+  const sym = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
+  return `${sym}${(minor / 100).toLocaleString('en-GB', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
-const STATUS_ICON: Record<InvoiceStatus, ReactElement> = {
-  Paid: <CheckCircle2 size={14} className="text-green-600" />,
-  Outstanding: <Clock size={14} className="text-blue-600" />,
-  Overdue: <AlertCircle size={14} className="text-red-600" />,
+function fmtDate(iso?: string | null) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+const SETTLEMENT_BADGE: Record<string, string> = {
+  paid: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  partial: 'bg-amber-50 text-amber-800 border-amber-200',
+  overdue: 'bg-red-50 text-red-700 border-red-200',
+  unpaid: 'bg-sky-50 text-sky-800 border-sky-200',
+  not_applicable: 'bg-ink/5 text-ink/60 border-ink/15',
 };
 
-type BillingTab = 'invoices' | 'history';
-
-const TABS: { id: BillingTab; label: string }[] = [
-  { id: 'invoices', label: 'Invoices' },
-  { id: 'history', label: 'Payment History' },
-];
-
-const CARD = 'bg-white border border-ink/5 rounded-xl shadow-sm';
-const TABLE_HEAD =
-  'bg-canvas border-b border-ink/5 text-[11px] uppercase tracking-[0.1em] text-ink/50';
-const ICON_BUTTON =
-  'w-8 h-8 rounded-full flex items-center justify-center text-ink/50 hover:bg-ink/5 hover:text-ink transition-colors cursor-pointer';
-
 export default function BillingPage() {
-  const [activeTab, setActiveTab] = useState<BillingTab>('invoices');
-  const [invoices, setInvoices] = useState<CreatorGeneratedInvoice[]>(() => getStudioInvoices());
-  const [isAiGeneratorOpen, setIsAiGeneratorOpen] = useState(false);
-  const [selectedInvoice, setSelectedInvoice] = useState<CreatorGeneratedInvoice | null>(null);
+  const [activeTab, setActiveTab] = useState<'invoices' | 'payments'>('invoices');
+  const [stats, setStats] = useState<BillingStats | null>(null);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const [clientName, setClientName] = useState('Clara & Julian Mercer');
-  const [clientEmail, setClientEmail] = useState('clara.mercer@ateliermercer.com');
-  const [projectTitle, setProjectTitle] = useState('Lake Como Destination Wedding');
-  const [amount, setAmount] = useState('6250');
-  const [includeDrone, setIncludeDrone] = useState(true);
-  const [includeRehearsal, setIncludeRehearsal] = useState(false);
+  // Create invoice modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [projectId, setProjectId] = useState('');
+  const [description, setDescription] = useState('');
+  const [amountMajor, setAmountMajor] = useState('');
+  const [dueDate, setDueDate] = useState(() => {
+    const d = new Date(Date.now() + 14 * 86400 * 1000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [notes, setNotes] = useState('');
+  const [issueNow, setIssueNow] = useState(true);
+  const [creating, setCreating] = useState(false);
+
+  // Invoice detail modal
+  const [detail, setDetail] = useState<InvoiceDetail | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  };
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [s, invPage, payPage, projPage] = await Promise.all([
+        creatorBillingApi.getBillingStats(),
+        creatorBillingApi.listInvoices({ limit: 100, offset: 0 }),
+        creatorBillingApi.listPayments({ limit: 100, offset: 0 }),
+        creatorProjectsApi.listProjects({ limit: 100, offset: 0 }),
+      ]);
+      setStats(s);
+      setInvoices(invPage.items);
+      setPayments(payPage.items);
+      setProjects(projPage.items);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load live billing data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const handleSync = () => setInvoices(getStudioInvoices());
-    window.addEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-    return () => window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleSync);
-  }, []);
+    void loadAll();
+    const timer = window.setInterval(() => {
+      void loadAll();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [loadAll]);
 
-  const handleGenerateAiInvoice = (e: FormEvent) => {
+  const projectsById = new Map(projects.map((p) => [p.id, p]));
+
+  const handleCreateInvoice = async (e: FormEvent) => {
     e.preventDefault();
-    const draft = buildAiInvoiceDraft({
-      clientName,
-      clientEmail,
-      projectTitle,
-      amount: Number(amount) || 4500,
-      includeDrone,
-      includeRehearsal,
-    });
-    const updated = saveStudioInvoice(draft);
-    setInvoices(updated);
-    setIsAiGeneratorOpen(false);
-    setSelectedInvoice(draft);
+    const proj = projectsById.get(projectId);
+    if (!proj || !description.trim() || !amountMajor) return;
+    setCreating(true);
+    setError(null);
+    try {
+      const created = await creatorBillingApi.createInvoice({
+        project_id: proj.id,
+        customer_id: proj.customer_id ?? undefined,
+        due_at: `${dueDate}T23:59:59Z`,
+        currency: proj.currency || 'GBP',
+        notes: notes.trim() || undefined,
+        line_items: [
+          {
+            description: description.trim(),
+            quantity: 1,
+            unit_amount_minor: Math.round(Number(amountMajor) * 100),
+          },
+        ],
+      });
+      if (issueNow) {
+        await creatorBillingApi.issueInvoice(created.id);
+      }
+      setCreateOpen(false);
+      setDescription('');
+      setAmountMajor('');
+      setNotes('');
+      await loadAll();
+      showToast(
+        issueNow
+          ? `Invoice ${created.number} created and issued to client.`
+          : `Draft invoice ${created.number} created.`,
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not create invoice.');
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const outstandingTotal = invoices
-    .filter((i) => i.status !== 'Paid')
-    .reduce((sum, i) => sum + i.amount, 0);
+  const handleIssue = async (invoiceId: string) => {
+    try {
+      const updated = await creatorBillingApi.issueInvoice(invoiceId);
+      setDetail(updated);
+      await loadAll();
+      showToast(`Invoice ${updated.number} issued.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not issue invoice.');
+    }
+  };
+
+  const handleVoid = async (invoiceId: string) => {
+    try {
+      const updated = await creatorBillingApi.voidInvoice(invoiceId);
+      setDetail(updated);
+      await loadAll();
+      showToast(`Invoice ${updated.number} voided.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not void invoice.');
+    }
+  };
+
+  const openDetail = async (invoiceId: string) => {
+    try {
+      setDetail(await creatorBillingApi.getInvoice(invoiceId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load invoice details.');
+    }
+  };
+
+  const currency = stats?.currency ?? 'GBP';
 
   return (
     <PortalShell>
       {({ toggleSidebar }) => (
         <>
-          <PortalTopbar title="Billing & Payments" onToggleSidebar={toggleSidebar}>
+          <PortalTopbar
+            title="Billing & Payments"
+            subtitle="Live studio invoices and payments synced in real time with Client Portal and Admin."
+            icon={CreditCard}
+            onToggleSidebar={toggleSidebar}
+          >
             <button
               type="button"
-              onClick={() => setIsAiGeneratorOpen(true)}
-              className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer"
+              onClick={() => {
+                if (!projectId && projects[0]) setProjectId(projects[0].id);
+                setCreateOpen(true);
+              }}
+              className="px-4 py-2 rounded-lg bg-ink text-canvas text-[12px] uppercase tracking-[0.12em] font-semibold hover:bg-gold hover:text-ink transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Sparkles size={14} />
-              <span>AI Generate Invoice</span>
+              <Plus size={14} />
+              <span>New Invoice</span>
             </button>
             <PortalBell />
-            <PortalAvatar src={AVATAR} />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
             <div className="max-w-[1200px] mx-auto space-y-8">
-              {/* Overview stats */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <StatCard
-                  label="Outstanding Balance"
-                  value={`$${outstandingTotal.toLocaleString()}`}
+              {toast && (
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3 rounded-xl text-[13.5px] flex items-center gap-2">
+                  <CheckCircle2 size={16} />
+                  <span>{toast}</span>
+                </div>
+              )}
+
+              {error && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-200 text-red-800 px-5 py-3 rounded-xl text-[13.5px]"
                 >
-                  <span className="text-red-600 flex items-center gap-1.5">
-                    <AlertCircle size={14} />
-                    $3,500 overdue
-                  </span>
-                </StatCard>
-                <StatCard label="Total Revenue (YTD)" value="$42,500">
-                  <span className="text-green-600 flex items-center gap-1.5">
-                    <CheckCircle2 size={14} />
-                    +15% from last year
-                  </span>
-                </StatCard>
-                <StatCard label="Next Expected Payment" value="$4,250">
-                  <span className="text-ink/60 flex items-center gap-1.5">
-                    <Clock size={14} />
-                    Due Oct 01, 2025
-                  </span>
-                </StatCard>
+                  {error}
+                </div>
+              )}
+
+              {/* Live Postgres KPI Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-white border border-ink/10 rounded-xl p-6">
+                  <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
+                    Outstanding Balance
+                  </div>
+                  <div className="font-serif text-[32px] text-ink mt-2 tabular-nums">
+                    {loading ? '—' : fmtMoney(stats?.outstanding_minor ?? 0, currency)}
+                  </div>
+                  <div className="text-[12.5px] text-ink/55 mt-1 flex items-center gap-1.5">
+                    {(stats?.overdue_count ?? 0) > 0 ? (
+                      <span className="text-red-600 inline-flex items-center gap-1">
+                        <AlertCircle size={13} /> {stats?.overdue_count} overdue invoice(s)
+                      </span>
+                    ) : (
+                      <span>No overdue invoices</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white border border-ink/10 rounded-xl p-6">
+                  <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
+                    Total Collected
+                  </div>
+                  <div className="font-serif text-[32px] text-ink mt-2 tabular-nums">
+                    {loading ? '—' : fmtMoney(stats?.paid_minor ?? 0, currency)}
+                  </div>
+                  <div className="text-[12.5px] text-ink/55 mt-1">
+                    Confirmed across {payments.length} payment(s)
+                  </div>
+                </div>
+
+                <div className="bg-white border border-ink/10 rounded-xl p-6">
+                  <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
+                    Pending Verification
+                  </div>
+                  <div className="font-serif text-[32px] text-ink mt-2 tabular-nums">
+                    {loading ? '—' : fmtMoney(stats?.pending_minor ?? 0, currency)}
+                  </div>
+                  <div className="text-[12.5px] text-ink/55 mt-1 flex items-center gap-1.5">
+                    <Clock size={13} /> Awaiting bank transfer / gateway confirmation
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                <div className="xl:col-span-2 space-y-6">
-                  <div className="flex items-center gap-6 border-b border-ink/10">
-                    {TABS.map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        aria-selected={activeTab === tab.id}
-                        className={`pb-4 text-[14px] font-medium transition-colors relative cursor-pointer ${
-                          activeTab === tab.id ? 'text-ink' : 'text-ink/50 hover:text-ink'
-                        }`}
-                      >
-                        {tab.label}
-                        {activeTab === tab.id && (
-                          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gold" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-
-                  {activeTab === 'invoices' && (
-                    <section className={`${CARD} overflow-hidden`}>
-                      <div className="p-6 border-b border-ink/5 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <h3 className="font-serif text-[20px]">
-                            All Creator Invoices ({invoices.length})
-                          </h3>
-                          <p className="text-[12px] text-ink/55">
-                            Includes AI-generated studio invoices synced from your briefing and
-                            chat assistant.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsAiGeneratorOpen(true)}
-                          className="flex items-center gap-2 bg-ink text-white px-4 py-2 rounded-full text-[12px] font-medium tracking-[0.05em] hover:bg-gold hover:text-ink transition-colors shadow-sm cursor-pointer"
-                        >
-                          <Sparkles size={14} />
-                          AI Generate Invoice
-                        </button>
-                      </div>
-
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className={TABLE_HEAD}>
-                              <th className="p-4 font-semibold">Invoice Details</th>
-                              <th className="p-4 font-semibold">Amount</th>
-                              <th className="p-4 font-semibold">Status</th>
-                              <th className="p-4 font-semibold text-right">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {invoices.map((invoice) => (
-                              <tr
-                                key={invoice.id}
-                                className="border-b border-ink/5 hover:bg-canvas/50 transition-colors"
-                              >
-                                <td className="p-4">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <span className="font-medium text-[14px]">
-                                      {invoice.client}
-                                    </span>
-                                    {invoice.generatedByAi && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/20 text-ink text-[10px] font-bold uppercase tracking-wider">
-                                        <Sparkles size={10} className="text-gold" /> AI Generated
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-[12px] text-ink/50 mb-0.5">
-                                    {invoice.project}
-                                  </div>
-                                  <div className="text-[11px] text-ink/40">
-                                    #{invoice.id} • Due {invoice.due}
-                                  </div>
-                                </td>
-                                <td className="p-4 font-medium text-[14px]">
-                                  ${invoice.amount.toLocaleString()}
-                                </td>
-                                <td className="p-4">
-                                  <div
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${INVOICE_STATUS_STYLE[invoice.status]}`}
-                                  >
-                                    {STATUS_ICON[invoice.status]}
-                                    {invoice.status}
-                                  </div>
-                                </td>
-                                <td className="p-4">
-                                  <div className="flex items-center justify-end gap-2">
-                                    {invoice.status !== 'Paid' && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setInvoices(markStudioInvoicePaid(invoice.id))
-                                        }
-                                        className="px-3 py-1.5 bg-ink text-white rounded-full text-[11px] font-medium tracking-[0.05em] hover:bg-gold hover:text-ink transition-colors cursor-pointer"
-                                      >
-                                        Mark Paid
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedInvoice(invoice)}
-                                      className={ICON_BUTTON}
-                                      title="View & Download PDF"
-                                    >
-                                      <Download size={14} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedInvoice(invoice)}
-                                      className={ICON_BUTTON}
-                                      aria-label="More actions"
-                                    >
-                                      <MoreVertical size={14} />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </section>
-                  )}
-
-                  {activeTab === 'history' && (
-                    <section className={`${CARD} overflow-hidden`}>
-                      <div className="p-6 border-b border-ink/5 flex items-center justify-between">
-                        <h3 className="font-serif text-[20px]">Payment History</h3>
-                        <button
-                          type="button"
-                          className="flex items-center gap-2 text-ink/60 hover:text-ink text-[13px] font-medium transition-colors"
-                        >
-                          <Download size={14} />
-                          Export
-                        </button>
-                      </div>
-
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className={TABLE_HEAD}>
-                              <th className="p-4 font-semibold">Transaction</th>
-                              <th className="p-4 font-semibold">Method</th>
-                              <th className="p-4 font-semibold">Amount</th>
-                              <th className="p-4 font-semibold text-right">Receipt</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {PAYMENT_HISTORY.map((payment) => (
-                              <tr
-                                key={payment.id}
-                                className="border-b border-ink/5 hover:bg-canvas/50 transition-colors"
-                              >
-                                <td className="p-4">
-                                  <div className="font-medium text-[14px] mb-1">{payment.id}</div>
-                                  <div className="text-[12px] text-ink/50">
-                                    {payment.date} • Inv: {payment.invoice}
-                                  </div>
-                                </td>
-                                <td className="p-4">
-                                  <div className="flex items-center gap-2 text-[13px]">
-                                    <CreditCard size={14} className="text-ink/40" />
-                                    {payment.method}
-                                  </div>
-                                </td>
-                                <td className="p-4 font-medium text-[14px] text-green-600">
-                                  +${payment.amount.toLocaleString()}
-                                </td>
-                                <td className="p-4 text-right">
-                                  <button
-                                    type="button"
-                                    className={`inline-flex ${ICON_BUTTON}`}
-                                    title="Download Receipt"
-                                  >
-                                    <Download size={14} />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </section>
-                  )}
+              {/* Tabs */}
+              <div className="bg-white border border-ink/10 rounded-xl overflow-hidden">
+                <div className="border-b border-ink/10 px-6 flex items-center gap-6">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('invoices')}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors cursor-pointer ${
+                      activeTab === 'invoices'
+                        ? 'border-gold text-ink'
+                        : 'border-transparent text-ink/55 hover:text-ink'
+                    }`}
+                  >
+                    Invoices ({invoices.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('payments')}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors cursor-pointer ${
+                      activeTab === 'payments'
+                        ? 'border-gold text-ink'
+                        : 'border-transparent text-ink/55 hover:text-ink'
+                    }`}
+                  >
+                    Payment History ({payments.length})
+                  </button>
                 </div>
 
-                {/* Right column */}
-                <div className="space-y-6">
-                  <section className={`${CARD} p-6 space-y-4`}>
-                    <div className="flex items-center justify-between border-b border-ink/5 pb-4">
-                      <div>
-                        <div className="text-[10px] uppercase tracking-[0.1em] text-gold font-bold">
-                          Active Cloud Vault
-                        </div>
-                        <h3 className="font-serif text-[18px] text-ink mt-0.5">
-                          Pro Studio (2 TB)
-                        </h3>
-                      </div>
-                      <span className="px-2.5 py-1 bg-ink text-canvas text-[10px] uppercase tracking-wider rounded-full font-bold">
-                        Active
-                      </span>
+                {activeTab === 'invoices' ? (
+                  invoices.length === 0 ? (
+                    <div className="p-12 text-center space-y-3">
+                      <FileText size={32} className="mx-auto text-ink/25" strokeWidth={1.3} />
+                      <h3 className="font-serif text-[20px] text-ink">No invoices yet</h3>
+                      <p className="text-[13.5px] text-ink/55 max-w-md mx-auto">
+                        Create a project first, then raise and issue an invoice here. Issued
+                        invoices immediately appear in your client&apos;s Billing portal and the
+                        Admin Console.
+                      </p>
                     </div>
-
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-[12px] font-medium text-ink">
-                        <span>450 GB Used</span>
-                        <span className="text-ink/50">1,550 GB Available</span>
-                      </div>
-                      <div className="w-full h-2 bg-canvas border border-ink/10 rounded-full overflow-hidden">
-                        <div className="h-full bg-gold w-[22.5%]" />
-                      </div>
-                    </div>
-
-                    <p className="text-[12px] text-ink/60 leading-relaxed">
-                      Includes 1.5 TB Hot NVMe SSD + 500 GB Cold Archival Vault with 10Gbps CDN
-                      acceleration.
-                    </p>
-
-                    <Link
-                      to="/storage"
-                      className="w-full py-2.5 bg-ink text-white rounded-lg text-[12px] font-medium hover:bg-gold transition-colors flex items-center justify-center gap-2 mt-2"
-                    >
-                      <HardDrive size={15} /> Manage Storage & Upgrade Plans
-                    </Link>
-                  </section>
-
-                  <section className={`${CARD} p-6`}>
-                    <div className="flex items-center justify-between mb-6">
-                      <h3 className="font-serif text-[20px]">Payment Methods</h3>
-                      <button
-                        type="button"
-                        className="text-[12px] text-gold font-medium tracking-[0.05em] hover:text-ink transition-colors"
-                      >
-                        Add New
-                      </button>
-                    </div>
-
-                    <div className="space-y-4">
-                      {PAYMENT_METHODS.map((method) => (
-                        <div
-                          key={method.id}
-                          className="flex items-center justify-between p-4 border border-ink/10 rounded-lg group hover:border-gold transition-colors"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-8 bg-canvas border border-ink/10 rounded flex items-center justify-center text-[10px] font-bold uppercase tracking-wider text-ink/60">
-                              {method.type}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="font-medium text-[14px]">•••• {method.last4}</span>
-                                {method.isDefault && (
-                                  <span className="px-2 py-0.5 bg-canvas text-ink/60 text-[10px] uppercase tracking-wider rounded-sm font-medium">
-                                    Default
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-canvas/60 border-b border-ink/10 text-[11px] uppercase tracking-[0.14em] text-ink/50">
+                            <th className="py-3.5 px-6 font-medium">Invoice #</th>
+                            <th className="py-3.5 px-4 font-medium">Project</th>
+                            <th className="py-3.5 px-4 font-medium">Status</th>
+                            <th className="py-3.5 px-4 font-medium">Due Date</th>
+                            <th className="py-3.5 px-4 font-medium text-right">Total</th>
+                            <th className="py-3.5 px-6 font-medium text-right">Balance Due</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-ink/10 text-[14px]">
+                          {invoices.map((inv) => {
+                            const proj = projectsById.get(inv.project_id);
+                            return (
+                              <tr
+                                key={inv.id}
+                                onClick={() => void openDetail(inv.id)}
+                                className="hover:bg-canvas/60 cursor-pointer transition-colors"
+                              >
+                                <td className="py-4 px-6 font-medium text-ink">{inv.number}</td>
+                                <td className="py-4 px-4 text-ink/75">
+                                  {proj?.title ?? inv.project_id.slice(0, 8)}
+                                </td>
+                                <td className="py-4 px-4">
+                                  <span
+                                    className={`text-[11px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full border ${
+                                      SETTLEMENT_BADGE[inv.settlement] ?? SETTLEMENT_BADGE.unpaid
+                                    }`}
+                                  >
+                                    {inv.status === 'draft'
+                                      ? 'Draft'
+                                      : inv.status === 'void'
+                                        ? 'Void'
+                                        : inv.settlement}
                                   </span>
-                                )}
-                              </div>
-                              <div className="text-[12px] text-ink/50">Expires {method.expiry}</div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={`Manage card ending ${method.last4}`}
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-ink/30 group-hover:text-ink/60 hover:bg-ink/5 transition-colors"
-                          >
-                            <MoreVertical size={16} />
-                          </button>
-                        </div>
-                      ))}
+                                </td>
+                                <td className="py-4 px-4 text-ink/65 tabular-nums">
+                                  {fmtDate(inv.due_at)}
+                                </td>
+                                <td className="py-4 px-4 text-right font-medium tabular-nums">
+                                  {fmtMoney(inv.total_minor, inv.currency)}
+                                </td>
+                                <td className="py-4 px-6 text-right font-semibold tabular-nums">
+                                  {fmtMoney(inv.due_minor, inv.currency)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
-                  </section>
-
-                  <section className={`${CARD} p-6`}>
-                    <div className="flex items-center justify-between mb-6">
-                      <h3 className="font-serif text-[20px]">Billing Details</h3>
-                      <button
-                        type="button"
-                        className={ICON_BUTTON}
-                        aria-label="Edit billing details"
-                      >
-                        <Settings size={16} />
-                      </button>
-                    </div>
-
-                    <div className="space-y-4 text-[13px] text-ink/80">
-                      <Field label="Business Name">
-                        <span className="font-medium text-[14px] text-ink">
-                          Sarah Cabmora Photography
-                        </span>
-                      </Field>
-                      <Field label="Tax ID">EU-123456789</Field>
-                      <Field label="Address">
-                        123 Studio Lane
-                        <br />
-                        Creative District
-                        <br />
-                        London, E1 4LX
-                        <br />
-                        United Kingdom
-                      </Field>
-                    </div>
-                  </section>
-                </div>
+                  )
+                ) : payments.length === 0 ? (
+                  <div className="p-12 text-center text-ink/50 text-[14px]">
+                    No payments recorded yet. Payments made by clients or confirmed by Admin appear
+                    here in real time.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-canvas/60 border-b border-ink/10 text-[11px] uppercase tracking-[0.14em] text-ink/50">
+                          <th className="py-3.5 px-6 font-medium">Invoice</th>
+                          <th className="py-3.5 px-4 font-medium">Client / Project</th>
+                          <th className="py-3.5 px-4 font-medium">Method</th>
+                          <th className="py-3.5 px-4 font-medium">Status</th>
+                          <th className="py-3.5 px-4 font-medium">Date</th>
+                          <th className="py-3.5 px-6 font-medium text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-ink/10 text-[14px]">
+                        {payments.map((p) => (
+                          <tr key={p.id}>
+                            <td className="py-4 px-6 font-medium text-ink">{p.invoice_number}</td>
+                            <td className="py-4 px-4 text-ink/75">
+                              {p.customer_name || 'Client'} • {p.project_title || 'Project'}
+                            </td>
+                            <td className="py-4 px-4 text-ink/65 uppercase text-[12px]">
+                              {p.method}
+                            </td>
+                            <td className="py-4 px-4 capitalize text-ink/75">{p.status}</td>
+                            <td className="py-4 px-4 text-ink/65 tabular-nums">
+                              {fmtDate(p.created_at)}
+                            </td>
+                            <td className="py-4 px-6 text-right font-semibold tabular-nums">
+                              {fmtMoney(p.amount_minor, p.currency)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           </main>
 
-          {/* AI Invoice Generator Modal */}
-          {isAiGeneratorOpen && (
-            <Modal
-              open
-              onOpenChange={(next) => {
-                if (!next) setIsAiGeneratorOpen(false);
-              }}
-              size="md"
-              title="Cabmora AI Creator Invoice Generator"
-            >
-              <form onSubmit={handleGenerateAiInvoice} className="space-y-4">
-                <p className="text-[13px] text-ink/65">
-                  Automatically draft an itemized photography & videography invoice for your client.
+          {/* Create Real Invoice Modal */}
+          <Modal
+            open={createOpen}
+            onOpenChange={setCreateOpen}
+            title="New Invoice"
+            description="Raise a real invoice in PostgreSQL linked to one of your studio projects."
+            size="md"
+          >
+            {projects.length === 0 ? (
+              <div className="py-6 text-center space-y-3">
+                <p className="text-[14px] text-ink/65">
+                  You need at least one project before creating an invoice.
                 </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink/60 mb-1">
-                      Client Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={clientName}
-                      onChange={(e) => setClientName(e.target.value)}
-                      className="w-full border border-ink/15 rounded-xl px-3 py-2 text-[13px] outline-none focus:border-gold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink/60 mb-1">
-                      Client Email
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={clientEmail}
-                      onChange={(e) => setClientEmail(e.target.value)}
-                      className="w-full border border-ink/15 rounded-xl px-3 py-2 text-[13px] outline-none focus:border-gold"
-                    />
-                  </div>
+                <Link
+                  to="/projects"
+                  className="inline-block px-4 py-2 rounded-lg bg-ink text-canvas text-[12.5px] font-semibold"
+                >
+                  Go to Projects
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={handleCreateInvoice} className="space-y-4">
+                <div>
+                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                    Project *
+                  </label>
+                  <Select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    required
+                    className="w-full bg-white border border-ink/15 rounded-lg pl-3.5 pr-9 py-2.5 text-[14px] outline-none focus:border-gold"
+                  >
+                    <option value="" disabled>
+                      Select a project
+                    </option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title} {p.customer_name ? `— ${p.customer_name}` : '(No client yet)'}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                    Line Item Description *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="e.g. Full-day photography & 4K highlight film"
+                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink/60 mb-1">
-                      Project Title
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={projectTitle}
-                      onChange={(e) => setProjectTitle(e.target.value)}
-                      className="w-full border border-ink/15 rounded-xl px-3 py-2 text-[13px] outline-none focus:border-gold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink/60 mb-1">
-                      Base Package Amount (USD)
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                      Amount ({projectsById.get(projectId)?.currency ?? 'GBP'}) *
                     </label>
                     <input
                       type="number"
                       required
-                      min={100}
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      className="w-full border border-ink/15 rounded-xl px-3 py-2 text-[13px] outline-none focus:border-gold"
+                      min="1"
+                      step="0.01"
+                      value={amountMajor}
+                      onChange={(e) => setAmountMajor(e.target.value)}
+                      placeholder="1500"
+                      className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                      Due Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
                     />
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-sand border border-ink/10 space-y-2">
-                  <div className="text-[11px] uppercase tracking-wider font-bold text-ink/60">
-                    AI Smart Deliverable Add-Ons
-                  </div>
-                  <label className="flex items-center gap-2 text-[13px] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeDrone}
-                      onChange={(e) => setIncludeDrone(e.target.checked)}
-                      className="accent-gold"
-                    />
-                    <span>4K ProRes Aerial Drone Cinematography (+$650)</span>
+                <div>
+                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                    Notes (optional)
                   </label>
-                  <label className="flex items-center gap-2 text-[13px] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeRehearsal}
-                      onChange={(e) => setIncludeRehearsal(e.target.checked)}
-                      className="accent-gold"
-                    />
-                    <span>Rehearsal Dinner Coverage — 2 Hours (+$700)</span>
-                  </label>
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Payment terms or delivery details..."
+                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
+                  />
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <label className="flex items-center gap-2.5 text-[13.5px] text-ink/75 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={issueNow}
+                    onChange={(e) => setIssueNow(e.target.checked)}
+                    className="w-4 h-4 accent-gold cursor-pointer"
+                  />
+                  <span>Issue immediately so client sees it in their Billing portal</span>
+                </label>
+
+                <div className="flex justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setIsAiGeneratorOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-ink/15 text-[12.5px] font-medium"
+                    onClick={() => setCreateOpen(false)}
+                    className="px-4 py-2 rounded-lg border border-ink/15 text-[13px] text-ink/70 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark flex items-center gap-1.5 cursor-pointer"
+                    disabled={creating}
+                    className="px-5 py-2 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-60 cursor-pointer"
                   >
-                    <Plus size={14} />
-                    <span>Generate & Issue Invoice</span>
+                    {creating ? 'Saving…' : issueNow ? 'Create & Issue Invoice' : 'Save Draft'}
                   </button>
                 </div>
               </form>
-            </Modal>
-          )}
+            )}
+          </Modal>
 
-          {/* Invoice Detail / PDF Preview Modal */}
-          {selectedInvoice && (
+          {/* Invoice Detail Modal */}
+          {detail && (
             <Modal
               open
               onOpenChange={(next) => {
-                if (!next) setSelectedInvoice(null);
+                if (!next) setDetail(null);
               }}
-              size="lg"
-              title={`Invoice ${selectedInvoice.id} — ${selectedInvoice.client}`}
+              title={`Invoice ${detail.number}`}
+              description={`Status: ${detail.status} • Due ${fmtDate(detail.due_at)}`}
+              size="md"
             >
-              <div className="space-y-6 text-ink">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink/10 pb-4">
-                  <div>
-                    <div className="text-[11px] uppercase tracking-[0.15em] text-gold font-bold">
-                      Sarah Cabmora Photography • Studio Invoice
+              <div className="space-y-4">
+                <div className="divide-y divide-ink/10 border border-ink/10 rounded-xl bg-white">
+                  {detail.line_items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="px-4 py-3 flex items-center justify-between gap-4 text-[13.5px]"
+                    >
+                      <div>
+                        <div className="font-medium text-ink">{item.description}</div>
+                        <div className="text-[12px] text-ink/50">Qty: {item.quantity}</div>
+                      </div>
+                      <div className="font-semibold tabular-nums">
+                        {fmtMoney(item.amount_minor, detail.currency)}
+                      </div>
                     </div>
-                    <h4 className="font-serif text-[24px] font-bold mt-0.5">
-                      {selectedInvoice.id}
-                    </h4>
-                    <p className="text-[12.5px] text-ink/60">
-                      Issued {selectedInvoice.issued} • Due {selectedInvoice.due}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[13px] font-semibold">{selectedInvoice.client}</div>
-                    <div className="text-[12px] text-ink/60">{selectedInvoice.clientEmail}</div>
-                    <div className="text-[12px] text-gold font-medium mt-0.5">
-                      {selectedInvoice.project}
-                    </div>
+                  ))}
+                  <div className="px-4 py-3 flex items-center justify-between font-semibold text-[14.5px] bg-canvas/60">
+                    <span>Balance Due</span>
+                    <span className="tabular-nums">
+                      {fmtMoney(detail.due_minor, detail.currency)}
+                    </span>
                   </div>
                 </div>
 
-                <table className="w-full text-left text-[13px] border-collapse">
-                  <thead>
-                    <tr className="border-b border-ink/10 text-[11px] uppercase tracking-wider text-ink/50">
-                      <th className="py-2">Deliverable / Service</th>
-                      <th className="py-2 text-center">Qty</th>
-                      <th className="py-2 text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink/5">
-                    {selectedInvoice.lineItems.map((item) => (
-                      <tr key={item.id}>
-                        <td className="py-3 font-medium">{item.description}</td>
-                        <td className="py-3 text-center text-ink/60">{item.quantity}</td>
-                        <td className="py-3 text-right font-semibold">
-                          ${(item.quantity * item.unitPrice).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t border-ink/15 font-serif text-[18px] font-bold">
-                      <td colSpan={2} className="pt-4">
-                        Total Due
-                      </td>
-                      <td className="pt-4 text-right text-gold">
-                        ${selectedInvoice.amount.toLocaleString()}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                {detail.notes && (
+                  <p className="text-[13px] text-ink/65 bg-white border border-ink/10 rounded-xl p-3.5">
+                    {detail.notes}
+                  </p>
+                )}
 
-                <p className="text-[12px] text-ink/65 bg-sand p-3.5 rounded-xl">
-                  {selectedInvoice.notes}
-                </p>
-
-                <div className="flex items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="px-4 py-2 rounded-xl border border-ink/15 text-[12.5px] font-medium hover:border-gold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download size={14} />
-                    <span>Print / Download PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedInvoice(null)}
-                    className="px-5 py-2 rounded-xl bg-gold text-ink text-[12.5px] font-semibold hover:bg-gold-dark cursor-pointer"
-                  >
-                    Done
-                  </button>
+                <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                  {detail.allowed_actions.includes('issue') && (
+                    <button
+                      type="button"
+                      onClick={() => void handleIssue(detail.id)}
+                      className="px-4 py-2 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Send size={14} /> Issue to Client
+                    </button>
+                  )}
+                  {detail.allowed_actions.includes('void') && (
+                    <button
+                      type="button"
+                      onClick={() => void handleVoid(detail.id)}
+                      className="px-4 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <XCircle size={14} /> Void Invoice
+                    </button>
+                  )}
                 </div>
               </div>
             </Modal>
@@ -647,36 +606,5 @@ export default function BillingPage() {
         </>
       )}
     </PortalShell>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="bg-white p-6 border border-ink/5 shadow-sm rounded-xl">
-      <div className="text-[12px] uppercase tracking-[0.15em] text-ink/50 mb-3 font-semibold">
-        {label}
-      </div>
-      <div className="font-serif text-[36px] leading-none mb-2">{value}</div>
-      <div className="text-[13px]">{children}</div>
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-[0.1em] text-ink/50 font-semibold mb-1">
-        {label}
-      </div>
-      <div>{children}</div>
-    </div>
   );
 }

@@ -7,6 +7,7 @@ export type { Page, QueryValue } from './pagination';
 export * as authApi from './auth';
 export * as accountApi from './account';
 export * as collaborationApi from './collaboration';
+export * as creatorBillingApi from './creatorBilling';
 export * as creatorEnquiriesApi from './creatorEnquiries';
 export * as creatorProjectsApi from './creatorProjects';
 export * as creatorLandingApi from './creatorLanding';
@@ -49,6 +50,7 @@ export type {
   CreatorExistingAccount,
   CreatorMeetingProvider,
 } from './creatorEnquiries';
+export type { CreateCreatorInvoiceRequest } from './creatorBilling';
 export type {
   CreatorCustomerOption,
   CreatorProjectCreate,

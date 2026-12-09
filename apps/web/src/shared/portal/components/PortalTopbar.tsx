@@ -1,6 +1,8 @@
 import { Menu, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
+import { useAuth } from '@/shared/auth';
 import type { PortalVariant } from './variant';
 import { DashboardThemeToggle, useDashboardTheme } from '@/shared/portal/theme';
 
@@ -82,11 +84,27 @@ export function PortalTopbar({
   );
 }
 
-/** Avatar button that opens the account area. */
-export function PortalAvatar({ src, alt = 'Your profile' }: { src: string; alt?: string }) {
+/** Avatar button synced in real time with the logged-in user's database avatar. */
+export function PortalAvatar({ src, alt = 'Your profile' }: { src?: string; alt?: string }) {
+  const { user } = useAuth();
+  const realSrc = user?.avatar_url || (src && !src.includes('unsplash.com') ? src : '');
+  const initials = user
+    ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase() ||
+      user.email.charAt(0).toUpperCase()
+    : 'U';
+  const target = user?.role === 'customer' ? '/client/settings' : '/profile';
+
   return (
-    <div className="w-9 h-9 rounded-full overflow-hidden border border-current/10 cursor-pointer">
-      <img src={src} alt={alt} className="w-full h-full object-cover" />
-    </div>
+    <Link
+      to={target}
+      title={user?.full_name || alt}
+      className="w-9 h-9 rounded-full overflow-hidden border border-gold/40 bg-gold/15 text-gold-deep flex items-center justify-center cursor-pointer shrink-0"
+    >
+      {realSrc ? (
+        <img src={realSrc} alt={alt} className="w-full h-full object-cover" />
+      ) : (
+        <span className="font-serif text-[13px] font-semibold leading-none">{initials}</span>
+      )}
+    </Link>
   );
 }
