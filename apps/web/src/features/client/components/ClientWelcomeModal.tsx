@@ -36,7 +36,11 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
 
   if (!open) return null;
 
-  const countdown = formatLiveCountdown(58, tick);
+  const hasActiveProject = briefing.active_projects_count > 0;
+  const remainingHours = briefing.deadline_iso
+    ? Math.max(0, (new Date(briefing.deadline_iso).getTime() - Date.now()) / 3600000)
+    : 0;
+  const countdown = formatLiveCountdown(remainingHours, tick);
 
   return (
     <Modal
@@ -153,57 +157,77 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
 
         {activeTab === 'overview' ? (
           <div className="p-6 sm:p-7 space-y-5 max-h-[430px] overflow-y-auto">
-            {/* Project Countdown, Venue Distance & Deadline Warning Strip */}
-            <div className="rounded-2xl bg-forest-dark/90 border border-gold/35 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
-                    <Clock size={13} /> Live Project Countdown & Venue Logistics
-                  </div>
-                  <h3 className="font-serif text-[19px] font-bold text-white mt-0.5">
-                    {briefing.next_project_title}
-                  </h3>
-                  <div className="text-[12px] text-canvas/75 flex items-center gap-1.5 mt-0.5">
-                    <MapPin size={13} className="text-gold shrink-0" />
-                    <span>
-                      {briefing.next_project_venue} •{' '}
-                      <strong className="text-emerald-400">
-                        {briefing.venue_distance_km} km to reach venue
-                      </strong>{' '}
-                      ({briefing.venue_travel_time})
-                    </span>
-                  </div>
-                </div>
-
-                {/* Live Ticking Countdown */}
-                <div className="flex items-center gap-2">
-                  {[
-                    { label: 'Days', val: countdown.days },
-                    { label: 'Hrs', val: countdown.hours },
-                    { label: 'Mins', val: countdown.mins },
-                    { label: 'Secs', val: countdown.secs },
-                  ].map((unit) => (
-                    <div
-                      key={unit.label}
-                      className="px-3 py-2 rounded-xl bg-forest border border-gold/40 text-center min-w-[54px]"
-                    >
-                      <div className="font-mono text-[18px] font-bold text-gold leading-none">
-                        {unit.val}
-                      </div>
-                      <div className="text-[9px] uppercase tracking-wider text-canvas/55 mt-1">
-                        {unit.label}
-                      </div>
+            {/* Project Countdown, Venue Distance & Deadline Warning Strip (live from real project) */}
+            {hasActiveProject ? (
+              <div className="rounded-2xl bg-forest-dark/90 border border-gold/35 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                      <Clock size={13} /> Live Project Countdown &amp; Venue Logistics
                     </div>
-                  ))}
-                </div>
-              </div>
+                    <h3 className="font-serif text-[19px] font-bold text-white mt-0.5">
+                      {briefing.next_project_title}
+                    </h3>
+                    {briefing.next_project_venue && briefing.next_project_venue !== 'TBD' && (
+                      <div className="text-[12px] text-canvas/75 flex items-center gap-1.5 mt-0.5">
+                        <MapPin size={13} className="text-gold shrink-0" />
+                        <span>
+                          {briefing.next_project_venue}
+                          {briefing.venue_distance_km > 0 && (
+                            <>
+                              {' '}•{' '}
+                              <strong className="text-emerald-400">
+                                {briefing.venue_distance_km} km to reach venue
+                              </strong>
+                              {briefing.venue_travel_time ? ` (${briefing.venue_travel_time})` : ''}
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
-              {/* Project Deadline Warning */}
-              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[12px] flex items-center gap-2.5">
-                <AlertTriangle size={16} className="text-rose-400 shrink-0" />
-                <span className="font-medium">{briefing.deadline_warning}</span>
+                  {/* Live Ticking Countdown */}
+                  {briefing.deadline_iso && (
+                    <div className="flex items-center gap-2">
+                      {[
+                        { label: 'Days', val: countdown.days },
+                        { label: 'Hrs', val: countdown.hours },
+                        { label: 'Mins', val: countdown.mins },
+                        { label: 'Secs', val: countdown.secs },
+                      ].map((unit) => (
+                        <div
+                          key={unit.label}
+                          className="px-3 py-2 rounded-xl bg-forest border border-gold/40 text-center min-w-[54px]"
+                        >
+                          <div className="font-mono text-[18px] font-bold text-gold leading-none">
+                            {unit.val}
+                          </div>
+                          <div className="text-[9px] uppercase tracking-wider text-canvas/55 mt-1">
+                            {unit.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {briefing.deadline_warning && (
+                  <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[12px] flex items-center gap-2.5">
+                    <AlertTriangle size={16} className="text-rose-400 shrink-0" />
+                    <span className="font-medium">{briefing.deadline_warning}</span>
+                  </div>
+                )}
               </div>
-            </div>
+            ) : (
+              <div className="rounded-2xl bg-forest-dark/70 border border-canvas/10 p-5 text-center space-y-2">
+                <p className="text-[14px] text-white font-medium">No active projects yet.</p>
+                <p className="text-[12.5px] text-canvas/65">
+                  Send an inquiry and once your booking is confirmed, your live shoot countdown,
+                  venue distance, weather, and gallery deliveries will appear here.
+                </p>
+              </div>
+            )}
 
             {/* Client Priority Action Items */}
             <div className="space-y-2.5">

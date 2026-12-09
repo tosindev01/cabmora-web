@@ -228,6 +228,52 @@ export interface ProjectSettingsApiDto {
   assigned_team_member_ids: string[];
 }
 
+export interface WeatherDaySlotApiDto {
+  label: string;
+  temp_c: number;
+  condition: string;
+  wind_kmh: number;
+  precip_chance: number;
+}
+
+export interface NextProjectWeatherApiDto {
+  project_id: string;
+  project_title: string;
+  client_name: string;
+  location: string;
+  shoot_date: string;
+  days_until_shoot: number;
+  temp_c: number;
+  temp_f: number;
+  condition: string;
+  humidity: number;
+  wind_kmh: number;
+  wind_direction: string;
+  drone_status: string;
+  uv_index: string;
+  golden_hour: string;
+  blue_hour: string;
+  ai_lighting_note: string;
+  location_image: string;
+  hourly_slots: WeatherDaySlotApiDto[];
+}
+
+export interface ProjectLogisticsDto {
+  project_id: string;
+  project_title: string;
+  location: string;
+  studio_base: string;
+  venue_distance_km: number;
+  venue_travel_time: string;
+  event_date_iso?: string | null;
+  deadline_iso?: string | null;
+  hours_remaining?: number | null;
+  days_until_shoot?: number | null;
+  deadline_level: 'critical' | 'warning' | 'on_track' | 'completed' | 'none';
+  deadline_warning: string;
+  weather?: NextProjectWeatherApiDto | null;
+}
+
 export interface CreatorBriefingDto {
   headline: string;
   summary_text: string;
@@ -238,6 +284,28 @@ export interface CreatorBriefingDto {
   upcoming_deadlines_count: number;
   pending_calls_count: number;
   action_items: BriefingActionItemDto[];
+  next_project_weather?: NextProjectWeatherApiDto | null;
+  new_clients?: {
+    id: string;
+    client_name: string;
+    client_email: string;
+    project_title: string;
+    project_type: string;
+    shoot_date: string;
+    status: string;
+    received_at: string;
+    notes: string;
+  }[];
+  pending_messages?: {
+    id: string;
+    client_name: string;
+    client_email: string;
+    project_id: string;
+    project_title: string;
+    preview: string;
+    received_at: string;
+    unread: boolean;
+  }[];
   referrals_summary?: CreatorReferralSummaryDto | null;
 }
 
@@ -629,4 +697,10 @@ export function markThreadRead(projectId: string) {
   return apiFetch<void>(`/messages/threads/${encodeURIComponent(projectId)}/read`, {
     method: 'POST',
   });
+}
+
+export function getProjectLogistics(projectId: string) {
+  return apiFetch<ProjectLogisticsDto>(
+    `/projects/${encodeURIComponent(projectId)}/logistics`,
+  );
 }

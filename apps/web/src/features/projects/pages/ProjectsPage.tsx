@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Calendar,
   CheckCircle2,
+  Clock,
+  CloudSun,
   Folder,
   Globe,
   LayoutGrid,
@@ -10,6 +12,7 @@ import {
   Lock,
   MapPin,
   MessageSquare,
+  Navigation,
   Plus,
   Search,
   Settings2,
@@ -24,11 +27,12 @@ import {
   creatorProjectsApi,
   type CreatorCustomerOption,
   type Project,
+  type ProjectLogisticsDto,
   type ProjectStage,
 } from '@cabmora/api-client';
 import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
-import { useAuth } from '@/shared/auth';
+import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
 
 const STAGE_LABEL: Record<ProjectStage, string> = {
   draft: 'Draft',
@@ -121,10 +125,13 @@ function formatMoney(minor: number | null, currency: string) {
 }
 
 export default function ProjectsPage() {
-  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState<Project[]>([]);
+  const [logisticsByProject, setLogisticsByProject] = useState<
+    Record<string, ProjectLogisticsDto>
+  >({});
+  const [tick, setTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -203,6 +210,18 @@ export default function ProjectsPage() {
       }
       setSettingsByProject(map);
       setTeamMembers(team);
+      const logPairs = await Promise.all(
+        page.items.map(async (p) => {
+          const dto = await collaborationApi.getProjectLogistics(p.id).catch(() => null);
+          return [p.id, dto] as const;
+        }),
+      );
+      const logMap: Record<string, ProjectLogisticsDto> = {};
+      for (const [pid, dto] of logPairs) {
+        if (dto) logMap[pid] = dto;
+      }
+      setLogisticsByProject(logMap);
+      setTick(0);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load projects from the database.');
@@ -216,7 +235,11 @@ export default function ProjectsPage() {
     const interval = window.setInterval(() => {
       void loadAll();
     }, 10000);
-    return () => window.clearInterval(interval);
+    const sec = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearInterval(sec);
+    };
   }, [loadAll]);
 
   const openCreateModal = async () => {
@@ -347,7 +370,7 @@ export default function ProjectsPage() {
               <span>New Project</span>
             </button>
             <PortalBell />
-            <PortalAvatar src={user?.avatar_url ?? ''} />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
@@ -453,7 +476,8 @@ export default function ProjectsPage() {
                         <tr className="border-b border-ink/10 text-[11.5px] uppercase tracking-[0.14em] text-ink/50 bg-canvas/50">
                           <th className="py-3.5 px-5 font-medium">Project</th>
                           <th className="py-3.5 px-4 font-medium">Client</th>
-                          <th className="py-3.5 px-4 font-medium">Event Date</th>
+                          <th className="py-3.5 px-4 font-medium">Weather &amp; Distance</th>
+                          <th className="py-3.5 px-4 font-medium">Timeline Deadline</th>
                           <th className="py-3.5 px-4 font-medium">Stage</th>
                           <th className="py-3.5 px-4 font-medium">Value</th>
                           <th className="py-3.5 px-5 font-medium text-right">Actions</th>
@@ -490,11 +514,64 @@ export default function ProjectsPage() {
                                   <span className="text-ink/40 italic">Unassigned</span>
                                 )}
                               </td>
-                              <td className="py-4 px-4 text-ink/70 tabular-nums">
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Calendar size={13} className="text-gold-deep" />
-                                  {formatDate(p.event_date)}
-                                </span>
+                              <td className="py-4 px-4 text-[12.5px] text-ink/70">
+                                {(() => {
+                                  const log = logisticsByProject[p.id];
+                                  if (!log || !log.weather) {
+                                    return <span className="text-ink/40">Add location</span>;
+                                  }
+                                  return (
+                                    <div className="space-y-0.5">
+                                      <div className="inline-flex items-center gap-1.5 font-medium text-ink">
+                                        <CloudSun size={13} className="text-gold-deep" />
+                                        <span>
+                                          {log.weather.temp_c}°C {log.weather.condition}
+                                        </span>
+                                      </div>
+                                      <div className="text-[11.5px] text-ink/55 flex items-center gap-1">
+                                        <Navigation size={11} className="text-gold-deep" />
+                                        <span>
+                                          {log.venue_distance_km} km ({log.venue_travel_time})
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+                              </td>
+                              <td className="py-4 px-4 text-[12.5px] tabular-nums">
+                                {(() => {
+                                  const log = logisticsByProject[p.id];
+                                  if (log && log.hours_remaining != null) {
+                                    const cd = formatLiveCountdown(
+                                      Math.max(0, log.hours_remaining),
+                                      tick,
+                                    );
+                                    const urgent = log.deadline_level === 'critical';
+                                    return (
+                                      <div className="space-y-0.5">
+                                        <div
+                                          className={`font-mono text-[12px] font-semibold inline-flex items-center gap-1 ${
+                                            urgent ? 'text-rose-700' : 'text-ink'
+                                          }`}
+                                        >
+                                          <Clock size={12} className="text-gold-deep" />
+                                          <span>
+                                            {log.hours_remaining <= 0 ? 'OVERDUE' : cd.label}
+                                          </span>
+                                        </div>
+                                        <div className="text-[11px] text-ink/50">
+                                          {formatDate(p.deadline || p.event_date)}
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 text-ink/55">
+                                      <Calendar size={13} className="text-gold-deep" />
+                                      {formatDate(p.event_date)}
+                                    </span>
+                                  );
+                                })()}
                               </td>
                               <td
                                 className="py-4 px-4"
@@ -598,6 +675,45 @@ export default function ProjectsPage() {
                                   {p.customer_name ?? 'Unassigned Client'} • {p.event_type}
                                 </div>
                               </div>
+                              {(() => {
+                                const log = logisticsByProject[p.id];
+                                if (!log) return null;
+                                const cd =
+                                  log.hours_remaining != null
+                                    ? formatLiveCountdown(Math.max(0, log.hours_remaining), tick)
+                                    : null;
+                                return (
+                                  <div className="text-[11.5px] bg-white border border-ink/10 rounded-lg p-2.5 space-y-1">
+                                    {log.weather && (
+                                      <div className="flex items-center justify-between gap-2 text-ink/80">
+                                        <span className="inline-flex items-center gap-1">
+                                          <CloudSun size={12} className="text-gold-deep" />
+                                          {log.weather.temp_c}°C {log.weather.condition}
+                                        </span>
+                                        <span className="text-ink/55">
+                                          {log.venue_distance_km} km
+                                        </span>
+                                      </div>
+                                    )}
+                                    {cd && (
+                                      <div
+                                        className={`font-mono text-[11px] font-semibold flex items-center gap-1 ${
+                                          log.deadline_level === 'critical'
+                                            ? 'text-rose-700'
+                                            : 'text-gold-deep'
+                                        }`}
+                                      >
+                                        <Clock size={11} />
+                                        <span>
+                                          {log.hours_remaining != null && log.hours_remaining <= 0
+                                            ? 'OVERDUE'
+                                            : `${cd.label} left`}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                               <div className="flex items-center justify-between pt-2 border-t border-ink/10 text-[11.5px] text-ink/55">
                                 <span>{formatDate(p.event_date)}</span>
                                 <button

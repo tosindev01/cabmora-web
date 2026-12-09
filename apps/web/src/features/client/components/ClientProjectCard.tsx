@@ -1,6 +1,16 @@
-import { AlertTriangle, CalendarDays, Camera, Clock, MapPin, Navigation } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  CalendarDays,
+  Camera,
+  Clock,
+  CloudSun,
+  MapPin,
+  Navigation,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { collaborationApi, type ProjectLogisticsDto } from '@cabmora/api-client';
 import { formatMinor, nameCase, sentenceCase } from '@cabmora/ui';
 
 import {
@@ -10,7 +20,7 @@ import {
   formatDate,
   type ClientProject,
 } from '@/features/client/api';
-import { getProjectLogisticsMeta } from '@/shared/collaboration/studioWorkspaceStore';
+import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
 
 /**
  * One of the client's projects, as a card.
@@ -27,7 +37,32 @@ import { getProjectLogisticsMeta } from '@/shared/collaboration/studioWorkspaceS
  * All of it from the API; nothing here is a fixture.
  */
 export function ClientProjectCard({ project }: { project: ClientProject }) {
-  const logistics = getProjectLogisticsMeta(project.title, project.stage);
+  const [logistics, setLogistics] = useState<ProjectLogisticsDto | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    collaborationApi
+      .getProjectLogistics(project.id)
+      .then((dto) => {
+        if (active) {
+          setLogistics(dto);
+          setTick(0);
+        }
+      })
+      .catch(() => undefined);
+    const timer = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [project.id]);
+
+  const countdown =
+    logistics && logistics.hours_remaining != null
+      ? formatLiveCountdown(Math.max(0, logistics.hours_remaining), tick)
+      : null;
+
   return (
     <Link
       to={`/client/projects/${project.id}`}
@@ -77,22 +112,49 @@ export function ClientProjectCard({ project }: { project: ClientProject }) {
           them what it means and whether anything is theirs to do. */}
       <p className="text-[12.5px] text-ink/70 leading-relaxed mt-4">{STAGE_NOTE[project.stage]}</p>
 
-      {/* Venue Distance, Countdown & Deadline Warning Strip */}
-      <div className="mt-4 p-3 rounded-xl bg-sand/70 border border-ink/10 space-y-1.5 text-[11.5px]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 font-semibold text-ink">
-            <Navigation size={12} className="text-gold shrink-0" />
-            {logistics.venueDistanceKm} km to reach venue ({logistics.venueTravelTime})
-          </span>
-          <span className="flex items-center gap-1 font-mono text-[11px] font-bold text-gold">
-            <Clock size={11} /> {logistics.targetOffsetHours}h left
-          </span>
+      {/* Live Weather, Venue Distance & Timeline Deadline Strip */}
+      {logistics && (logistics.weather || countdown || logistics.venue_distance_km > 0) && (
+        <div className="mt-4 p-3 rounded-xl bg-sand/70 border border-ink/10 space-y-1.5 text-[11.5px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {logistics.venue_distance_km > 0 && (
+              <span className="flex items-center gap-1.5 font-semibold text-ink">
+                <Navigation size={12} className="text-gold shrink-0" />
+                {logistics.venue_distance_km} km ({logistics.venue_travel_time})
+              </span>
+            )}
+            {logistics.weather && (
+              <span className="flex items-center gap-1 font-medium text-ink/80">
+                <CloudSun size={12} className="text-gold shrink-0" />
+                {logistics.weather.temp_c}°C {logistics.weather.condition}
+              </span>
+            )}
+            {countdown && (
+              <span className="flex items-center gap-1 font-mono text-[11px] font-bold text-gold-deep">
+                <Clock size={11} />
+                {logistics.hours_remaining != null && logistics.hours_remaining <= 0
+                  ? 'OVERDUE'
+                  : `${countdown.label}`}
+              </span>
+            )}
+          </div>
+          {logistics.deadline_warning && (
+            <div
+              className={`flex items-center gap-1.5 font-medium text-[11px] ${
+                logistics.deadline_level === 'critical'
+                  ? 'text-rose-700'
+                  : logistics.deadline_level === 'warning'
+                    ? 'text-amber-700'
+                    : 'text-emerald-700'
+              }`}
+            >
+              {logistics.deadline_level === 'critical' && (
+                <AlertTriangle size={12} className="shrink-0" />
+              )}
+              <span className="truncate">{logistics.deadline_warning}</span>
+            </div>
+          )}
         </div>
-        <div className="flex items-center gap-1.5 text-rose-700 font-medium text-[11px]">
-          <AlertTriangle size={12} className="shrink-0" />
-          <span className="truncate">{logistics.deadlineWarningText}</span>
-        </div>
-      </div>
+      )}
 
       <div className="mt-5">
         <div className="flex items-center justify-between text-[11px] text-ink/55 mb-1.5">

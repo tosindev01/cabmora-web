@@ -14,6 +14,7 @@ import {
   collaborationApi,
   creatorEnquiriesApi,
   creatorProjectsApi,
+  type CreatorBriefingDto,
   type CreatorEnquiry,
   type DirectMessageThreadDto,
   type Project,
@@ -21,6 +22,10 @@ import {
 } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
+import { CreatorWelcomeModal } from '@/features/projects/components/CreatorWelcomeModal';
+import { ensureRichBriefing } from '@/shared/collaboration/studioWorkspaceStore';
+
+const CREATOR_BRIEFING_SEEN_KEY = 'cabmora_creator_briefing_seen_v2';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -30,25 +35,34 @@ export default function DashboardPage() {
   const [calls, setCalls] = useState<ProjectCallDto[]>([]);
   const [teamCount, setTeamCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [briefing, setBriefing] = useState<CreatorBriefingDto | null>(null);
+  const [briefOpen, setBriefOpen] = useState(false);
 
   const loadLive = useCallback(async () => {
     try {
-      const [projPage, enqPage, msgThreads, myCalls, team] = await Promise.all([
+      const [projPage, enqPage, msgThreads, myCalls, team, briefDto] = await Promise.all([
         creatorProjectsApi.listProjects({ limit: 50, offset: 0 }).catch(() => ({ items: [], total: 0 })),
         creatorEnquiriesApi.listEnquiries({ limit: 50, offset: 0 }).catch(() => ({ items: [], total: 0 })),
         collaborationApi.listMessageThreads().catch(() => []),
         collaborationApi.listMyCalls().catch(() => []),
         collaborationApi.listCreatorTeamMembers().catch(() => []),
+        collaborationApi.getCreatorBriefing().catch(() => null),
       ]);
       setProjects(projPage.items);
       setEnquiries(enqPage.items);
       setThreads(msgThreads);
       setCalls(myCalls);
       setTeamCount(team.length);
+      const resolvedBrief = ensureRichBriefing(briefDto, user?.first_name);
+      setBriefing(resolvedBrief);
+      if (typeof window !== 'undefined' && !window.sessionStorage.getItem(CREATOR_BRIEFING_SEEN_KEY)) {
+        setBriefOpen(true);
+        window.sessionStorage.setItem(CREATOR_BRIEFING_SEEN_KEY, '1');
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.first_name]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -74,6 +88,13 @@ export default function DashboardPage() {
             icon={Sparkles}
             onToggleSidebar={toggleSidebar}
           >
+            <button
+              type="button"
+              onClick={() => setBriefOpen(true)}
+              className="px-3.5 py-2 rounded-lg border border-gold/40 bg-gold/10 text-ink text-[12px] font-semibold hover:bg-gold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles size={14} /> AI Brief
+            </button>
             <Link
               to="/projects"
               className="px-4 py-2 rounded-lg bg-ink text-canvas text-[12px] uppercase tracking-[0.12em] font-semibold hover:bg-gold hover:text-ink transition-colors inline-flex items-center gap-1.5"
@@ -81,7 +102,7 @@ export default function DashboardPage() {
               <Plus size={14} /> New Project
             </Link>
             <PortalBell />
-            <PortalAvatar src={user?.avatar_url ?? ''} />
+            <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
@@ -253,6 +274,14 @@ export default function DashboardPage() {
               </div>
             </div>
           </main>
+
+          {briefing && (
+            <CreatorWelcomeModal
+              briefing={briefing}
+              open={briefOpen}
+              onClose={() => setBriefOpen(false)}
+            />
+          )}
         </>
       )}
     </PortalShell>

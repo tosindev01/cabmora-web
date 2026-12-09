@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Clock,
+  CloudSun,
   Folder,
   Lock,
   Mail,
   MapPin,
   MessageSquare,
+  Navigation,
   Phone,
   Plus,
   Save,
@@ -17,6 +21,7 @@ import {
   Trash2,
   Users,
   Video,
+  Wind,
 } from 'lucide-react';
 import {
   ApiError,
@@ -25,6 +30,7 @@ import {
   type ProjectCallDto,
   type ProjectCommentDto,
   type ProjectDetail,
+  type ProjectLogisticsDto,
   type ProjectStage,
   type ProjectTaskDto,
 } from '@cabmora/api-client';
@@ -33,6 +39,7 @@ import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/po
 import { useAuth } from '@/shared/auth';
 import { FigmaCommentWorkspace } from '@/shared/collaboration/FigmaCommentWorkspace';
 import { ProjectCallPanel } from '@/shared/collaboration/ProjectCallPanel';
+import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
 
 const STAGE_LABEL: Record<ProjectStage, string> = {
   draft: 'Draft',
@@ -121,6 +128,13 @@ export default function ProjectDetailsPage() {
   >([]);
   const [settings, setSettings] = useState<SettingsDraft>(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [logistics, setLogistics] = useState<ProjectLogisticsDto | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -130,15 +144,19 @@ export default function ProjectDetailsPage() {
   const loadProject = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, taskRows, commentRows, callRows, settingsDto, teamRows] = await Promise.all([
-        creatorProjectsApi.getProject(id),
-        collaborationApi.listProjectTasks(id).catch(() => []),
-        collaborationApi.listProjectComments(id).catch(() => []),
-        collaborationApi.listProjectCalls(id).catch(() => []),
-        collaborationApi.getProjectSettings(id).catch(() => null),
-        collaborationApi.listCreatorTeamMembers().catch(() => []),
-      ]);
+      const [detail, taskRows, commentRows, callRows, settingsDto, teamRows, logDto] =
+        await Promise.all([
+          creatorProjectsApi.getProject(id),
+          collaborationApi.listProjectTasks(id).catch(() => []),
+          collaborationApi.listProjectComments(id).catch(() => []),
+          collaborationApi.listProjectCalls(id).catch(() => []),
+          collaborationApi.getProjectSettings(id).catch(() => null),
+          collaborationApi.listCreatorTeamMembers().catch(() => []),
+          collaborationApi.getProjectLogistics(id).catch(() => null),
+        ]);
       setProject(detail);
+      setLogistics(logDto);
+      setTick(0);
       setTitle(detail.title);
       setLocation(detail.location || '');
       setEventDate(detail.event_date ? detail.event_date.slice(0, 10) : '');
@@ -371,6 +389,114 @@ export default function ProjectDetailsPage() {
                       </Select>
                     </div>
                   </div>
+
+                  {/* Live Weather, Venue Distance & Timeline Deadline Banner */}
+                  {logistics && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {/* Weather */}
+                      <div className="bg-white border border-ink/10 rounded-2xl p-5 space-y-2">
+                        <div className="text-[11px] uppercase tracking-[0.14em] text-gold-deep font-semibold flex items-center gap-1.5">
+                          <CloudSun size={14} /> Shoot Weather Forecast
+                        </div>
+                        {logistics.weather ? (
+                          <>
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="font-serif text-[26px] text-ink">
+                                {logistics.weather.temp_c}°C{' '}
+                                <span className="text-[14px] text-ink/55 font-sans">
+                                  ({logistics.weather.temp_f}°F)
+                                </span>
+                              </span>
+                              <span className="text-[12.5px] font-medium text-ink/75">
+                                {logistics.weather.condition}
+                              </span>
+                            </div>
+                            <div className="text-[12px] text-ink/60 flex flex-wrap items-center gap-3">
+                              <span className="inline-flex items-center gap-1">
+                                <Wind size={12} /> {logistics.weather.wind_kmh} km/h
+                              </span>
+                              <span>• {logistics.weather.drone_status}</span>
+                            </div>
+                            <div className="text-[11.5px] text-ink/50">
+                              Golden Hour: {logistics.weather.golden_hour}
+                            </div>
+                          </>
+                        ) : (
+                          <p className="text-[13px] text-ink/50">
+                            Add a shoot location in Overview to load live weather &amp; wind data.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Venue Distance */}
+                      <div className="bg-white border border-ink/10 rounded-2xl p-5 space-y-2">
+                        <div className="text-[11px] uppercase tracking-[0.14em] text-gold-deep font-semibold flex items-center gap-1.5">
+                          <Navigation size={14} /> Venue Distance
+                        </div>
+                        {logistics.location && logistics.location !== 'Location TBD' ? (
+                          <>
+                            <div className="font-serif text-[26px] text-ink tabular-nums">
+                              {logistics.venue_distance_km} km
+                            </div>
+                            <div className="text-[12.5px] font-medium text-ink/75">
+                              {logistics.venue_travel_time} from {logistics.studio_base}
+                            </div>
+                            <div className="text-[11.5px] text-ink/50 truncate">
+                              Destination: {logistics.location}
+                            </div>
+                          </>
+                        ) : (
+                          <p className="text-[13px] text-ink/50">
+                            Add a venue location to calculate travel distance &amp; drive time.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Timeline Deadline Countdown */}
+                      <div className="bg-white border border-ink/10 rounded-2xl p-5 space-y-2">
+                        <div className="text-[11px] uppercase tracking-[0.14em] text-gold-deep font-semibold flex items-center gap-1.5">
+                          <Clock size={14} /> Timeline Deadline
+                        </div>
+                        {logistics.hours_remaining != null ? (
+                          (() => {
+                            const cd = formatLiveCountdown(
+                              Math.max(0, logistics.hours_remaining),
+                              tick,
+                            );
+                            const urgent = logistics.deadline_level === 'critical';
+                            return (
+                              <>
+                                <div
+                                  className={`font-mono text-[22px] font-bold tabular-nums ${
+                                    urgent ? 'text-rose-700' : 'text-ink'
+                                  }`}
+                                >
+                                  {logistics.hours_remaining <= 0 ? 'OVERDUE' : cd.label}
+                                </div>
+                                <div
+                                  className={`text-[12px] flex items-center gap-1.5 font-medium ${
+                                    urgent
+                                      ? 'text-rose-700'
+                                      : logistics.deadline_level === 'warning'
+                                        ? 'text-amber-700'
+                                        : 'text-emerald-700'
+                                  }`}
+                                >
+                                  {urgent && <AlertTriangle size={12} />}
+                                  <span>{logistics.deadline_warning}</span>
+                                </div>
+                              </>
+                            );
+                          })()
+                        ) : (
+                          <p className="text-[13px] text-ink/50">
+                            Set a Delivery Deadline or Event Date in Overview to start the live
+                            countdown.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Tabs */}
                   <div className="flex items-center gap-2 border-b border-ink/10 overflow-x-auto">

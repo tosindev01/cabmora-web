@@ -83,12 +83,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    // The response body still carries a token for non-browser clients; the app
-    // ignores it. The cookie the server set on this response is the session.
     const result = await authApi.login(email, password);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
+      window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
+    }
     setUser(result.user);
-    // Returned so the caller can route on role without re-reading context,
-    // which would still hold the previous value on this render.
     return result.user;
   }, []);
 
@@ -115,6 +115,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } finally {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
+        window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
+      }
       setUser(null);
     }
   }, []);
