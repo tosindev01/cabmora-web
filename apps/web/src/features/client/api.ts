@@ -336,21 +336,63 @@ export interface SharedPhotograph {
   filename: string;
   url: string;
   content_type?: string | null;
+  folder_id?: string | null;
+}
+
+export interface SharedFolder {
+  id: string;
+  name: string;
+  position: number;
+}
+
+export interface SharedComment {
+  id: string;
+  asset_id: string | null;
+  point_x: number | null;
+  point_y: number | null;
+  author_name: string;
+  author_role: string | null;
+  body: string;
+  kind: 'comment' | 'amendment' | string;
+  resolved: boolean;
+  created_at: string;
 }
 
 export interface SharedGallery {
+  project_id?: string;
   project_title: string;
   event_type: string;
   photographs: SharedPhotograph[];
+  folders?: SharedFolder[];
   expires_at: string;
   /** Whether these are the finished files or marked proofs, so the page can
    *  say which instead of leaving somebody puzzled by the watermark. */
   hands_over_originals: boolean;
+  allow_comments?: boolean;
+  allow_downloads?: boolean;
+  design?: Record<string, unknown>;
+  comments?: SharedComment[];
 }
 
 /** No session is sent or needed. The token in the path is the whole claim. */
 export const viewSharedGallery = (token: string) =>
   apiFetch<SharedGallery>(`/shared/${encodeURIComponent(token)}`);
+
+export const addSharedGalleryComment = (
+  token: string,
+  payload: {
+    author_name: string;
+    body: string;
+    asset_id?: string | null;
+    point_x?: number | null;
+    point_y?: number | null;
+    kind?: 'comment' | 'amendment';
+  },
+) =>
+  apiFetch<SharedComment>(`/shared/${encodeURIComponent(token)}/comments`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 
 // ── money ───────────────────────────────────────────────────────────────
 export type { Invoice, InvoiceDetail, Payment } from '@cabmora/api-client';

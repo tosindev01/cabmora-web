@@ -704,3 +704,282 @@ export function getProjectLogistics(projectId: string) {
     `/projects/${encodeURIComponent(projectId)}/logistics`,
   );
 }
+
+// ── Gallery Design, Media, Folders & Sharing ────────────────────────────────
+
+export type GalleryLookAndFeel =
+  | 'classic'
+  | 'fine'
+  | 'minimal'
+  | 'airy'
+  | 'spotlight'
+  | 'editorial'
+  | 'expressive'
+  | 'folk'
+  | 'soft'
+  | 'storyline'
+  | 'organized'
+  | 'curated';
+
+export type GalleryColorPalette =
+  | 'noir-gold'
+  | 'ivory-forest'
+  | 'warm-sand'
+  | 'obsidian-silver'
+  | 'espresso-cream'
+  | 'slate-mist'
+  | 'champagne-noir'
+  | 'sage-linen'
+  | 'pure-white'
+  | 'midnight-ink';
+
+export type GalleryCoverStyle = 'framed' | 'full-bleed' | 'split' | 'minimal';
+export type GallerySceneHeaderStyle = 'editorial' | 'centered' | 'minimal' | 'banner';
+export type GalleryGridStyle = 'masonry' | 'editorial' | 'uniform' | 'large';
+
+export interface GalleryDesignDto {
+  project_id: string;
+  look_and_feel: GalleryLookAndFeel;
+  color_palette: GalleryColorPalette;
+  cover_style: GalleryCoverStyle;
+  scene_header_style: GallerySceneHeaderStyle;
+  grid_style: GalleryGridStyle;
+  cover_asset_id: string | null;
+  gallery_title: string;
+  gallery_subtitle: string;
+  event_date_label: string;
+  welcome_note: string;
+  status: 'offline' | 'live';
+  allow_guest_comments: boolean;
+  allow_favorites: boolean;
+  template_name: string;
+}
+
+export type GalleryDesignUpdateDto = Omit<GalleryDesignDto, 'project_id'>;
+
+export interface SendGalleryToClientRequestDto {
+  release_all?: boolean;
+  share_label?: string;
+  message?: string;
+}
+
+export interface SendGalleryToClientResponseDto {
+  share_id: string;
+  share_url: string;
+  released_count: number;
+  status: 'live';
+  notified_message_id: string | null;
+}
+
+export interface ProjectAssetDto {
+  id: string;
+  project_id: string;
+  filename: string;
+  kind: string;
+  content_hash: string;
+  renditions_ready: boolean;
+  released: boolean;
+  folder_id: string | null;
+  url: string | null;
+  is_original: boolean;
+  content_type: string | null;
+  preview_pending?: boolean;
+  preview_failed?: boolean;
+  supersedes_count?: number;
+}
+
+export interface ProjectFolderDto {
+  id: string;
+  name: string;
+  position: number;
+  asset_count: number;
+}
+
+export interface ProjectUploadRequestDto {
+  content_hash: string;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+}
+
+export interface ProjectUploadAuthorisationDto {
+  key: string;
+  ticket: {
+    upload_id: string;
+    part_size: number;
+    part_urls: string[];
+  } | null;
+  asset: ProjectAssetDto | null;
+}
+
+export interface ProjectShareDto {
+  id: string;
+  label: string;
+  created_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  last_viewed_at: string | null;
+  views: number;
+  active: boolean;
+  photograph_count: number | null;
+}
+
+export interface IssuedProjectShareDto extends ProjectShareDto {
+  url: string;
+}
+
+export function getProjectGalleryDesign(projectId: string) {
+  return apiFetch<GalleryDesignDto>(
+    `/projects/${encodeURIComponent(projectId)}/gallery-design`,
+  );
+}
+
+export function updateProjectGalleryDesign(
+  projectId: string,
+  payload: GalleryDesignUpdateDto,
+) {
+  return apiFetch<GalleryDesignDto>(
+    `/projects/${encodeURIComponent(projectId)}/gallery-design`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function sendGalleryToClient(
+  projectId: string,
+  payload: SendGalleryToClientRequestDto = {},
+) {
+  return apiFetch<SendGalleryToClientResponseDto>(
+    `/projects/${encodeURIComponent(projectId)}/gallery/send-to-client`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function listProjectAssets(projectId: string) {
+  return apiFetch<ProjectAssetDto[]>(`/projects/${encodeURIComponent(projectId)}/assets`);
+}
+
+export function requestProjectUpload(projectId: string, body: ProjectUploadRequestDto) {
+  return apiFetch<ProjectUploadAuthorisationDto>(
+    `/projects/${encodeURIComponent(projectId)}/uploads`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function confirmProjectUpload(
+  projectId: string,
+  body: ProjectUploadRequestDto & {
+    upload_id: string;
+    etags: string[];
+    replaces?: string;
+  },
+) {
+  return apiFetch<ProjectAssetDto>(
+    `/projects/${encodeURIComponent(projectId)}/uploads/confirm`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function releaseProjectAssets(
+  projectId: string,
+  assetIds: string[] | null,
+  released = true,
+  message = '',
+) {
+  return apiFetch<ProjectAssetDto[]>(
+    `/projects/${encodeURIComponent(projectId)}/assets/release`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        asset_ids: assetIds,
+        released,
+        message: message || undefined,
+      }),
+    },
+  );
+}
+
+export function deleteProjectAsset(projectId: string, assetId: string) {
+  return apiFetch<{ removed: number }>(
+    `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function listProjectFolders(projectId: string) {
+  return apiFetch<ProjectFolderDto[]>(`/projects/${encodeURIComponent(projectId)}/folders`);
+}
+
+export function createProjectFolder(projectId: string, name: string) {
+  return apiFetch<ProjectFolderDto>(`/projects/${encodeURIComponent(projectId)}/folders`, {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function renameProjectFolder(projectId: string, folderId: string, name: string) {
+  return apiFetch<ProjectFolderDto>(
+    `/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    },
+  );
+}
+
+export function deleteProjectFolder(projectId: string, folderId: string) {
+  return apiFetch<{ moved: number }>(
+    `/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function fileProjectAssets(
+  projectId: string,
+  assetIds: string[],
+  folderId: string | null,
+) {
+  return apiFetch<{ moved: number }>(
+    `/projects/${encodeURIComponent(projectId)}/folders/assets`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ asset_ids: assetIds, folder_id: folderId }),
+    },
+  );
+}
+
+export function listProjectShares(projectId: string) {
+  return apiFetch<ProjectShareDto[]>(`/projects/${encodeURIComponent(projectId)}/shares`);
+}
+
+export function createProjectShare(
+  projectId: string,
+  label = '',
+  assetIds: string[] | null = null,
+) {
+  return apiFetch<IssuedProjectShareDto>(
+    `/projects/${encodeURIComponent(projectId)}/shares`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ label, asset_ids: assetIds }),
+    },
+  );
+}
+
+export function revokeProjectShare(projectId: string, shareId: string) {
+  return apiFetch<ProjectShareDto>(
+    `/projects/${encodeURIComponent(projectId)}/shares/${encodeURIComponent(shareId)}`,
+    { method: 'DELETE' },
+  );
+}

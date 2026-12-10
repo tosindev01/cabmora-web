@@ -47,9 +47,14 @@ import {
 import {
   ApiError,
   collaborationApi,
+  type GalleryDesignDto,
   type ProjectCallDto,
   type ProjectCommentDto,
 } from '@cabmora/api-client';
+import {
+  resolveColorPalette,
+  resolveLookPreset,
+} from '@/shared/gallery/galleryDesignPresets';
 import { FigmaCommentWorkspace } from '@/shared/collaboration/FigmaCommentWorkspace';
 import { ProjectCallPanel } from '@/shared/collaboration/ProjectCallPanel';
 import { ClientPortalShell } from '@/features/client/components/ClientPortalShell';
@@ -93,6 +98,7 @@ export default function ClientPortalPage() {
   const [isDesignCommentsOpen, setIsDesignCommentsOpen] = useState(false);
   const [projectCalls, setProjectCalls] = useState<ProjectCallDto[]>([]);
   const [richComments, setRichComments] = useState<ProjectCommentDto[]>([]);
+  const [galleryDesign, setGalleryDesign] = useState<GalleryDesignDto | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -104,6 +110,10 @@ export default function ClientPortalPage() {
     collaborationApi
       .listProjectComments(id)
       .then((rows) => active && setRichComments(rows))
+      .catch(() => undefined);
+    collaborationApi
+      .getProjectGalleryDesign(id)
+      .then((dto) => active && setGalleryDesign(dto))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -430,6 +440,49 @@ export default function ClientPortalPage() {
             </button>
           </div>
         </div>
+
+        {/* Creator's Designed Gallery Cover Hero (synced from Creator Gallery Studio) */}
+        {galleryDesign && (galleryDesign.status === 'live' || gallery.length > 0) && (() => {
+          const palette = resolveColorPalette(galleryDesign.color_palette);
+          const look = resolveLookPreset(galleryDesign.look_and_feel);
+          const coverItem =
+            (galleryDesign.cover_asset_id
+              ? gallery.find((g) => g.assetId === galleryDesign.cover_asset_id)
+              : null) ?? gallery[0] ?? null;
+          return (
+            <div
+              className={`mb-8 rounded-2xl overflow-hidden border shadow-md ${palette.pageBg} ${palette.textPrimary} ${palette.borderClass}`}
+            >
+              <div className="px-6 sm:px-10 py-8 sm:py-10 text-center space-y-4">
+                <p className={`${look.subtitleClass} ${palette.textMuted}`}>
+                  {galleryDesign.gallery_subtitle || 'Gallery by Cabmora Media'}
+                </p>
+                {coverItem?.url && galleryDesign.cover_style !== 'minimal' && (
+                  <div className="max-w-[560px] mx-auto">
+                    <img
+                      src={coverItem.url}
+                      alt={galleryDesign.gallery_title || project?.title || 'Gallery cover'}
+                      className={`w-full aspect-[16/9] object-cover ${look.radiusClass} shadow-lg border ${palette.borderClass}`}
+                    />
+                  </div>
+                )}
+                <h2 className={`${look.titleClass} text-[24px] sm:text-[32px] leading-tight`}>
+                  {galleryDesign.gallery_title || project?.title}
+                </h2>
+                {galleryDesign.event_date_label && (
+                  <p className={`text-[12px] tracking-wide ${palette.textMuted}`}>
+                    {galleryDesign.event_date_label}
+                  </p>
+                )}
+                {galleryDesign.welcome_note && (
+                  <p className={`text-[13.5px] max-w-xl mx-auto leading-relaxed ${palette.textMuted}`}>
+                    {galleryDesign.welcome_note}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Replaces a strip that rendered one button reading "All" — a
             placeholder for albums the API never had. */}

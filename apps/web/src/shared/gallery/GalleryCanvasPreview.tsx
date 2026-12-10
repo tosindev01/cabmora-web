@@ -1,0 +1,407 @@
+import { useMemo, useState } from 'react';
+import { Heart, Image as ImageIcon, MessageSquare, Play } from 'lucide-react';
+import type { GalleryDesignDto } from '@cabmora/api-client';
+import {
+  DEFAULT_GALLERY_DESIGN,
+  resolveColorPalette,
+  resolveLookPreset,
+} from './galleryDesignPresets';
+
+export interface PreviewPhotoItem {
+  id: string;
+  filename: string;
+  url: string | null;
+  content_type?: string | null;
+  folder_id?: string | null;
+  commentCount?: number;
+}
+
+export interface PreviewFolderItem {
+  id: string;
+  name: string;
+  position: number;
+}
+
+interface GalleryCanvasPreviewProps {
+  design: Omit<GalleryDesignDto, 'project_id'>;
+  fallbackTitle: string;
+  photos: PreviewPhotoItem[];
+  folders: PreviewFolderItem[];
+  viewport?: 'desktop' | 'mobile';
+  interactive?: boolean;
+  favorites?: Set<string>;
+  onToggleFavorite?: (photoId: string) => void;
+  onSelectPhoto?: (photo: PreviewPhotoItem) => void;
+  onOpenComments?: () => void;
+  totalCommentsCount?: number;
+}
+
+function isVideoItem(item: PreviewPhotoItem): boolean {
+  return (
+    (item.content_type ?? '').startsWith('video/') ||
+    /\.(mp4|mov|webm|m4v)$/i.test(item.filename)
+  );
+}
+
+export function GalleryCanvasPreview({
+  design: rawDesign,
+  fallbackTitle,
+  photos,
+  folders,
+  viewport = 'desktop',
+  interactive = false,
+  favorites,
+  onToggleFavorite,
+  onSelectPhoto,
+  onOpenComments,
+  totalCommentsCount = 0,
+}: GalleryCanvasPreviewProps) {
+  const design = { ...DEFAULT_GALLERY_DESIGN, ...rawDesign };
+  const look = resolveLookPreset(design.look_and_feel);
+  const palette = resolveColorPalette(design.color_palette);
+
+  const [activeSceneId, setActiveSceneId] = useState<string>('all');
+
+  const visiblePhotos = useMemo(() => photos.filter((p) => Boolean(p.url)), [photos]);
+
+  const coverPhoto = useMemo(() => {
+    if (design.cover_asset_id) {
+      const picked = visiblePhotos.find((p) => p.id === design.cover_asset_id);
+      if (picked) return picked;
+    }
+    return visiblePhotos.find((p) => !isVideoItem(p)) ?? visiblePhotos[0] ?? null;
+  }, [design.cover_asset_id, visiblePhotos]);
+
+  const displayTitle = design.gallery_title.trim() || fallbackTitle || 'Untitled Gallery';
+  const displaySubtitle = design.gallery_subtitle.trim() || 'Gallery by Cabmora Media';
+  const displayDate = design.event_date_label.trim();
+
+  // Group into scenes if folders exist, else a single "Highlights" scene
+  const scenes = useMemo(() => {
+    if (folders.length === 0) {
+      return [{ id: 'all', name: 'Gallery', items: visiblePhotos }];
+    }
+    const ordered = [...folders].sort((a, b) => a.position - b.position);
+    const groups = ordered
+      .map((folder) => ({
+        id: folder.id,
+        name: folder.name,
+        items: visiblePhotos.filter((p) => p.folder_id === folder.id),
+      }))
+      .filter((g) => g.items.length > 0);
+    const unfiled = visiblePhotos.filter(
+      (p) => !p.folder_id || !ordered.some((f) => f.id === p.folder_id),
+    );
+    if (unfiled.length > 0) {
+      groups.push({ id: 'unfiled', name: 'All Moments', items: unfiled });
+    }
+    return groups.length > 0 ? groups : [{ id: 'all', name: 'Gallery', items: visiblePhotos }];
+  }, [folders, visiblePhotos]);
+
+  const shownScenes =
+    activeSceneId === 'all' ? scenes : scenes.filter((s) => s.id === activeSceneId);
+
+  const gridColsClass =
+    viewport === 'mobile'
+      ? design.grid_style === 'large'
+        ? 'grid-cols-1'
+        : 'grid-cols-2'
+      : design.grid_style === 'large'
+        ? 'grid-cols-1 sm:grid-cols-2'
+        : design.grid_style === 'uniform'
+          ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+          : 'grid-cols-2 sm:grid-cols-3';
+
+  return (
+    <div
+      className={`${palette.pageBg} ${palette.textPrimary} w-full transition-colors duration-300`}
+    >
+      {/* ── COVER HERO ── */}
+      {design.cover_style === 'full-bleed' ? (
+        <div className="relative min-h-[340px] sm:min-h-[420px] flex flex-col items-center justify-center text-center overflow-hidden">
+          {coverPhoto?.url ? (
+            <img
+              src={coverPhoto.url}
+              alt={displayTitle}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          ) : (
+            <div className={`absolute inset-0 ${palette.surfaceBg}`} />
+          )}
+          <div className="absolute inset-0 bg-noir/55" />
+          <div className="relative z-10 px-6 py-12 max-w-2xl space-y-3 text-white">
+            <p className={`${look.subtitleClass} text-white/80`}>{displaySubtitle}</p>
+            <h1 className={`${look.titleClass} text-[28px] sm:text-[42px] leading-tight`}>
+              {displayTitle}
+            </h1>
+            {displayDate && (
+              <p className="text-[12px] tracking-[0.16em] uppercase text-white/75">
+                {displayDate}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : design.cover_style === 'split' ? (
+        <div
+          className={`grid ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} border-b ${palette.borderClass}`}
+        >
+          <div className="p-8 sm:p-12 flex flex-col justify-center space-y-3">
+            <p className={`${look.subtitleClass} ${palette.accentText}`}>{displaySubtitle}</p>
+            <h1 className={`${look.titleClass} text-[26px] sm:text-[36px] leading-tight`}>
+              {displayTitle}
+            </h1>
+            {displayDate && (
+              <p className={`text-[12px] tracking-[0.14em] uppercase ${palette.textMuted}`}>
+                {displayDate}
+              </p>
+            )}
+            {design.welcome_note && (
+              <p className={`text-[13.5px] leading-relaxed pt-2 ${palette.textMuted}`}>
+                {design.welcome_note}
+              </p>
+            )}
+          </div>
+          <div className={`aspect-[4/3] md:aspect-auto md:min-h-[320px] ${palette.surfaceBg}`}>
+            {coverPhoto?.url ? (
+              <img
+                src={coverPhoto.url}
+                alt={displayTitle}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center opacity-35">
+                <ImageIcon size={40} />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : design.cover_style === 'minimal' ? (
+        <div className={`px-6 py-12 text-center border-b ${palette.borderClass} space-y-2.5`}>
+          <p className={`${look.subtitleClass} ${palette.accentText}`}>{displaySubtitle}</p>
+          <h1 className={`${look.titleClass} text-[26px] sm:text-[34px] leading-tight`}>
+            {displayTitle}
+          </h1>
+          {displayDate && (
+            <p className={`text-[12px] tracking-[0.14em] uppercase ${palette.textMuted}`}>
+              {displayDate}
+            </p>
+          )}
+          {design.welcome_note && (
+            <p className={`text-[13.5px] max-w-xl mx-auto pt-2 leading-relaxed ${palette.textMuted}`}>
+              {design.welcome_note}
+            </p>
+          )}
+        </div>
+      ) : (
+        /* Default 'framed' cover — matches the Pic-Time screenshot exactly */
+        <div className={`px-6 sm:px-12 pt-10 pb-12 text-center border-b ${palette.borderClass}`}>
+          <p className={`text-[10px] tracking-[0.2em] uppercase mb-5 ${palette.textMuted}`}>
+            {displaySubtitle}
+          </p>
+          <div className="max-w-[560px] mx-auto mb-6">
+            {coverPhoto?.url ? (
+              <div className={`overflow-hidden ${look.radiusClass} shadow-xl border ${palette.borderClass}`}>
+                <img
+                  src={coverPhoto.url}
+                  alt={displayTitle}
+                  className="w-full aspect-[16/10] object-cover"
+                />
+              </div>
+            ) : (
+              <div
+                className={`w-full aspect-[16/10] ${palette.surfaceBg} border ${palette.borderClass} ${look.radiusClass} flex flex-col items-center justify-center gap-2 ${palette.textMuted}`}
+              >
+                <ImageIcon size={32} className="opacity-45" />
+                <span className="text-[12px]">Upload photos to set your gallery cover</span>
+              </div>
+            )}
+          </div>
+          <h1 className={`${look.titleClass} text-[22px] sm:text-[30px] leading-tight`}>
+            {displayTitle}
+          </h1>
+          {displayDate && (
+            <p className={`text-[12px] mt-1.5 tracking-wide ${palette.textMuted}`}>{displayDate}</p>
+          )}
+          {design.welcome_note && (
+            <p className={`text-[13px] max-w-lg mx-auto mt-3 leading-relaxed ${palette.textMuted}`}>
+              {design.welcome_note}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ── SCENE NAVIGATION BAR & COMMENT CTA ── */}
+      <div
+        className={`sticky top-0 z-10 px-5 sm:px-8 py-3 border-b ${palette.borderClass} ${palette.pageBg}/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-3`}
+      >
+        <div className="flex items-center gap-2 overflow-x-auto">
+          {scenes.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setActiveSceneId('all')}
+              className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
+                activeSceneId === 'all'
+                  ? palette.accentBg
+                  : `${palette.textMuted} hover:opacity-100`
+              }`}
+            >
+              All ({visiblePhotos.length})
+            </button>
+          )}
+          {scenes.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => setActiveSceneId(sc.id)}
+              className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
+                activeSceneId === sc.id
+                  ? palette.accentBg
+                  : `${palette.textMuted} hover:opacity-100`
+              }`}
+            >
+              {sc.name} ({sc.items.length})
+            </button>
+          ))}
+        </div>
+
+        {interactive && design.allow_guest_comments && onOpenComments && (
+          <button
+            type="button"
+            onClick={onOpenComments}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${palette.accentBg}`}
+          >
+            <MessageSquare size={13} />
+            <span>Comments ({totalCommentsCount})</span>
+          </button>
+        )}
+      </div>
+
+      {/* ── SCENES & PHOTO GRID ── */}
+      <div className="px-5 sm:px-8 py-8 space-y-10">
+        {visiblePhotos.length === 0 ? (
+          <div className={`py-16 text-center space-y-2 ${palette.textMuted}`}>
+            <ImageIcon size={34} className="mx-auto opacity-35" />
+            <p className="text-[13.5px]">
+              No photos uploaded to this gallery yet. Add photos in the Photos &amp; Media step to
+              preview them live here.
+            </p>
+          </div>
+        ) : (
+          shownScenes.map((scene) => (
+            <section key={scene.id} className="space-y-4">
+              {/* Scene Header */}
+              {design.scene_header_style === 'banner' ? (
+                <div
+                  className={`px-4 py-3 ${look.radiusClass} ${palette.surfaceBg} border ${palette.borderClass} flex items-center justify-between`}
+                >
+                  <h2 className={`${look.titleClass} text-[14px]`}>{scene.name}</h2>
+                  <span className={`text-[11px] ${palette.textMuted}`}>
+                    {scene.items.length} {scene.items.length === 1 ? 'item' : 'items'}
+                  </span>
+                </div>
+              ) : design.scene_header_style === 'centered' ? (
+                <div className="text-center space-y-1 py-1">
+                  <h2 className={`${look.titleClass} text-[15px]`}>{scene.name}</h2>
+                  <div className="w-8 h-px bg-gold mx-auto opacity-70" />
+                </div>
+              ) : design.scene_header_style === 'minimal' ? (
+                <h2 className={`text-[11px] tracking-[0.22em] uppercase ${palette.textMuted}`}>
+                  {scene.name}
+                </h2>
+              ) : (
+                <div className={`flex items-baseline justify-between border-b ${palette.borderClass} pb-2`}>
+                  <h2 className={`${look.titleClass} text-[15px]`}>{scene.name}</h2>
+                  <span className={`text-[11px] ${palette.textMuted}`}>{scene.items.length}</span>
+                </div>
+              )}
+
+              {/* Grid */}
+              <div className={`grid ${gridColsClass} ${look.gapClass}`}>
+                {scene.items.map((photo, idx) => {
+                  const isVid = isVideoItem(photo);
+                  const isFav = favorites?.has(photo.id) ?? false;
+                  const aspectClass =
+                    design.grid_style === 'editorial' && idx % 5 === 0 && viewport !== 'mobile'
+                      ? 'sm:col-span-2 aspect-[16/10]'
+                      : design.grid_style === 'masonry' && idx % 3 === 1
+                        ? 'aspect-[3/4]'
+                        : design.grid_style === 'large'
+                          ? 'aspect-[16/10]'
+                          : 'aspect-[4/3]';
+
+                  return (
+                    <div
+                      key={photo.id}
+                      className={`group relative overflow-hidden ${look.radiusClass} ${palette.surfaceBg} ${aspectClass}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectPhoto?.(photo)}
+                        className={`block w-full h-full ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
+                      >
+                        {isVid ? (
+                          <div className="relative w-full h-full">
+                            <video
+                              src={photo.url ?? ''}
+                              preload="metadata"
+                              muted
+                              playsInline
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center bg-noir/25">
+                              <span className="w-10 h-10 rounded-full bg-noir/70 text-white flex items-center justify-center">
+                                <Play size={16} className="fill-white ml-0.5" />
+                              </span>
+                            </span>
+                          </div>
+                        ) : (
+                          <img
+                            src={photo.url ?? ''}
+                            alt={photo.filename}
+                            loading="lazy"
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          />
+                        )}
+                      </button>
+
+                      {/* Overlay controls (Favorite + Comment count badge) */}
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        {(photo.commentCount ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectPhoto?.(photo)}
+                            className="px-2 py-1 rounded-full bg-noir/75 text-white text-[10.5px] font-semibold inline-flex items-center gap-1 backdrop-blur-sm cursor-pointer"
+                          >
+                            <MessageSquare size={10} />
+                            <span>{photo.commentCount}</span>
+                          </button>
+                        )}
+                        {interactive && design.allow_favorites && onToggleFavorite && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleFavorite(photo.id);
+                            }}
+                            aria-label={isFav ? 'Remove favorite' : 'Favorite photograph'}
+                            className={`w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer ${
+                              isFav
+                                ? 'bg-danger text-white'
+                                : 'bg-noir/60 text-white/85 opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
+                            <Heart size={13} className={isFav ? 'fill-white' : ''} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

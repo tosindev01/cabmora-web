@@ -8,6 +8,7 @@ import {
   Clock,
   CloudSun,
   Folder,
+  Images,
   Lock,
   Mail,
   MapPin,
@@ -40,6 +41,7 @@ import { useAuth } from '@/shared/auth';
 import { FigmaCommentWorkspace } from '@/shared/collaboration/FigmaCommentWorkspace';
 import { ProjectCallPanel } from '@/shared/collaboration/ProjectCallPanel';
 import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
+import { ProjectGalleryStudio } from '../components/ProjectGalleryStudio';
 
 const STAGE_LABEL: Record<ProjectStage, string> = {
   draft: 'Draft',
@@ -107,7 +109,7 @@ export default function ProjectDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'comments' | 'calls' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'gallery' | 'tasks' | 'comments' | 'calls' | 'settings'>('overview');
 
   // Edit overview form
   const [title, setTitle] = useState('');
@@ -312,7 +314,7 @@ export default function ProjectDetailsPage() {
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
-            <div className="max-w-[1200px] mx-auto space-y-6">
+            <div className={`${activeTab === 'gallery' ? 'max-w-[1480px]' : 'max-w-[1200px]'} mx-auto space-y-6 transition-all`}>
               <Link
                 to="/projects"
                 className="inline-flex items-center gap-1.5 text-[13px] text-ink/60 hover:text-ink"
@@ -503,6 +505,7 @@ export default function ProjectDetailsPage() {
                     {(
                       [
                         ['overview', 'Overview & Details', Folder],
+                        ['gallery', 'Gallery', Images],
                         ['tasks', `Tasks (${tasks.length})`, CheckCircle2],
                         ['comments', `Comments (${comments.length})`, MessageSquare],
                         ['calls', `Calls (${calls.length})`, Video],
@@ -524,6 +527,16 @@ export default function ProjectDetailsPage() {
                       </button>
                     ))}
                   </div>
+
+                  {/* Tab 2: Gallery Designer & Delivery Studio */}
+                  {activeTab === 'gallery' && (
+                    <ProjectGalleryStudio
+                      project={project}
+                      comments={comments}
+                      onProjectUpdated={loadProject}
+                      onNotify={showToast}
+                    />
+                  )}
 
                   {/* Tab 1: Overview */}
                   {activeTab === 'overview' && (
