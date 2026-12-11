@@ -295,7 +295,7 @@ export function ClientScreenSecurityShield({
     };
 
     // Instant 0ms shield when window loses focus (Snipping Tool, macOS Screenshot toolbar,
-    // Spotlight, third-party capture overlays, or app switching)
+    // Spotlight, mobile Control Center / Quick Settings / Recent Apps switcher / Screen Recorder)
     const handleBlur = () => {
       if (strictGalleryShield) {
         engageTransientVeil();
@@ -314,6 +314,47 @@ export function ClientScreenSecurityShield({
       }
     };
 
+    // Mobile Page Lifecycle hooks: blacks out the Recents / App Switcher snapshot
+    // and Chrome Android freeze/pagehide transitions in 0ms
+    const handlePageHide = () => {
+      if (strictGalleryShield) {
+        engageTransientVeil();
+      }
+    };
+
+    const handlePageShow = () => {
+      releaseTransientVeil();
+    };
+
+    // Mobile 3-finger screenshot swipe (Android: Tecno, Infinix, Xiaomi, Oppo, OnePlus,
+    // Realme, Vivo, Samsung) & Samsung Palm Swipe to Capture (large touch radius)
+    const handleTouchGuard = (e: TouchEvent) => {
+      if (e.touches.length >= 3) {
+        if (e.cancelable) e.preventDefault();
+        triggerBlackout(
+          'screenshot_shortcut',
+          'Multi-finger screenshot gestures are disabled for this gallery.',
+        );
+        return;
+      }
+      for (let i = 0; i < e.touches.length; i += 1) {
+        const touch = e.touches[i];
+        if (touch && (touch.radiusX > 48 || touch.radiusY > 48)) {
+          if (e.cancelable) e.preventDefault();
+          triggerBlackout(
+            'screenshot_shortcut',
+            'Palm-swipe and screen capture gestures are disabled for this gallery.',
+          );
+          return;
+        }
+      }
+    };
+
+    const handleSelectStart = (e: Event) => {
+      if (isEditableElement(e.target)) return;
+      e.preventDefault();
+    };
+
     // Desktop cursor leaving the webpage viewport (e.g. moving to Windows Taskbar,
     // macOS Dock / Menu Bar, Chrome toolbar screenshot extensions, or external snipping apps)
     const handleMouseLeave = () => {
@@ -327,7 +368,8 @@ export function ClientScreenSecurityShield({
       releaseTransientVeil();
     };
 
-    // Periodic focus guard: catches OS overlays that steal focus without emitting blur
+    // Periodic focus guard: catches OS overlays (mobile Control Center / Quick Settings /
+    // desktop snipping tools) that steal focus without emitting blur
     const focusPollId = strictGalleryShield
       ? window.setInterval(() => {
           if (!document.hasFocus() || document.hidden) {
@@ -341,8 +383,15 @@ export function ClientScreenSecurityShield({
     window.addEventListener('beforeprint', handleBeforePrint);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+    document.addEventListener('freeze', handlePageHide);
+    document.addEventListener('resume', handlePageShow);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     document.addEventListener('contextmenu', handleContextMenu, { capture: true });
+    document.addEventListener('touchstart', handleTouchGuard, { capture: true, passive: false });
+    document.addEventListener('touchmove', handleTouchGuard, { capture: true, passive: false });
+    document.addEventListener('selectstart', handleSelectStart, { capture: true });
     document.documentElement.addEventListener('mouseleave', handleMouseLeave);
     document.documentElement.addEventListener('mouseenter', handleMouseEnter);
 
@@ -357,8 +406,15 @@ export function ClientScreenSecurityShield({
       window.removeEventListener('beforeprint', handleBeforePrint);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+      document.removeEventListener('freeze', handlePageHide);
+      document.removeEventListener('resume', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('contextmenu', handleContextMenu, { capture: true });
+      document.removeEventListener('touchstart', handleTouchGuard, { capture: true });
+      document.removeEventListener('touchmove', handleTouchGuard, { capture: true });
+      document.removeEventListener('selectstart', handleSelectStart, { capture: true });
       document.documentElement.removeEventListener('mouseleave', handleMouseLeave);
       document.documentElement.removeEventListener('mouseenter', handleMouseEnter);
       applySyncDomShield(false);
@@ -378,10 +434,38 @@ export function ClientScreenSecurityShield({
 
   const shieldActive = isScreenBlackedOut || isTransientVeil;
 
+  const safeWatermarkLabel = (clientLabel || 'CABMORA')
+    .slice(0, 22)
+    .toUpperCase()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  const mobileWatermarkSvg = `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="190" viewBox="0 0 260 190">
+      <g transform="rotate(-28 130 95)" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="2">
+        <text x="12" y="88" fill="rgba(255,255,255,0.22)" stroke="rgba(0,0,0,0.22)" stroke-width="0.6">PROTECTED · NO SCREENSHOTS</text>
+        <text x="38" y="108" fill="rgba(255,255,255,0.18)" stroke="rgba(0,0,0,0.18)" stroke-width="0.5">${safeWatermarkLabel}</text>
+      </g>
+    </svg>`,
+  )}")`;
+
   const portalOverlay =
     typeof document !== 'undefined'
       ? createPortal(
           <div data-cabmora-shield="true">
+            {/* Subtle anti-leak proofing watermark on mobile touch devices (deters OS hardware button captures) */}
+            {strictGalleryShield && !shieldActive && (
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-[2147483640] pointer-events-none select-none [@media(hover:hover)_and_(pointer:fine)]:hidden"
+                style={{
+                  backgroundImage: mobileWatermarkSvg,
+                  backgroundRepeat: 'repeat',
+                }}
+              />
+            )}
+
             {/* Synchronous 0ms Native DOM Privacy Veil (toggled directly via ref before React renders) */}
             <div
               ref={syncVeilRef}
@@ -397,8 +481,8 @@ export function ClientScreenSecurityShield({
                   Protected Gallery View
                 </div>
                 <p className="text-[13px] text-canvas/70 leading-relaxed">
-                  {clientLabel ? `${clientLabel} — ` : ''}Keep your pointer inside this window to
-                  view. Screenshots and screen capture are disabled.
+                  {clientLabel ? `${clientLabel} — ` : ''}Return to this gallery window to continue
+                  viewing. Screenshots and screen capture are disabled.
                 </p>
               </div>
             </div>
@@ -468,8 +552,14 @@ export function ClientScreenSecurityShield({
           background-color: #06120f !important;
         }
         .cabmora-protected-surface img,
+        [role="dialog"] img {
+          pointer-events: none !important;
+          -webkit-touch-callout: none !important;
+          -webkit-user-select: none !important;
+          user-select: none !important;
+          -webkit-user-drag: none !important;
+        }
         .cabmora-protected-surface video,
-        [role="dialog"] img,
         [role="dialog"] video {
           -webkit-touch-callout: none !important;
           -webkit-user-select: none !important;
