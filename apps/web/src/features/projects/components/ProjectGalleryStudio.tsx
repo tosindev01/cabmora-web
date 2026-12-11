@@ -80,12 +80,22 @@ async function computeSha256Hex(file: File): Promise<string> {
 }
 
 async function uploadPart(url: string, blob: Blob): Promise<string> {
+  const isCrossOrigin = /^https?:\/\//i.test(url);
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      const res = await fetch(url, { method: 'PUT', body: blob });
+      const res = await fetch(url, {
+        method: 'PUT',
+        body: blob,
+        credentials: isCrossOrigin ? 'omit' : 'same-origin',
+      });
       if (!res.ok) throw new Error(`Upload rejected (${res.status})`);
-      const etag = res.headers.get('ETag') || `"part-${attempt}"`;
-      return etag;
+      const etag = res.headers.get('ETag');
+      if (!etag && isCrossOrigin) {
+        throw new Error(
+          'Cloudflare R2 CORS is missing ExposeHeaders: ["ETag"]. Add ETag to your R2 bucket CORS rule.',
+        );
+      }
+      return etag || `"part-${attempt}"`;
     } catch (err) {
       if (attempt === 3) throw err;
       await new Promise((r) => setTimeout(r, 350 * attempt));
