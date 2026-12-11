@@ -370,6 +370,7 @@ export interface SharedGallery {
   hands_over_originals: boolean;
   allow_comments?: boolean;
   allow_downloads?: boolean;
+  disable_screenshots?: boolean;
   design?: Record<string, unknown>;
   comments?: SharedComment[];
 }

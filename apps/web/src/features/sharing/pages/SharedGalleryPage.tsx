@@ -217,7 +217,11 @@ export default function SharedGalleryPage() {
   const allowComments = gallery.allow_comments !== false;
 
   return (
-    <ClientScreenSecurityShield clientLabel={gallery.project_title}>
+    <ClientScreenSecurityShield
+      clientLabel={gallery.project_title}
+      disableScreenshots={gallery.disable_screenshots !== false}
+      strictGalleryShield
+    >
       <main
         className={`min-h-screen ${custom.active ? '' : `${palette.pageBg} ${palette.textPrimary}`}`}
         style={custom.pageStyle}

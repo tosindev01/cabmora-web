@@ -140,7 +140,8 @@ export function ProjectGalleryStudio({
   const [creatingScene, setCreatingScene] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Gallery Setup toggles (synced with Project + GalleryDesign)
+  // Gallery Setup toggles (synced with Project + GalleryDesign + ProjectSettings)
+  const [disableScreenshots, setDisableScreenshots] = useState(true);
   const [enableWatermark, setEnableWatermark] = useState(
     project.watermark_policy !== 'never',
   );
@@ -164,8 +165,9 @@ export function ProjectGalleryStudio({
 
   const loadGalleryData = useCallback(async () => {
     try {
-      const [designDto, assetRows, folderRows, shareRows] = await Promise.all([
+      const [designDto, settingsDto, assetRows, folderRows, shareRows] = await Promise.all([
         collaborationApi.getProjectGalleryDesign(project.id).catch(() => null),
+        collaborationApi.getProjectSettings(project.id).catch(() => null),
         collaborationApi.listProjectAssets(project.id).catch(() => []),
         collaborationApi.listProjectFolders(project.id).catch(() => []),
         collaborationApi.listProjectShares(project.id).catch(() => []),
@@ -173,6 +175,9 @@ export function ProjectGalleryStudio({
       if (designDto) {
         const { project_id: _pid, ...rest } = designDto as GalleryDesignDto;
         setDesign(rest);
+      }
+      if (settingsDto) {
+        setDisableScreenshots(settingsDto.disable_screenshots !== false);
       }
       setAssets(assetRows);
       setFolders(folderRows);
@@ -470,8 +475,29 @@ export function ProjectGalleryStudio({
     e.preventDefault();
     setSavingSetup(true);
     try {
+      const currentSettings = await collaborationApi
+        .getProjectSettings(project.id)
+        .catch(() => null);
       await Promise.all([
         collaborationApi.updateProjectGalleryDesign(project.id, design),
+        collaborationApi.updateProjectSettings(project.id, {
+          privacy_level: currentSettings?.privacy_level ?? 'Client & Team Only',
+          access_password: currentSettings?.access_password ?? '',
+          expiration_date: currentSettings?.expiration_date ?? '',
+          disable_screenshots: disableScreenshots,
+          enable_watermarks: enableWatermark,
+          allow_downloads: allowDownloads,
+          download_quality: currentSettings?.download_quality ?? 'Original High-Res',
+          pin_protected: currentSettings?.pin_protected ?? false,
+          pin_code: currentSettings?.pin_code ?? '',
+          allow_commenting: design.allow_guest_comments,
+          allow_proofing_notes: currentSettings?.allow_proofing_notes ?? true,
+          require_client_auth: currentSettings?.require_client_auth ?? true,
+          allow_sharing: allowSharing,
+          allow_guest_reshare: currentSettings?.allow_guest_reshare ?? true,
+          show_social_share: currentSettings?.show_social_share ?? false,
+          assigned_team_member_ids: currentSettings?.assigned_team_member_ids ?? [],
+        }),
         creatorProjectsApi.updateProject(project.id, {
           watermark_policy: enableWatermark ? 'until_paid' : 'never',
           allow_downloads: allowDownloads,
@@ -480,7 +506,7 @@ export function ProjectGalleryStudio({
       ]);
       setDirty(false);
       await onProjectUpdated?.();
-      notify('Gallery setup saved.');
+      notify('Gallery setup & screenshot protection saved.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save gallery setup.');
     } finally {
@@ -1343,6 +1369,24 @@ export function ProjectGalleryStudio({
               </div>
 
               <div className="space-y-2.5">
+                <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-canvas border border-ink/10 cursor-pointer">
+                  <div>
+                    <div className="text-[13px] font-semibold text-ink">
+                      Disable Screenshots &amp; Screen Capture
+                    </div>
+                    <p className="text-[11.5px] text-ink/55">
+                      Instantly shields client portal &amp; shared gallery links on screenshot
+                      shortcuts, snipping tools, right-click, printing, and long-press saving.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={disableScreenshots}
+                    onChange={(e) => setDisableScreenshots(e.target.checked)}
+                    className="mt-1 accent-gold"
+                  />
+                </label>
+
                 <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-canvas border border-ink/10 cursor-pointer">
                   <div>
                     <div className="text-[13px] font-semibold text-ink">
