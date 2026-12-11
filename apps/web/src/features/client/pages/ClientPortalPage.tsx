@@ -458,11 +458,11 @@ export default function ClientPortalPage() {
                   {galleryDesign.gallery_subtitle || 'Gallery by Cabmora Media'}
                 </p>
                 {coverItem?.url && galleryDesign.cover_style !== 'minimal' && (
-                  <div className="max-w-[560px] mx-auto">
+                  <div className="max-w-[640px] mx-auto flex justify-center">
                     <img
                       src={coverItem.url}
                       alt={galleryDesign.gallery_title || project?.title || 'Gallery cover'}
-                      className={`w-full aspect-[16/9] object-cover ${look.radiusClass} shadow-lg border ${palette.borderClass}`}
+                      className={`max-h-[420px] w-auto max-w-full object-contain ${look.radiusClass} shadow-lg border ${palette.borderClass}`}
                     />
                   </div>
                 )}
@@ -508,7 +508,7 @@ export default function ClientPortalPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
+        <div className="columns-2 md:columns-3 xl:columns-4 gap-3">
           {filteredGallery.map((media) => (
             /* `role="button"` and a key handler rather than an actual
                `<button>`: the approve and reject controls are nested inside,
@@ -522,7 +522,7 @@ export default function ClientPortalPage() {
               role="button"
               tabIndex={0}
               aria-label={`Open ${media.filename}`}
-              className="group relative aspect-[4/3] bg-gray-100 rounded-lg overflow-hidden cursor-pointer border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              className="break-inside-avoid mb-3 group relative bg-white rounded-md overflow-hidden cursor-pointer border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
               style={{
                 borderColor:
                   itemStatuses[media.id] === 'approved'
@@ -550,13 +550,13 @@ export default function ClientPortalPage() {
                   muted
                   playsInline
                   controls
-                  className="w-full h-full object-cover bg-black"
+                  className="w-full h-auto block bg-black"
                 />
               ) : (
                 <img
                   src={media.url}
                   alt={`Gallery item ${media.id}`}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
                 />
               )}
 

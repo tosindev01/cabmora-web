@@ -935,12 +935,12 @@ export function ProjectGalleryStudio({
                             isCover ? 'border-gold ring-1 ring-gold' : 'border-ink/10'
                           }`}
                         >
-                          <div className="relative aspect-[4/3] bg-ink/5">
+                          <div className="relative bg-ink/5 flex items-center justify-center min-h-[110px] max-h-[160px] overflow-hidden">
                             {asset.url ? (
                               <img
                                 src={asset.url}
                                 alt={asset.filename}
-                                className="w-full h-full object-cover"
+                                className="w-full max-h-[160px] object-contain block"
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-[11px] text-ink/45">

@@ -101,16 +101,26 @@ export function GalleryCanvasPreview({
   const shownScenes =
     activeSceneId === 'all' ? scenes : scenes.filter((s) => s.id === activeSceneId);
 
-  const gridColsClass =
+  const masonryColsClass =
     viewport === 'mobile'
       ? design.grid_style === 'large'
-        ? 'grid-cols-1'
-        : 'grid-cols-2'
+        ? 'columns-1'
+        : 'columns-2'
       : design.grid_style === 'large'
-        ? 'grid-cols-1 sm:grid-cols-2'
+        ? 'columns-1 sm:columns-2'
         : design.grid_style === 'uniform'
-          ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
-          : 'grid-cols-2 sm:grid-cols-3';
+          ? 'columns-2 sm:columns-3 lg:columns-4'
+          : 'columns-2 sm:columns-3 lg:columns-4 xl:columns-5';
+
+  const columnGapClass =
+    design.look_and_feel === 'airy' || design.look_and_feel === 'storyline'
+      ? 'gap-4'
+      : 'gap-2.5';
+
+  const itemMarginClass =
+    design.look_and_feel === 'airy' || design.look_and_feel === 'storyline'
+      ? 'mb-4'
+      : 'mb-2.5';
 
   return (
     <div
@@ -198,13 +208,13 @@ export function GalleryCanvasPreview({
           <p className={`text-[10px] tracking-[0.2em] uppercase mb-5 ${palette.textMuted}`}>
             {displaySubtitle}
           </p>
-          <div className="max-w-[560px] mx-auto mb-6">
+          <div className="max-w-[680px] mx-auto mb-6 flex justify-center">
             {coverPhoto?.url ? (
-              <div className={`overflow-hidden ${look.radiusClass} shadow-xl border ${palette.borderClass}`}>
+              <div className={`inline-block overflow-hidden ${look.radiusClass} shadow-xl border ${palette.borderClass}`}>
                 <img
                   src={coverPhoto.url}
                   alt={displayTitle}
-                  className="w-full aspect-[16/10] object-cover"
+                  className="max-h-[460px] w-auto max-w-full object-contain block"
                 />
               </div>
             ) : (
@@ -315,38 +325,30 @@ export function GalleryCanvasPreview({
                 </div>
               )}
 
-              {/* Grid */}
-              <div className={`grid ${gridColsClass} ${look.gapClass}`}>
-                {scene.items.map((photo, idx) => {
+              {/* Natural Uncropped Masonry Grid (Pic-Time style — zero head/body cropping) */}
+              <div className={`${masonryColsClass} ${columnGapClass}`}>
+                {scene.items.map((photo) => {
                   const isVid = isVideoItem(photo);
                   const isFav = favorites?.has(photo.id) ?? false;
-                  const aspectClass =
-                    design.grid_style === 'editorial' && idx % 5 === 0 && viewport !== 'mobile'
-                      ? 'sm:col-span-2 aspect-[16/10]'
-                      : design.grid_style === 'masonry' && idx % 3 === 1
-                        ? 'aspect-[3/4]'
-                        : design.grid_style === 'large'
-                          ? 'aspect-[16/10]'
-                          : 'aspect-[4/3]';
 
                   return (
                     <div
                       key={photo.id}
-                      className={`group relative overflow-hidden ${look.radiusClass} ${palette.surfaceBg} ${aspectClass}`}
+                      className={`break-inside-avoid ${itemMarginClass} group relative overflow-hidden ${look.radiusClass} ${palette.surfaceBg}`}
                     >
                       <button
                         type="button"
                         onClick={() => onSelectPhoto?.(photo)}
-                        className={`block w-full h-full ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
+                        className={`block w-full ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
                       >
                         {isVid ? (
-                          <div className="relative w-full h-full">
+                          <div className="relative w-full">
                             <video
                               src={photo.url ?? ''}
                               preload="metadata"
                               muted
                               playsInline
-                              className="w-full h-full object-cover"
+                              className="w-full h-auto block"
                             />
                             <span className="absolute inset-0 flex items-center justify-center bg-noir/25">
                               <span className="w-10 h-10 rounded-full bg-noir/70 text-white flex items-center justify-center">
@@ -359,23 +361,13 @@ export function GalleryCanvasPreview({
                             src={photo.url ?? ''}
                             alt={photo.filename}
                             loading="lazy"
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                            className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
                           />
                         )}
                       </button>
 
-                      {/* Overlay controls (Favorite + Comment count badge) */}
-                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
-                        {(photo.commentCount ?? 0) > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => onSelectPhoto?.(photo)}
-                            className="px-2 py-1 rounded-full bg-noir/75 text-white text-[10.5px] font-semibold inline-flex items-center gap-1 backdrop-blur-sm cursor-pointer"
-                          >
-                            <MessageSquare size={10} />
-                            <span>{photo.commentCount}</span>
-                          </button>
-                        )}
+                      {/* Clean Hover Toolbar (Pic-Time style top-left pill on hover + comment badge) */}
+                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                         {interactive && design.allow_favorites && onToggleFavorite && (
                           <button
                             type="button"
@@ -384,13 +376,28 @@ export function GalleryCanvasPreview({
                               onToggleFavorite(photo.id);
                             }}
                             aria-label={isFav ? 'Remove favorite' : 'Favorite photograph'}
-                            className={`w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer ${
+                            className={`w-8 h-8 rounded-md flex items-center justify-center shadow-sm transition-all cursor-pointer ${
                               isFav
-                                ? 'bg-danger text-white'
-                                : 'bg-noir/60 text-white/85 opacity-0 group-hover:opacity-100'
+                                ? 'bg-danger text-white opacity-100'
+                                : 'bg-white/95 text-ink opacity-0 group-hover:opacity-100 hover:bg-white'
                             }`}
                           >
-                            <Heart size={13} className={isFav ? 'fill-white' : ''} />
+                            <Heart size={14} className={isFav ? 'fill-white' : ''} />
+                          </button>
+                        )}
+                        {interactive && design.allow_guest_comments && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectPhoto?.(photo)}
+                            aria-label="Comment on photograph"
+                            className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-[11px] font-semibold shadow-sm transition-all cursor-pointer ${
+                              (photo.commentCount ?? 0) > 0
+                                ? 'bg-white/95 text-ink opacity-100'
+                                : 'bg-white/95 text-ink opacity-0 group-hover:opacity-100 hover:bg-white'
+                            }`}
+                          >
+                            <MessageSquare size={12} className="text-gold-deep" />
+                            {(photo.commentCount ?? 0) > 0 && <span>{photo.commentCount}</span>}
                           </button>
                         )}
                       </div>

@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
+  Heart,
   Link as LinkIcon,
   Lock,
   MessageSquare,
@@ -42,6 +43,7 @@ export default function SharedGalleryPage() {
   const [comments, setComments] = useState<SharedComment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<SharedPhotograph | null>(null);
+  const [lightboxCommentsOpen, setLightboxCommentsOpen] = useState(false);
   const [commentsDrawerOpen, setCommentsDrawerOpen] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
@@ -67,6 +69,15 @@ export default function SharedGalleryPage() {
   };
 
   useArrowSteps(Boolean(lightbox), step);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightbox]);
 
   useEffect(() => {
     let cancelled = false;
@@ -299,154 +310,213 @@ export default function SharedGalleryPage() {
           </Modal>
         )}
 
-        {/* Photo Lightbox + Per-Photo Comment Sidebar */}
-        {lightbox && (
-          <Modal
-            open
-            onOpenChange={(next) => !next && setLightbox(null)}
-            title="Photograph"
-            hideTitle
-            chrome="minimal"
-            size="xl"
-            overlay="heavy"
-          >
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] bg-noir-deep rounded-xl overflow-hidden max-h-[88vh]">
-              {/* Media Stage */}
-              <div className="relative flex items-center justify-center bg-black min-h-[340px]">
-                {isVideo(lightbox) ? (
-                  <VideoStage
-                    src={lightbox.url}
-                    className="w-full max-h-[82vh]"
-                    onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
-                  />
-                ) : (
-                  <SwipeArea onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}>
-                    <img
-                      src={lightbox.url}
-                      alt={lightbox.filename}
-                      className="w-full h-auto max-h-[82vh] object-contain select-none"
-                      draggable={false}
-                    />
-                  </SwipeArea>
-                )}
-
-                {photographs.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Previous photograph"
-                      onClick={() => step(-1)}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-noir/60 hover:bg-noir/85 text-canvas flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft size={20} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next photograph"
-                      onClick={() => step(1)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-noir/60 hover:bg-noir/85 text-canvas flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
-                    >
-                      <ChevronRight size={20} />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {/* Per-Photo Comment Panel */}
-              <div className="bg-white text-ink flex flex-col justify-between max-h-[88vh] border-l border-ink/10">
-                <div className="p-4 border-b border-ink/10 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-ink truncate">
-                      {lightbox.filename}
-                    </div>
-                    <div className="text-[11px] text-ink/50 inline-flex items-center gap-1">
-                      <MessageSquare size={11} /> {lightboxComments.length}{' '}
-                      {lightboxComments.length === 1 ? 'comment' : 'comments'} on this frame
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Close"
-                    onClick={() => setLightbox(null)}
-                    className="p-1.5 rounded-lg text-ink/50 hover:text-ink cursor-pointer"
-                  >
-                    <X size={16} />
-                  </button>
+        {/* Full-Screen Pic-Time Style Clean White Lightbox Viewer */}
+        {lightbox && (() => {
+          const currentIdx = photographs.findIndex((p) => p.id === lightbox.id);
+          const isFav = favorites.has(lightbox.id);
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={lightbox.filename}
+              className="fixed inset-0 z-50 bg-white text-ink flex flex-col select-none"
+            >
+              {/* Minimal Clean Top Bar */}
+              <div className="h-14 px-5 sm:px-8 flex items-center justify-between gap-4 border-b border-ink/8 bg-white shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-[12.5px] font-medium text-ink/50 tabular-nums">
+                    {currentIdx + 1} / {photographs.length}
+                  </span>
+                  <span className="text-[13px] text-ink/75 truncate hidden sm:inline">
+                    {lightbox.filename}
+                  </span>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-                  {lightboxComments.length === 0 ? (
-                    <p className="text-[12.5px] text-ink/50 text-center py-8">
-                      No comments on this photo yet. Share feedback or request a retouch below!
-                    </p>
+                <div className="flex items-center gap-2">
+                  {design.allow_favorites && (
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(lightbox.id)}
+                      aria-label={isFav ? 'Remove favorite' : 'Favorite photograph'}
+                      className={`h-9 px-3 rounded-full border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        isFav
+                          ? 'border-danger/30 bg-danger/10 text-danger'
+                          : 'border-ink/12 bg-white text-ink/75 hover:border-ink/30 hover:text-ink'
+                      }`}
+                    >
+                      <Heart size={14} className={isFav ? 'fill-danger text-danger' : ''} />
+                      <span className="hidden sm:inline">{isFav ? 'Favorited' : 'Favorite'}</span>
+                    </button>
+                  )}
+
+                  {allowComments && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxCommentsOpen((v) => !v)}
+                      className={`h-9 px-3.5 rounded-full border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        lightboxCommentsOpen
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-ink/12 bg-white text-ink/75 hover:border-ink/30 hover:text-ink'
+                      }`}
+                    >
+                      <MessageSquare size={14} />
+                      <span>Comments ({lightboxComments.length})</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    aria-label="Close viewer"
+                    onClick={() => {
+                      setLightbox(null);
+                      setLightboxCommentsOpen(false);
+                    }}
+                    className="w-9 h-9 rounded-full border border-ink/12 hover:border-ink/30 text-ink/70 hover:text-ink flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X size={17} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Full-Screen Photo Canvas + Optional Slide-Over Comment Drawer */}
+              <div className="flex-1 min-h-0 flex relative overflow-hidden bg-white">
+                {/* Main Unobstructed Full-View Photo Stage */}
+                <div className="flex-1 relative flex items-center justify-center p-6 sm:p-10 min-w-0">
+                  {isVideo(lightbox) ? (
+                    <VideoStage
+                      src={lightbox.url}
+                      className="max-h-[calc(100vh-110px)] max-w-[85vw]"
+                      onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
+                    />
                   ) : (
-                    lightboxComments.map((cm) => (
-                      <div
-                        key={cm.id}
-                        className="p-3 rounded-xl bg-canvas border border-ink/10 space-y-1"
+                    <SwipeArea onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}>
+                      <img
+                        src={lightbox.url}
+                        alt={lightbox.filename}
+                        className="max-h-[calc(100vh-110px)] max-w-[82vw] w-auto h-auto object-contain mx-auto shadow-sm"
+                        draggable={false}
+                      />
+                    </SwipeArea>
+                  )}
+
+                  {/* Left / Right Clean Circular Arrows (Pic-Time style) */}
+                  {photographs.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Previous photograph"
+                        onClick={() => step(-1)}
+                        className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white hover:bg-canvas border border-ink/12 text-ink/75 hover:text-ink flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[12px] font-semibold text-ink">
-                            {cm.author_name}
-                          </span>
-                          <span className="text-[10px] uppercase tracking-wider text-gold-deep font-semibold">
-                            {cm.kind === 'amendment' ? 'Edit Request' : 'Note'}
-                          </span>
-                        </div>
-                        <p className="text-[12.5px] text-ink/80 leading-relaxed">{cm.body}</p>
-                      </div>
-                    ))
+                        <ChevronLeft size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next photograph"
+                        onClick={() => step(1)}
+                        className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white hover:bg-canvas border border-ink/12 text-ink/75 hover:text-ink flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                      >
+                        <ChevronRight size={20} />
+                      </button>
+                    </>
                   )}
                 </div>
 
-                {allowComments && (
-                  <form
-                    onSubmit={(e) => void handleSubmitComment(e, lightbox.id)}
-                    className="p-4 border-t border-ink/10 bg-canvas/60 space-y-2.5"
-                  >
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={guestName}
-                        onChange={(e) => setGuestName(e.target.value)}
-                        placeholder="Your name"
-                        className="bg-white border border-ink/15 rounded-lg px-2.5 py-1.5 text-[12px] outline-none focus:border-gold"
-                      />
-                      <select
-                        value={commentKind}
-                        onChange={(e) =>
-                          setCommentKind(e.target.value as 'comment' | 'amendment')
-                        }
-                        className="bg-white border border-ink/15 rounded-lg px-2.5 py-1.5 text-[12px] outline-none focus:border-gold"
-                      >
-                        <option value="comment">Comment</option>
-                        <option value="amendment">Edit Request</option>
-                      </select>
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        required
-                        value={commentText}
-                        onChange={(e) => setCommentText(e.target.value)}
-                        placeholder="Comment on this photo…"
-                        className="flex-1 bg-white border border-ink/15 rounded-lg px-3 py-2 text-[12.5px] outline-none focus:border-gold"
-                      />
+                {/* Slide-Over Per-Photo Comment Panel (opens only when toggled) */}
+                {allowComments && lightboxCommentsOpen && (
+                  <aside className="w-full sm:w-[360px] shrink-0 bg-white border-l border-ink/10 flex flex-col justify-between h-full">
+                    <div className="p-4 border-b border-ink/10 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-ink truncate">
+                          Comments on this frame
+                        </div>
+                        <div className="text-[11px] text-ink/50 truncate">
+                          {lightbox.filename}
+                        </div>
+                      </div>
                       <button
-                        type="submit"
-                        disabled={postingComment || !commentText.trim()}
-                        className="px-3.5 py-2 rounded-lg bg-ink text-canvas hover:bg-gold hover:text-ink transition-colors disabled:opacity-50 cursor-pointer"
+                        type="button"
+                        aria-label="Hide comments"
+                        onClick={() => setLightboxCommentsOpen(false)}
+                        className="p-1.5 rounded-lg text-ink/50 hover:text-ink cursor-pointer"
                       >
-                        <Send size={14} />
+                        <X size={15} />
                       </button>
                     </div>
-                    {commentError && <p className="text-[11.5px] text-danger">{commentError}</p>}
-                  </form>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                      {lightboxComments.length === 0 ? (
+                        <p className="text-[12.5px] text-ink/50 text-center py-8">
+                          No comments on this photo yet. Share feedback or request a retouch below.
+                        </p>
+                      ) : (
+                        lightboxComments.map((cm) => (
+                          <div
+                            key={cm.id}
+                            className="p-3 rounded-xl bg-canvas border border-ink/10 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12px] font-semibold text-ink">
+                                {cm.author_name}
+                              </span>
+                              <span className="text-[10px] uppercase tracking-wider text-gold-deep font-semibold">
+                                {cm.kind === 'amendment' ? 'Edit Request' : 'Note'}
+                              </span>
+                            </div>
+                            <p className="text-[12.5px] text-ink/80 leading-relaxed">{cm.body}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <form
+                      onSubmit={(e) => void handleSubmitComment(e, lightbox.id)}
+                      className="p-4 border-t border-ink/10 bg-canvas/60 space-y-2.5"
+                    >
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={guestName}
+                          onChange={(e) => setGuestName(e.target.value)}
+                          placeholder="Your name"
+                          className="bg-white border border-ink/15 rounded-lg px-2.5 py-1.5 text-[12px] outline-none focus:border-gold"
+                        />
+                        <select
+                          value={commentKind}
+                          onChange={(e) =>
+                            setCommentKind(e.target.value as 'comment' | 'amendment')
+                          }
+                          className="bg-white border border-ink/15 rounded-lg px-2.5 py-1.5 text-[12px] outline-none focus:border-gold"
+                        >
+                          <option value="comment">Comment</option>
+                          <option value="amendment">Edit Request</option>
+                        </select>
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={commentText}
+                          onChange={(e) => setCommentText(e.target.value)}
+                          placeholder="Comment on this photo…"
+                          className="flex-1 bg-white border border-ink/15 rounded-lg px-3 py-2 text-[12.5px] outline-none focus:border-gold"
+                        />
+                        <button
+                          type="submit"
+                          disabled={postingComment || !commentText.trim()}
+                          className="px-3.5 py-2 rounded-lg bg-ink text-canvas hover:bg-gold hover:text-ink transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          <Send size={14} />
+                        </button>
+                      </div>
+                      {commentError && <p className="text-[11.5px] text-danger">{commentError}</p>}
+                    </form>
+                  </aside>
                 )}
               </div>
             </div>
-          </Modal>
-        )}
+          );
+        })()}
       </main>
     </ClientScreenSecurityShield>
   );
