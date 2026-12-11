@@ -208,6 +208,13 @@ export interface StudioTeamMemberCreateApiResponse {
   invite_url: string;
 }
 
+export interface ProjectTeamAssignmentDto {
+  member_id: string;
+  /** ['all'] or empty means assigned to the whole project; otherwise specific stages. */
+  stages: string[];
+  role_note: string;
+}
+
 export interface ProjectSettingsApiDto {
   project_id: string;
   privacy_level: 'Private' | 'Team Only' | 'Client & Team Only' | 'Password Protected' | 'Public';
@@ -226,6 +233,7 @@ export interface ProjectSettingsApiDto {
   allow_guest_reshare: boolean;
   show_social_share: boolean;
   assigned_team_member_ids: string[];
+  team_assignments?: ProjectTeamAssignmentDto[];
 }
 
 export interface WeatherDaySlotApiDto {
@@ -650,6 +658,19 @@ export function updateProjectSettings(
     method: 'PUT',
     body: JSON.stringify(payload),
   });
+}
+
+export function updateProjectTeamAssignments(
+  projectId: string,
+  teamAssignments: ProjectTeamAssignmentDto[],
+) {
+  return apiFetch<ProjectSettingsApiDto>(
+    `/projects/${encodeURIComponent(projectId)}/team-assignments`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ team_assignments: teamAssignments }),
+    },
+  );
 }
 
 export interface DirectMessageItemDto {

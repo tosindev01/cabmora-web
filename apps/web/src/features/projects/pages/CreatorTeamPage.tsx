@@ -4,13 +4,21 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  FolderKanban,
   Search,
   Sparkles,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Modal, PersonAvatar, Select } from '@cabmora/ui';
-import { collaborationApi } from '@cabmora/api-client';
+import {
+  collaborationApi,
+  creatorProjectsApi,
+  type Project,
+  type ProjectSettingsApiDto,
+  type ProjectStage,
+  type ProjectTeamAssignmentDto,
+} from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import {
   getStudioTeamMembers,
@@ -50,6 +58,27 @@ const STATUS_DOT: Record<TeamStatus, string> = {
   pending: 'bg-amber-600',
 };
 
+const STAGE_OPTIONS: { value: ProjectStage; label: string }[] = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'booked', label: 'Booked' },
+  { value: 'shooting', label: 'Shooting' },
+  { value: 'editing', label: 'Editing' },
+  { value: 'in_review', label: 'In Review' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'closed', label: 'Closed' },
+];
+
+const STAGE_LABEL_MAP: Record<string, string> = {
+  all: 'All Stages',
+  draft: 'Draft',
+  booked: 'Booked',
+  shooting: 'Shooting',
+  editing: 'Editing',
+  in_review: 'In Review',
+  delivered: 'Delivered',
+  closed: 'Closed',
+};
+
 function getInitials(member: Pick<StudioTeamMember, 'first_name' | 'last_name'>): string {
   return (
     [member.first_name, member.last_name]
@@ -77,22 +106,91 @@ export default function CreatorTeamPage() {
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Live projects & per-project team/stage assignments
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [settingsByProject, setSettingsByProject] = useState<
+    Record<string, ProjectSettingsApiDto>
+  >({});
+  const [assignMember, setAssignMember] = useState<StudioTeamMember | null>(null);
+  const [savingAssignmentProjectId, setSavingAssignmentProjectId] = useState<string | null>(null);
+
   useEffect(() => {
     window.scrollTo(0, 0);
     let active = true;
-    collaborationApi
-      .listCreatorTeamMembers()
-      .then((serverMembers) => {
-        if (active && serverMembers.length > 0) {
-          setMembers(serverMembers);
-          saveStudioTeamMembers(serverMembers);
+    Promise.all([
+      collaborationApi.listCreatorTeamMembers().catch(() => null),
+      creatorProjectsApi.listProjects({ limit: 100 }).catch(() => null),
+      collaborationApi.listAllProjectSettings().catch(() => null),
+    ]).then(([serverMembers, projectPage, allSettings]) => {
+      if (!active) return;
+      if (serverMembers) {
+        setMembers(serverMembers);
+        saveStudioTeamMembers(serverMembers);
+      }
+      if (projectPage) {
+        setProjects(projectPage.items);
+      }
+      if (allSettings) {
+        const map: Record<string, ProjectSettingsApiDto> = {};
+        for (const s of allSettings) {
+          map[s.project_id] = s;
         }
-      })
-      .catch(() => undefined);
+        setSettingsByProject(map);
+      }
+    });
     return () => {
       active = false;
     };
   }, []);
+
+  const getProjectAssignments = (projectId: string): ProjectTeamAssignmentDto[] => {
+    const s = settingsByProject[projectId];
+    if (!s) return [];
+    if (s.team_assignments && s.team_assignments.length > 0) return s.team_assignments;
+    return (s.assigned_team_member_ids ?? []).map((mid) => ({
+      member_id: mid,
+      stages: ['all'],
+      role_note: '',
+    }));
+  };
+
+  const getMemberAssignedProjects = (memberId: string) => {
+    return projects
+      .map((p) => {
+        const match = getProjectAssignments(p.id).find((a) => a.member_id === memberId);
+        return match ? { project: p, assignment: match } : null;
+      })
+      .filter((x): x is { project: Project; assignment: ProjectTeamAssignmentDto } => Boolean(x));
+  };
+
+  const saveMemberProjectAssignment = async (
+    projectId: string,
+    memberId: string,
+    updater: (
+      current: ProjectTeamAssignmentDto | undefined,
+    ) => ProjectTeamAssignmentDto | null,
+  ) => {
+    const existing = getProjectAssignments(projectId);
+    const current = existing.find((a) => a.member_id === memberId);
+    const nextItem = updater(current);
+    const nextList = nextItem
+      ? current
+        ? existing.map((a) => (a.member_id === memberId ? nextItem : a))
+        : [...existing, nextItem]
+      : existing.filter((a) => a.member_id !== memberId);
+
+    setSavingAssignmentProjectId(projectId);
+    try {
+      const updated = await collaborationApi.updateProjectTeamAssignments(projectId, nextList);
+      setSettingsByProject((prev) => ({ ...prev, [projectId]: updated }));
+      const projName = projects.find((p) => p.id === projectId)?.title ?? 'project';
+      showToast(`Updated assignment on "${projName}".`);
+    } catch {
+      showToast('Could not save project assignment.');
+    } finally {
+      setSavingAssignmentProjectId(null);
+    }
+  };
 
   const saveMembers = (next: StudioTeamMember[]) => {
     setMembers(next);
@@ -334,20 +432,20 @@ export default function CreatorTeamPage() {
               {/* Users table */}
               <div className="bg-white border border-ink/10 rounded-xl shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[14.5px] table-fixed min-w-[960px]">
+                  <table className="w-full text-left text-[14.5px] table-fixed min-w-[1060px]">
                     <colgroup>
+                      <col className="w-[240px]" />
+                      <col className="w-[120px]" />
                       <col />
-                      <col className="w-[150px]" />
-                      <col className="w-[128px]" />
-                      <col className="w-[124px]" />
-                      <col className="w-[292px]" />
+                      <col className="w-[116px]" />
+                      <col className="w-[340px]" />
                     </colgroup>
                     <thead>
                       <tr className="bg-canvas border-b border-ink/10 text-ink/60 uppercase tracking-[0.08em] text-[11.5px] font-bold">
                         <th className="py-3 px-4">User</th>
                         <th className="py-3 px-4">Role</th>
+                        <th className="py-3 px-4">Assigned Projects &amp; Statuses</th>
                         <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4">Joined</th>
                         <th className="py-3 px-4 text-right">
                           <span className="sr-only">Actions</span>
                         </th>
@@ -394,6 +492,43 @@ export default function CreatorTeamPage() {
                             </td>
 
                             <td className="py-3 px-4">
+                              {(() => {
+                                const assigned = getMemberAssignedProjects(member.id);
+                                if (assigned.length === 0) {
+                                  return (
+                                    <span className="text-[12.5px] text-ink/40">
+                                      No projects assigned
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {assigned.map(({ project: proj, assignment }) => {
+                                      const stageSummary =
+                                        assignment.stages.length === 0 ||
+                                        assignment.stages.includes('all')
+                                          ? 'All Stages'
+                                          : assignment.stages
+                                              .map((s) => STAGE_LABEL_MAP[s] ?? s)
+                                              .join(', ');
+                                      return (
+                                        <span
+                                          key={proj.id}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/15 border border-gold/35 text-[11.5px] text-ink"
+                                        >
+                                          <span className="font-semibold truncate max-w-[130px]">
+                                            {proj.title}
+                                          </span>
+                                          <span className="text-ink/60">({stageSummary})</span>
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              })()}
+                            </td>
+
+                            <td className="py-3 px-4">
                               <span
                                 className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold uppercase tracking-[0.05em] inline-flex items-center gap-1.5 w-fit whitespace-nowrap ${STATUS_PILL[member.status]}`}
                               >
@@ -404,12 +539,16 @@ export default function CreatorTeamPage() {
                               </span>
                             </td>
 
-                            <td className="py-3 px-4 text-ink/70 whitespace-nowrap">
-                              {member.joined}
-                            </td>
-
                             <td className="py-3 px-4">
                               <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setAssignMember(member)}
+                                  className="px-2.5 py-1 text-[12px] font-bold rounded uppercase tracking-[0.04em] bg-gold/20 text-ink border border-gold/40 hover:bg-gold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <FolderKanban size={12} />
+                                  <span>Assign</span>
+                                </button>
                                 {member.status === 'pending' && (
                                   <button
                                     type="button"
@@ -489,6 +628,139 @@ export default function CreatorTeamPage() {
               </div>
             </div>
           </main>
+
+          {/* Assign Projects & Statuses Modal */}
+          {assignMember && (
+            <Modal
+              open
+              onOpenChange={(next) => !next && setAssignMember(null)}
+              title={`Assign Projects & Statuses — ${assignMember.full_name}`}
+              description="Assign this team member to any project and pick whether they own all stages or specific project statuses."
+              size="lg"
+            >
+              <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
+                {projects.length === 0 ? (
+                  <p className="text-[13.5px] text-ink/55 text-center py-8">
+                    No projects created yet. Create a project first to assign team members.
+                  </p>
+                ) : (
+                  projects.map((proj) => {
+                    const assignment = getProjectAssignments(proj.id).find(
+                      (a) => a.member_id === assignMember.id,
+                    );
+                    const assigned = Boolean(assignment);
+                    const isAll =
+                      assigned &&
+                      (assignment!.stages.length === 0 || assignment!.stages.includes('all'));
+                    const saving = savingAssignmentProjectId === proj.id;
+
+                    return (
+                      <div
+                        key={proj.id}
+                        className={`p-4 rounded-xl border space-y-3 ${
+                          assigned ? 'bg-canvas border-gold/50' : 'bg-white border-ink/10'
+                        }`}
+                      >
+                        <label className="flex items-center justify-between gap-3 cursor-pointer">
+                          <div>
+                            <div className="text-[14.5px] font-semibold text-ink flex items-center gap-2">
+                              <span>{proj.title}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-ink/8 text-ink/70 text-[10.5px] font-medium">
+                                Current: {STAGE_LABEL_MAP[proj.stage] ?? proj.stage}
+                              </span>
+                            </div>
+                            <div className="text-[12px] text-ink/55">
+                              {proj.event_type}
+                              {proj.customer_name ? ` • ${proj.customer_name}` : ''}
+                            </div>
+                          </div>
+                          <input
+                            type="checkbox"
+                            disabled={saving}
+                            checked={assigned}
+                            onChange={(e) =>
+                              void saveMemberProjectAssignment(proj.id, assignMember.id, () =>
+                                e.target.checked
+                                  ? {
+                                      member_id: assignMember.id,
+                                      stages: ['all'],
+                                      role_note: '',
+                                    }
+                                  : null,
+                              )
+                            }
+                            className="w-4 h-4 accent-gold cursor-pointer"
+                          />
+                        </label>
+
+                        {assigned && assignment && (
+                          <div className="pt-2 border-t border-ink/10 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] uppercase tracking-wider text-ink/50 font-semibold mr-1">
+                              Project Statuses:
+                            </span>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() =>
+                                void saveMemberProjectAssignment(proj.id, assignMember.id, (cur) => ({
+                                  member_id: assignMember.id,
+                                  stages: ['all'],
+                                  role_note: cur?.role_note ?? '',
+                                }))
+                              }
+                              className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium cursor-pointer ${
+                                isAll
+                                  ? 'bg-ink text-canvas'
+                                  : 'bg-white border border-ink/15 text-ink/70 hover:border-gold'
+                              }`}
+                            >
+                              All Stages
+                            </button>
+                            {STAGE_OPTIONS.map((opt) => {
+                              const active = !isAll && assignment.stages.includes(opt.value);
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() =>
+                                    void saveMemberProjectAssignment(
+                                      proj.id,
+                                      assignMember.id,
+                                      (cur) => {
+                                        const withoutAll = (cur?.stages ?? []).filter(
+                                          (s) => s !== 'all',
+                                        );
+                                        const nextStages = withoutAll.includes(opt.value)
+                                          ? withoutAll.filter((s) => s !== opt.value)
+                                          : [...withoutAll, opt.value];
+                                        return {
+                                          member_id: assignMember.id,
+                                          stages: nextStages.length > 0 ? nextStages : ['all'],
+                                          role_note: cur?.role_note ?? '',
+                                        };
+                                      },
+                                    )
+                                  }
+                                  className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium cursor-pointer ${
+                                    active
+                                      ? 'bg-gold text-ink font-semibold'
+                                      : 'bg-white border border-ink/15 text-ink/70 hover:border-gold'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </Modal>
+          )}
 
           {/* Add a Colleague Modal */}
           <Modal

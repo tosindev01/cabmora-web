@@ -31,6 +31,7 @@ import {
   type ProjectDetail,
   type ProjectLogisticsDto,
   type ProjectStage,
+  type ProjectTeamAssignmentDto,
 } from '@cabmora/api-client';
 import { Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
@@ -124,6 +125,7 @@ export default function ProjectDetailsPage() {
     { id: string; full_name: string; email: string; role: string; status: string }[]
   >([]);
   const [settings, setSettings] = useState<SettingsDraft>(EMPTY_SETTINGS);
+  const [teamAssignments, setTeamAssignments] = useState<ProjectTeamAssignmentDto[]>([]);
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingTeam, setSavingTeam] = useState(false);
   const [logistics, setLogistics] = useState<ProjectLogisticsDto | null>(null);
@@ -182,6 +184,15 @@ export default function ProjectDetailsPage() {
           show_social_share: settingsDto.show_social_share,
           assigned_team_member_ids: settingsDto.assigned_team_member_ids,
         });
+        setTeamAssignments(
+          settingsDto.team_assignments && settingsDto.team_assignments.length > 0
+            ? settingsDto.team_assignments
+            : settingsDto.assigned_team_member_ids.map((mid) => ({
+                member_id: mid,
+                stages: ['all'],
+                role_note: '',
+              })),
+        );
       }
       setError(null);
     } catch (err) {
@@ -228,14 +239,89 @@ export default function ProjectDetailsPage() {
     }
   };
 
+  const toggleMemberOnProject = (memberId: string, checked: boolean) => {
+    setTeamAssignments((prev) => {
+      const next = checked
+        ? prev.some((a) => a.member_id === memberId)
+          ? prev
+          : [...prev, { member_id: memberId, stages: ['all'], role_note: '' }]
+        : prev.filter((a) => a.member_id !== memberId);
+      setSettings((s) => ({
+        ...s,
+        assigned_team_member_ids: next.map((a) => a.member_id),
+      }));
+      return next;
+    });
+  };
+
+  const toggleMemberStage = (memberId: string, stageKey: 'all' | ProjectStage) => {
+    setTeamAssignments((prev) => {
+      const existing = prev.find((a) => a.member_id === memberId);
+      if (!existing) {
+        const added: ProjectTeamAssignmentDto = {
+          member_id: memberId,
+          stages: [stageKey],
+          role_note: '',
+        };
+        const next = [...prev, added];
+        setSettings((s) => ({ ...s, assigned_team_member_ids: next.map((a) => a.member_id) }));
+        return next;
+      }
+      let nextStages: string[];
+      if (stageKey === 'all') {
+        nextStages = ['all'];
+      } else {
+        const withoutAll = existing.stages.filter((s) => s !== 'all');
+        nextStages = withoutAll.includes(stageKey)
+          ? withoutAll.filter((s) => s !== stageKey)
+          : [...withoutAll, stageKey];
+        if (nextStages.length === 0) nextStages = ['all'];
+      }
+      return prev.map((a) => (a.member_id === memberId ? { ...a, stages: nextStages } : a));
+    });
+  };
+
+  const removeMemberFromStage = (memberId: string, stageKey: ProjectStage) => {
+    setTeamAssignments((prev) => {
+      const next: ProjectTeamAssignmentDto[] = [];
+      for (const a of prev) {
+        if (a.member_id !== memberId) {
+          next.push(a);
+          continue;
+        }
+        const effectiveStages = a.stages.includes('all') || a.stages.length === 0
+          ? ALL_STAGES.filter((st) => st !== stageKey)
+          : a.stages.filter((st) => st !== stageKey);
+        if (effectiveStages.length > 0) {
+          next.push({ ...a, stages: effectiveStages });
+        }
+      }
+      setSettings((s) => ({ ...s, assigned_team_member_ids: next.map((a) => a.member_id) }));
+      return next;
+    });
+  };
+
+  const updateMemberRoleNote = (memberId: string, roleNote: string) => {
+    setTeamAssignments((prev) =>
+      prev.map((a) => (a.member_id === memberId ? { ...a, role_note: roleNote } : a)),
+    );
+  };
+
   const handleSaveTeam = async (e: FormEvent) => {
     e.preventDefault();
     if (!project) return;
     setSavingTeam(true);
     try {
-      await collaborationApi.updateProjectSettings(project.id, settings);
-      await loadProject();
-      showToast('Project team assignment saved.');
+      const updated = await collaborationApi.updateProjectTeamAssignments(
+        project.id,
+        teamAssignments,
+      );
+      setTeamAssignments(updated.team_assignments ?? teamAssignments);
+      setSettings((prev) => ({
+        ...prev,
+        assigned_team_member_ids: updated.assigned_team_member_ids,
+      }));
+      showToast('Project team & status assignments saved.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save team assignment.');
     } finally {
@@ -481,7 +567,7 @@ export default function ProjectDetailsPage() {
                       [
                         ['overview', 'Overview & Details', Folder],
                         ['gallery', 'Gallery', Images],
-                        ['team', `Team (${settings.assigned_team_member_ids.length})`, Users],
+                        ['team', `Team (${teamAssignments.length})`, Users],
                         ['comments', `Comments (${comments.length})`, MessageSquare],
                         ['calls', `Calls (${calls.length})`, Video],
                         ['settings', 'Settings', Settings2],
@@ -605,95 +691,261 @@ export default function ProjectDetailsPage() {
                     </form>
                   )}
 
-                  {/* Tab 3: Team Assignment */}
+                  {/* Tab 3: Team & Status Assignment */}
                   {activeTab === 'team' && (
-                    <form
-                      onSubmit={handleSaveTeam}
-                      className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium flex items-center gap-1.5">
-                            <Users size={14} className="text-gold-deep" /> Project Team Members
+                    <form onSubmit={handleSaveTeam} className="space-y-6">
+                      {/* Section A: Assign by Project Status / Stage */}
+                      <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium flex items-center gap-1.5">
+                              <Users size={14} className="text-gold-deep" /> Assign Team by Project
+                              Status
+                            </div>
+                            <p className="text-[13px] text-ink/55 mt-1">
+                              Assign any studio team member to own specific stages of{' '}
+                              <strong className="text-ink">{project.title}</strong>, or assign them
+                              across the entire project below.
+                            </p>
                           </div>
-                          <p className="text-[13px] text-ink/55 mt-1">
-                            Select which studio team members are assigned to this project.
-                          </p>
-                        </div>
-                        <Link
-                          to="/team"
-                          className="px-3.5 py-2 rounded-lg border border-ink/15 hover:border-gold text-[12.5px] font-medium text-ink transition-colors"
-                        >
-                          Manage Studio Team
-                        </Link>
-                      </div>
-
-                      {teamMembers.length === 0 ? (
-                        <div className="py-8 text-center space-y-2 border border-dashed border-ink/15 rounded-xl bg-canvas/50">
-                          <Users size={24} className="mx-auto text-ink/30" />
-                          <p className="text-[13.5px] text-ink/60">
-                            No studio team members added yet.
-                          </p>
                           <Link
                             to="/team"
-                            className="inline-block text-[12.5px] font-semibold text-gold-deep hover:underline"
+                            className="px-3.5 py-2 rounded-lg border border-ink/15 hover:border-gold text-[12.5px] font-medium text-ink transition-colors"
                           >
-                            Add team members in Team Management
+                            Assign Across All Projects
                           </Link>
                         </div>
-                      ) : (
-                        <div className="space-y-2.5 max-w-2xl">
-                          {teamMembers.map((member) => {
-                            const checked = settings.assigned_team_member_ids.includes(member.id);
-                            return (
-                              <label
-                                key={member.id}
-                                className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors cursor-pointer ${
-                                  checked
-                                    ? 'bg-canvas border-gold/50'
-                                    : 'bg-canvas/60 border-ink/10 hover:border-ink/25'
-                                }`}
-                              >
-                                <div>
-                                  <div className="text-[14px] font-medium text-ink">
-                                    {member.full_name}
-                                  </div>
-                                  <div className="text-[12px] text-ink/55">
-                                    {member.email} • {member.role} • {member.status}
-                                  </div>
-                                </div>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(e) => {
-                                    const next = e.target.checked
-                                      ? [...settings.assigned_team_member_ids, member.id]
-                                      : settings.assigned_team_member_ids.filter(
-                                          (mid) => mid !== member.id,
-                                        );
-                                    setSettings((prev) => ({
-                                      ...prev,
-                                      assigned_team_member_ids: next,
-                                    }));
-                                  }}
-                                  className="w-4 h-4 accent-gold cursor-pointer"
-                                />
-                              </label>
-                            );
-                          })}
-                        </div>
-                      )}
 
+                        {teamMembers.length === 0 ? (
+                          <div className="py-8 text-center space-y-2 border border-dashed border-ink/15 rounded-xl bg-canvas/50">
+                            <Users size={24} className="mx-auto text-ink/30" />
+                            <p className="text-[13.5px] text-ink/60">
+                              No studio team members added yet.
+                            </p>
+                            <Link
+                              to="/team"
+                              className="inline-block text-[12.5px] font-semibold text-gold-deep hover:underline"
+                            >
+                              Add team members in Team Management
+                            </Link>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {ALL_STAGES.map((stageKey) => {
+                              const isCurrent = project.stage === stageKey;
+                              const assignedForStage = teamAssignments
+                                .filter(
+                                  (a) =>
+                                    a.stages.includes('all') ||
+                                    a.stages.length === 0 ||
+                                    a.stages.includes(stageKey),
+                                )
+                                .map((a) => ({
+                                  assignment: a,
+                                  member: teamMembers.find((m) => m.id === a.member_id),
+                                }))
+                                .filter((x) => Boolean(x.member));
+
+                              const unassignedMembers = teamMembers.filter(
+                                (m) => !assignedForStage.some((x) => x.member!.id === m.id),
+                              );
+
+                              return (
+                                <div
+                                  key={stageKey}
+                                  className={`p-4 rounded-xl border space-y-2.5 ${
+                                    isCurrent
+                                      ? 'bg-gold/10 border-gold/50'
+                                      : 'bg-canvas/60 border-ink/10'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[13.5px] font-semibold text-ink">
+                                        {STAGE_LABEL[stageKey]}
+                                      </span>
+                                      {isCurrent && (
+                                        <span className="px-2 py-0.5 rounded-full bg-gold text-ink text-[10px] font-bold uppercase tracking-wider">
+                                          Current
+                                        </span>
+                                      )}
+                                    </div>
+                                    {unassignedMembers.length > 0 && (
+                                      <select
+                                        aria-label={`Assign team member to ${STAGE_LABEL[stageKey]}`}
+                                        value=""
+                                        onChange={(e) => {
+                                          if (e.target.value) {
+                                            toggleMemberStage(e.target.value, stageKey);
+                                          }
+                                        }}
+                                        className="bg-white border border-ink/15 rounded-lg px-2.5 py-1 text-[12px] text-ink outline-none focus:border-gold cursor-pointer"
+                                      >
+                                        <option value="">+ Assign member…</option>
+                                        {unassignedMembers.map((m) => (
+                                          <option key={m.id} value={m.id}>
+                                            {m.full_name} ({m.role})
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
+                                  </div>
+
+                                  {assignedForStage.length === 0 ? (
+                                    <p className="text-[12px] text-ink/45">
+                                      No team member assigned to this status yet.
+                                    </p>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {assignedForStage.map(({ assignment, member }) => (
+                                        <span
+                                          key={member!.id}
+                                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-ink/15 text-[12px] text-ink"
+                                        >
+                                          <span className="font-medium">{member!.full_name}</span>
+                                          {assignment.stages.includes('all') && (
+                                            <span className="text-[10px] text-gold-deep font-semibold">
+                                              All
+                                            </span>
+                                          )}
+                                          <button
+                                            type="button"
+                                            aria-label={`Remove ${member!.full_name} from ${STAGE_LABEL[stageKey]}`}
+                                            onClick={() =>
+                                              removeMemberFromStage(member!.id, stageKey)
+                                            }
+                                            className="text-ink/45 hover:text-danger ml-0.5 cursor-pointer"
+                                          >
+                                            ×
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Section B: Team Members on This Project (Full Project or Specific Statuses) */}
                       {teamMembers.length > 0 && (
-                        <div className="flex justify-end pt-2 border-t border-ink/10">
-                          <button
-                            type="submit"
-                            disabled={savingTeam}
-                            className="px-5 py-2.5 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-60 flex items-center gap-2 cursor-pointer"
-                          >
-                            <Save size={15} />
-                            <span>{savingTeam ? 'Saving…' : 'Save Team Assignment'}</span>
-                          </button>
+                        <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+                          <div>
+                            <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium">
+                              Project Team Roster &amp; Responsibilities
+                            </div>
+                            <p className="text-[13px] text-ink/55 mt-1">
+                              Toggle team members on this project and choose whether they own all
+                              statuses or specific stages.
+                            </p>
+                          </div>
+
+                          <div className="space-y-3">
+                            {teamMembers.map((member) => {
+                              const assignment = teamAssignments.find(
+                                (a) => a.member_id === member.id,
+                              );
+                              const checked = Boolean(assignment);
+                              const isAllStages =
+                                checked &&
+                                (assignment!.stages.includes('all') ||
+                                  assignment!.stages.length === 0);
+
+                              return (
+                                <div
+                                  key={member.id}
+                                  className={`p-4 rounded-xl border transition-colors space-y-3 ${
+                                    checked
+                                      ? 'bg-canvas border-gold/50'
+                                      : 'bg-canvas/40 border-ink/10 hover:border-ink/25'
+                                  }`}
+                                >
+                                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                    <div>
+                                      <div className="text-[14px] font-semibold text-ink">
+                                        {member.full_name}
+                                      </div>
+                                      <div className="text-[12px] text-ink/55">
+                                        {member.email} • {member.role} • {member.status}
+                                      </div>
+                                    </div>
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) =>
+                                        toggleMemberOnProject(member.id, e.target.checked)
+                                      }
+                                      className="w-4 h-4 accent-gold cursor-pointer"
+                                    />
+                                  </label>
+
+                                  {checked && assignment && (
+                                    <div className="pt-2 border-t border-ink/10 space-y-2.5">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="text-[11px] uppercase tracking-wider text-ink/50 font-semibold mr-1">
+                                          Assigned Status:
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleMemberStage(member.id, 'all')}
+                                          className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer ${
+                                            isAllStages
+                                              ? 'bg-ink text-canvas'
+                                              : 'bg-white border border-ink/15 text-ink/70 hover:border-gold'
+                                          }`}
+                                        >
+                                          All Stages
+                                        </button>
+                                        {ALL_STAGES.map((st) => {
+                                          const active =
+                                            !isAllStages && assignment.stages.includes(st);
+                                          return (
+                                            <button
+                                              key={st}
+                                              type="button"
+                                              onClick={() => toggleMemberStage(member.id, st)}
+                                              className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer ${
+                                                active
+                                                  ? 'bg-gold text-ink font-semibold'
+                                                  : 'bg-white border border-ink/15 text-ink/70 hover:border-gold'
+                                              }`}
+                                            >
+                                              {STAGE_LABEL[st]}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+
+                                      <input
+                                        type="text"
+                                        value={assignment.role_note}
+                                        onChange={(e) =>
+                                          updateMemberRoleNote(member.id, e.target.value)
+                                        }
+                                        placeholder="Optional responsibility note (e.g. Second Shooter, Lead Editor, Client Coordinator)…"
+                                        className="w-full bg-white border border-ink/15 rounded-lg px-3 py-2 text-[12.5px] outline-none focus:border-gold"
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex justify-end pt-2 border-t border-ink/10">
+                            <button
+                              type="submit"
+                              disabled={savingTeam}
+                              className="px-5 py-2.5 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-60 flex items-center gap-2 cursor-pointer"
+                            >
+                              <Save size={15} />
+                              <span>
+                                {savingTeam ? 'Saving…' : 'Save Team & Status Assignments'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       )}
                     </form>
