@@ -34,6 +34,7 @@ import {
   GalleryCanvasPreview,
   type PreviewPhotoItem,
 } from '@/shared/gallery/GalleryCanvasPreview';
+import { CenterImageWatermark } from '@/shared/gallery/CenterImageWatermark';
 import {
   addSharedGalleryComment,
   viewSharedGallery,
@@ -345,6 +346,8 @@ export default function SharedGalleryPage() {
   }
 
   const allowComments = gallery.allow_comments !== false;
+  const showWatermark = gallery.enable_watermarks !== false;
+  const watermarkLabel = gallery.watermark_text || 'CABMORA';
 
   const renderFacebookCommentFeed = (items: SharedComment[], emptyCopy: string) => (
     <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-3.5 overscroll-contain">
@@ -505,6 +508,8 @@ export default function SharedGalleryPage() {
           onOpenComments={allowComments ? () => setCommentsDrawerOpen(true) : undefined}
           onMediaError={refreshGallery}
           totalCommentsCount={comments.length}
+          watermarkEnabled={showWatermark}
+          watermarkText={watermarkLabel}
         />
 
         {/* Footer metadata */}
@@ -670,12 +675,17 @@ export default function SharedGalleryPage() {
                       onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
                       className="flex items-center justify-center max-w-full max-h-full"
                     >
-                      <img
-                        src={lightbox.url}
-                        alt={lightbox.filename}
-                        className="max-h-[calc(100dvh-96px)] max-w-full sm:max-w-[82vw] w-auto h-auto object-contain mx-auto shadow-sm"
-                        draggable={false}
-                      />
+                      <div className="relative inline-flex items-center justify-center max-w-full max-h-full">
+                        <img
+                          src={lightbox.url}
+                          alt={lightbox.filename}
+                          className="max-h-[calc(100dvh-96px)] max-w-full sm:max-w-[82vw] w-auto h-auto object-contain mx-auto shadow-sm"
+                          draggable={false}
+                        />
+                        {showWatermark && (
+                          <CenterImageWatermark text={watermarkLabel} size="lightbox" />
+                        )}
+                      </div>
                     </SwipeArea>
                   )}
 

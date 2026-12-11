@@ -7,6 +7,7 @@ import {
   resolveColorPalette,
   resolveLookPreset,
 } from './galleryDesignPresets';
+import { CenterImageWatermark } from './CenterImageWatermark';
 
 export interface PreviewPhotoItem {
   id: string;
@@ -39,6 +40,8 @@ interface GalleryCanvasPreviewProps {
   onOpenComments?: () => void;
   onMediaError?: () => void;
   totalCommentsCount?: number;
+  watermarkEnabled?: boolean;
+  watermarkText?: string;
 }
 
 function isVideoItem(item: PreviewPhotoItem): boolean {
@@ -63,6 +66,8 @@ export function GalleryCanvasPreview({
   onOpenComments,
   onMediaError,
   totalCommentsCount = 0,
+  watermarkEnabled = false,
+  watermarkText,
 }: GalleryCanvasPreviewProps) {
   const design = { ...DEFAULT_GALLERY_DESIGN, ...rawDesign };
   const look = resolveLookPreset(design.look_and_feel);
@@ -277,13 +282,14 @@ export function GalleryCanvasPreview({
           </p>
           <div className="max-w-[680px] mx-auto mb-6 flex justify-center">
             {coverPhoto?.url ? (
-              <div className={`inline-block overflow-hidden ${look.radiusClass} shadow-xl border ${custom.active ? '' : palette.borderClass}`} style={custom.borderStyle}>
+              <div className={`relative inline-block overflow-hidden ${look.radiusClass} shadow-xl border ${custom.active ? '' : palette.borderClass}`} style={custom.borderStyle}>
                 <img
                   src={coverPhoto.url}
                   alt={displayTitle}
                   onError={onMediaError}
                   className="max-h-[460px] w-auto max-w-full object-contain block"
                 />
+                {watermarkEnabled && <CenterImageWatermark text={watermarkText} size="card" />}
               </div>
             ) : (
               <div
@@ -443,14 +449,19 @@ export function GalleryCanvasPreview({
                             </span>
                           </div>
                         ) : (
-                          <img
-                            src={photo.url ?? ''}
-                            alt={photo.filename}
-                            loading="lazy"
-                            onError={onMediaError}
-                            draggable={false}
-                            className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
-                          />
+                          <div className="relative w-full">
+                            <img
+                              src={photo.url ?? ''}
+                              alt={photo.filename}
+                              loading="lazy"
+                              onError={onMediaError}
+                              draggable={false}
+                              className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
+                            />
+                            {watermarkEnabled && (
+                              <CenterImageWatermark text={watermarkText} size="card" />
+                            )}
+                          </div>
                         )}
                       </button>
 

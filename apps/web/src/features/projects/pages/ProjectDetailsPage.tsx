@@ -1058,21 +1058,40 @@ export default function ProjectDetailsPage() {
                         </div>
                         {(
                           [
-                            ['disable_screenshots', 'Disable Screenshots & Screen Capture'],
-                            ['enable_watermarks', 'Enable Watermarks Until Paid'],
-                            ['allow_downloads', 'Allow High-Res Downloads'],
-                            ['allow_sharing', 'Allow Client Gallery Sharing'],
+                            [
+                              'disable_screenshots',
+                              'Disable Screenshots & Screen Capture',
+                              'Blanks client & shared gallery views on capture shortcuts, snipping tools, mobile 3-finger swipes, and long-press saving.',
+                            ],
+                            [
+                              'enable_watermarks',
+                              'Enable Center Image Watermark',
+                              'Places your studio watermark across the center of every image in the client portal and shared gallery links (desktop & mobile).',
+                            ],
+                            [
+                              'allow_downloads',
+                              'Allow High-Res Downloads',
+                              'Allows the client to download released photographs directly from their gallery.',
+                            ],
+                            [
+                              'allow_sharing',
+                              'Allow Client Gallery Sharing',
+                              'Lets the client generate and share gallery viewing links.',
+                            ],
                           ] as const
-                        ).map(([key, label]) => (
-                          <label key={key} className="flex items-center justify-between max-w-lg py-1 cursor-pointer">
-                            <span className="text-[14px] text-ink">{label}</span>
+                        ).map(([key, label, hint]) => (
+                          <label key={key} className="flex items-start justify-between gap-4 max-w-xl py-1.5 cursor-pointer">
+                            <div>
+                              <span className="block text-[14px] font-medium text-ink">{label}</span>
+                              <span className="block text-[12px] text-ink/55 mt-0.5">{hint}</span>
+                            </div>
                             <input
                               type="checkbox"
                               checked={settings[key]}
                               onChange={(e) =>
                                 setSettings((prev) => ({ ...prev, [key]: e.target.checked }))
                               }
-                              className="w-4 h-4 accent-gold cursor-pointer"
+                              className="w-4 h-4 mt-1 accent-gold cursor-pointer shrink-0"
                             />
                           </label>
                         ))}

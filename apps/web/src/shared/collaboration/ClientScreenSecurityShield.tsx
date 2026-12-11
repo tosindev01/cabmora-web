@@ -434,38 +434,10 @@ export function ClientScreenSecurityShield({
 
   const shieldActive = isScreenBlackedOut || isTransientVeil;
 
-  const safeWatermarkLabel = (clientLabel || 'CABMORA')
-    .slice(0, 22)
-    .toUpperCase()
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
-  const mobileWatermarkSvg = `url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="190" viewBox="0 0 260 190">
-      <g transform="rotate(-28 130 95)" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="2">
-        <text x="12" y="88" fill="rgba(255,255,255,0.22)" stroke="rgba(0,0,0,0.22)" stroke-width="0.6">PROTECTED · NO SCREENSHOTS</text>
-        <text x="38" y="108" fill="rgba(255,255,255,0.18)" stroke="rgba(0,0,0,0.18)" stroke-width="0.5">${safeWatermarkLabel}</text>
-      </g>
-    </svg>`,
-  )}")`;
-
   const portalOverlay =
     typeof document !== 'undefined'
       ? createPortal(
           <div data-cabmora-shield="true">
-            {/* Subtle anti-leak proofing watermark on mobile touch devices (deters OS hardware button captures) */}
-            {strictGalleryShield && !shieldActive && (
-              <div
-                aria-hidden="true"
-                className="fixed inset-0 z-[2147483640] pointer-events-none select-none [@media(hover:hover)_and_(pointer:fine)]:hidden"
-                style={{
-                  backgroundImage: mobileWatermarkSvg,
-                  backgroundRepeat: 'repeat',
-                }}
-              />
-            )}
-
             {/* Synchronous 0ms Native DOM Privacy Veil (toggled directly via ref before React renders) */}
             <div
               ref={syncVeilRef}

@@ -54,6 +54,7 @@ import {
   resolveColorPalette,
   resolveLookPreset,
 } from '@/shared/gallery/galleryDesignPresets';
+import { CenterImageWatermark } from '@/shared/gallery/CenterImageWatermark';
 import { FigmaCommentWorkspace } from '@/shared/collaboration/FigmaCommentWorkspace';
 import { ProjectCallPanel } from '@/shared/collaboration/ProjectCallPanel';
 import { ClientPortalShell } from '@/features/client/components/ClientPortalShell';
@@ -98,6 +99,7 @@ export default function ClientPortalPage() {
   const [projectCalls, setProjectCalls] = useState<ProjectCallDto[]>([]);
   const [richComments, setRichComments] = useState<ProjectCommentDto[]>([]);
   const [galleryDesign, setGalleryDesign] = useState<GalleryDesignDto | null>(null);
+  const [enableWatermarks, setEnableWatermarks] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -113,6 +115,10 @@ export default function ClientPortalPage() {
     collaborationApi
       .getProjectGalleryDesign(id)
       .then((dto) => active && setGalleryDesign(dto))
+      .catch(() => undefined);
+    collaborationApi
+      .getProjectSettings(id)
+      .then((dto) => active && setEnableWatermarks(dto.enable_watermarks !== false))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -665,12 +671,17 @@ export default function ClientPortalPage() {
                   className="w-full h-auto block bg-black"
                 />
               ) : (
-                <img
-                  src={media.url}
-                  alt={`Gallery item ${media.id}`}
-                  draggable={false}
-                  className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
-                />
+                <div className="relative w-full">
+                  <img
+                    src={media.url}
+                    alt={`Gallery item ${media.id}`}
+                    draggable={false}
+                    className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
+                  {(enableWatermarks ?? project?.watermark_policy !== 'never') && (
+                    <CenterImageWatermark text={project?.creator_name || 'CABMORA'} size="card" />
+                  )}
+                </div>
               )}
 
               {/* Double-click / double-tap heart burst */}
@@ -1121,7 +1132,14 @@ export default function ClientPortalPage() {
                         // accident. See `TAP_ZOOM` for why 3.
                         zoomable.current?.zoomTo(point, Math.max(pinScale, TAP_ZOOM));
                       }}
-                    ></ZoomableImage>
+                    >
+                      {(enableWatermarks ?? project?.watermark_policy !== 'never') && (
+                        <CenterImageWatermark
+                          text={project?.creator_name || 'CABMORA'}
+                          size="lightbox"
+                        />
+                      )}
+                    </ZoomableImage>
 
                     {/* Fixed at the centre of the frame, not under the finger.
                         A fingertip is ~44px, which on a 2048px preview shown

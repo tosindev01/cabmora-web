@@ -178,6 +178,7 @@ export function ProjectGalleryStudio({
       }
       if (settingsDto) {
         setDisableScreenshots(settingsDto.disable_screenshots !== false);
+        setEnableWatermark(settingsDto.enable_watermarks !== false);
       }
       setAssets(assetRows);
       setFolders(folderRows);
@@ -1739,6 +1740,8 @@ export function ProjectGalleryStudio({
                 folders={folders}
                 viewport={viewport}
                 embedded
+                watermarkEnabled={enableWatermark}
+                watermarkText={project.creator_name || 'CABMORA'}
                 onMediaError={refreshAssetUrls}
                 totalCommentsCount={comments.length}
               />
@@ -1763,6 +1766,8 @@ export function ProjectGalleryStudio({
               folders={folders}
               viewport="desktop"
               interactive
+              watermarkEnabled={enableWatermark}
+              watermarkText={project.creator_name || 'CABMORA'}
               onMediaError={refreshAssetUrls}
               totalCommentsCount={comments.length}
             />

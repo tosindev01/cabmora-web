@@ -371,6 +371,8 @@ export interface SharedGallery {
   allow_comments?: boolean;
   allow_downloads?: boolean;
   disable_screenshots?: boolean;
+  enable_watermarks?: boolean;
+  watermark_text?: string;
   design?: Record<string, unknown>;
   comments?: SharedComment[];
 }
