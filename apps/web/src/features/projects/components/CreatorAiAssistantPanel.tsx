@@ -22,6 +22,13 @@ interface ChatMessage {
   links?: BriefingActionItemDto[];
 }
 
+const CREATOR_QUICK_PROMPTS = [
+  'Summarize my active projects & deadlines',
+  'Show my invoices and unpaid balances',
+  'Any unread client messages or pending calls?',
+  'Check weather & distance for my next shoot',
+];
+
 export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAiAssistantPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -29,16 +36,15 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
       sender: 'ai',
       text:
         briefing?.summary_text ||
-        'Ask about your live projects, incoming enquiries, tasks, or unread client messages.',
+        'Ask anything about your own projects, clients, bookings, invoices, galleries, weather, or messages.',
       links: briefing?.action_items ?? [],
     },
   ]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = input.trim();
+  const sendPrompt = async (text: string) => {
+    const trimmed = text.trim();
     if (!trimmed || sending) return;
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, sender: 'user', text: trimmed }]);
     setInput('');
@@ -63,11 +69,19 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
     }
   };
 
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await sendPrompt(input);
+  };
+
   return (
     <div className="flex flex-col h-full bg-white border border-ink/10 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-ink/10 flex items-center gap-2.5 bg-canvas/50">
-        <Bot size={16} className="text-gold-deep" />
-        <span className="font-serif text-[16px] text-ink">Studio AI Assistant</span>
+      <div className="px-4 py-3 border-b border-ink/10 flex items-center justify-between gap-2.5 bg-canvas/50">
+        <div className="flex items-center gap-2.5">
+          <Bot size={16} className="text-gold-deep" />
+          <span className="font-serif text-[16px] text-ink">Studio AI Assistant</span>
+        </div>
+        <span className="text-[10.5px] text-ink/50">Private to your studio</span>
       </div>
 
       <div className={`flex-1 overflow-y-auto p-4 space-y-3 ${compact ? 'max-h-[340px]' : ''}`}>
@@ -98,6 +112,20 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
             </div>
           </div>
         ))}
+        {messages.length <= 1 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {CREATOR_QUICK_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => void sendPrompt(prompt)}
+                className="px-2.5 py-1 rounded-full bg-white border border-ink/15 hover:border-gold text-[11.5px] text-ink/75 transition-colors cursor-pointer"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="p-3 border-t border-ink/10 flex items-center gap-2">
@@ -105,7 +133,7 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask your live studio assistant…"
+          placeholder="Ask about your projects, clients, invoices, weather, or messages…"
           className="flex-1 bg-canvas border border-ink/15 rounded-lg px-3 py-2 text-[13.5px] outline-none focus:border-gold"
         />
         <button

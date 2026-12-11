@@ -21,9 +21,12 @@ interface AiMessage {
 }
 
 const QUICK_PROMPTS = [
-  'Summarize my live studio projects and enquiries',
+  'Summarize my live projects and deadlines',
+  'Show my invoices, paid revenue, and unpaid balances',
+  'Check live weather & distance for my upcoming shoots',
   'Show my unread client messages and pending calls',
-  'What needs my attention next?',
+  'What client bookings and enquiries need attention?',
+  'Check my gallery photos and storage usage',
 ];
 
 export default function CabmoraAiPage() {
@@ -201,8 +204,8 @@ export default function CabmoraAiPage() {
                           Ask about your live studio
                         </h3>
                         <p className="text-[13.5px] text-ink/55 mt-1">
-                          Every answer is generated from your real PostgreSQL projects, client
-                          bookings, tasks, and messages.
+                          Private to your account: answers directly from your own projects, client
+                          bookings, galleries, invoices, deadlines, weather, and messages.
                         </p>
                       </div>
                       <div className="flex flex-wrap justify-center gap-2">
