@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CreditCard as CardIcon, Sparkles } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import { PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { ReportIssueButton } from '@/shared/account';
@@ -35,10 +35,7 @@ interface Props {
 export function ClientPortalShell({ title, subtitle, children }: Props) {
   const { user } = useAuth();
   const { id: activeProjectId } = useParams();
-  const { pathname } = useLocation();
   const [disableScreenshots, setDisableScreenshots] = useState(true);
-  const isGalleryView =
-    pathname.startsWith('/client/projects/') || pathname.startsWith('/client/media');
 
   useEffect(() => {
     if (!activeProjectId) {
@@ -186,7 +183,7 @@ export function ClientPortalShell({ title, subtitle, children }: Props) {
           <main className="flex-1 overflow-y-auto">
             <ClientScreenSecurityShield
               disableScreenshots={disableScreenshots}
-              strictGalleryShield={isGalleryView}
+              strictGalleryShield
               clientLabel={
                 user?.first_name ? `${user.first_name}'s Client Account` : 'Protected Client Account'
               }

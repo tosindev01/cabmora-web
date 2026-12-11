@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ShieldAlert, Eye, Lock } from 'lucide-react';
 import { collaborationApi } from '@cabmora/api-client';
 
@@ -8,14 +9,16 @@ interface ClientScreenSecurityShieldProps {
   /** Controlled by project settings; defaults to true when omitted. */
   disableScreenshots?: boolean;
   /**
-   * When true (gallery & shared link views), also instantly shields the screen
-   * whenever the window loses focus (e.g. Snipping Tool / macOS Screenshot /
-   * external capture overlay) or right-click is triggered anywhere outside inputs.
+   * When true (client portal & shared gallery views), also instantly shields the
+   * screen whenever the window loses focus, the desktop cursor leaves the viewport
+   * (e.g. moving to Taskbar / Dock / Menu Bar / Snipping Tool / browser extensions),
+   * or right-click is triggered anywhere outside inputs.
    */
   strictGalleryShield?: boolean;
 }
 
 const SESSION_TOKEN_KEY = 'cabmora_client_guard_session_v1';
+const LOCK_CLASS = 'cabmora-shield-locked';
 
 function getOrCreateSessionToken(): string {
   if (typeof window === 'undefined') return 'client-guard-token';
@@ -42,15 +45,28 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
+function isFinePointerDevice(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return true;
+  return window.matchMedia('(pointer: fine)').matches;
+}
+
 /**
- * Multi-layer client & shared-link anti-screenshot protection shield:
- * - Instant 0ms privacy blackout on PrintScreen, macOS Cmd+Shift (pre-emptive
- *   before 3/4/5 reaches OS), Windows Win+Shift+S, Ctrl/Cmd+P, Ctrl/Cmd+S,
- *   and DevTools shortcuts.
- * - Instant blackout on window blur / tab hide / beforeprint so external
- *   snipping tools and app switchers capture only a solid black shield.
- * - Blocks right-click saving, drag-saving, print output, and iOS/Android
- *   long-press "Save to Photos" menus on all images & videos.
+ * Portal-proof, 0ms synchronous client & shared-link anti-screenshot shield:
+ *
+ * 1. Synchronous DOM blackout (`html.cabmora-shield-locked` + forced paint flush)
+ *    runs immediately inside DOM event handlers BEFORE React re-renders, hiding
+ *    every element in `document.body` (including Radix fullscreen lightbox modals).
+ * 2. Instant blackout on `Meta` (Cmd / Win) keydown, and latches a full lockout
+ *    on `Meta+Shift` (in either key order!) so macOS `Cmd+Shift+3/4/5` and
+ *    Windows `Win+Shift+S` stay completely black even after releasing keys to
+ *    drag a screenshot selection box.
+ * 3. Instant blackout on `PrintScreen` (keydown + keyup), `Ctrl/Cmd+P/S/U`,
+ *    `Ctrl+Shift+S`, DevTools (`F12`, `Cmd/Ctrl+Shift+I/J/C`, `Cmd+Opt+I/J/C`),
+ *    `window.blur`, `visibilitychange`, `!document.hasFocus()`, `beforeprint`,
+ *    and desktop cursor leaving the viewport (`mouseleave` toward Taskbar/Dock/
+ *    Menu Bar/Snipping Tool/browser extensions).
+ * 4. Blocks right-click saving, drag-saving, print output, and mobile long-press
+ *    "Save to Photos" menus on all images & videos.
  */
 export function ClientScreenSecurityShield({
   children,
@@ -66,10 +82,37 @@ export function ClientScreenSecurityShield({
     'Screenshots and screen capture are disabled for this gallery.',
   );
 
+  const lockedRef = useRef(false);
+  const metaReleaseTimerRef = useRef<number | null>(null);
+  const syncVeilRef = useRef<HTMLDivElement | null>(null);
+
+  /**
+   * Synchronously hides the entire document (including fullscreen modal portals)
+   * and flips the pre-mounted native veil visible in <1ms without waiting for React.
+   */
+  const applySyncDomShield = useCallback((show: boolean) => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle(LOCK_CLASS, show);
+    if (syncVeilRef.current) {
+      syncVeilRef.current.style.display = show ? 'flex' : 'none';
+    }
+    // Force synchronous style/layout flush so OS screen grabbers see the black frame immediately
+    if (show) {
+      void document.documentElement.offsetHeight;
+    }
+  }, []);
+
   const triggerBlackout = useCallback(
     (eventType: 'screenshot_shortcut' | 'context_menu', reason: string) => {
       if (!disableScreenshots) return;
+      if (metaReleaseTimerRef.current !== null) {
+        window.clearTimeout(metaReleaseTimerRef.current);
+        metaReleaseTimerRef.current = null;
+      }
+      lockedRef.current = true;
+      applySyncDomShield(true);
       setIsScreenBlackedOut(true);
+      setIsTransientVeil(false);
       setLockoutReason(reason);
 
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -88,11 +131,39 @@ export function ClientScreenSecurityShield({
         })
         .catch(() => undefined);
     },
-    [disableScreenshots, sessionToken],
+    [applySyncDomShield, disableScreenshots, sessionToken],
   );
+
+  const engageTransientVeil = useCallback(() => {
+    if (!disableScreenshots) return;
+    if (metaReleaseTimerRef.current !== null) {
+      window.clearTimeout(metaReleaseTimerRef.current);
+      metaReleaseTimerRef.current = null;
+    }
+    applySyncDomShield(true);
+    setIsTransientVeil(true);
+  }, [applySyncDomShield, disableScreenshots]);
+
+  const releaseTransientVeil = useCallback(() => {
+    if (lockedRef.current) return;
+    if (typeof document !== 'undefined' && (!document.hasFocus() || document.hidden)) {
+      return;
+    }
+    applySyncDomShield(false);
+    setIsTransientVeil(false);
+  }, [applySyncDomShield]);
+
+  const dismissLockout = useCallback(() => {
+    lockedRef.current = false;
+    setIsScreenBlackedOut(false);
+    setIsTransientVeil(false);
+    applySyncDomShield(false);
+  }, [applySyncDomShield]);
 
   useEffect(() => {
     if (!disableScreenshots) {
+      lockedRef.current = false;
+      applySyncDomShield(false);
       setIsScreenBlackedOut(false);
       setIsTransientVeil(false);
       return;
@@ -102,7 +173,7 @@ export function ClientScreenSecurityShield({
       const key = e.key.toLowerCase();
       const inInput = isEditableElement(e.target);
 
-      // 1. PrintScreen (Windows / Linux)
+      // 1. PrintScreen (Windows / Linux — single key, Alt+PrtScn, Win+PrtScn)
       if (e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44) {
         e.preventDefault();
         triggerBlackout(
@@ -112,11 +183,18 @@ export function ClientScreenSecurityShield({
         return;
       }
 
-      // 2. Pre-emptive instant veil when Meta+Shift (macOS Cmd+Shift / Win+Shift) is held
-      //    This fires BEFORE macOS intercepts Cmd+Shift+3/4/5 or Windows intercepts Win+Shift+S!
-      if (!inInput && e.metaKey && e.shiftKey) {
-        setIsTransientVeil(true);
-        if (['3', '4', '5', '6', 's'].includes(key)) {
+      // 2. Meta+Shift (macOS Cmd+Shift+3/4/5 & Windows Win+Shift+S) — LATCH FULL LOCKOUT!
+      //    macOS/Windows swallow the final 3/4/5/S key at the OS level, so latching lockout
+      //    on Meta+Shift guarantees the screen stays pitch black even after releasing keys
+      //    to drag a screenshot selection crosshair.
+      const isMetaKey = e.key === 'Meta' || e.key === 'OS' || e.metaKey;
+      const isShiftKey = e.key === 'Shift' || e.shiftKey;
+
+      if (isMetaKey && isShiftKey) {
+        const isSafeTextEditKey =
+          inInput &&
+          ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'z'].includes(key);
+        if (!isSafeTextEditKey) {
           e.preventDefault();
           triggerBlackout(
             'screenshot_shortcut',
@@ -126,7 +204,13 @@ export function ClientScreenSecurityShield({
         }
       }
 
-      // 3. Print (Ctrl/Cmd+P), Save Page (Ctrl/Cmd+S), View Source (Ctrl/Cmd+U)
+      // 3. Pre-emptive 0ms synchronous veil the instant Meta (Cmd or Win) is pressed down
+      //    outside of a text input — blanks the screen BEFORE Shift+3/4/5/S arrives.
+      if (!inInput && isMetaKey) {
+        engageTransientVeil();
+      }
+
+      // 4. Print (Ctrl/Cmd+P), Save Page (Ctrl/Cmd+S), View Source (Ctrl/Cmd+U)
       if ((e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(key)) {
         e.preventDefault();
         triggerBlackout(
@@ -136,17 +220,20 @@ export function ClientScreenSecurityShield({
         return;
       }
 
-      // 4. Ctrl+Shift+S (Firefox/Edge/browser screenshot)
-      if (e.ctrlKey && e.shiftKey && key === 's') {
+      // 5. Ctrl+Shift+S (Firefox / Edge / ShareX / browser screenshot) or Win+G (Xbox Game Bar)
+      if (
+        (e.ctrlKey && e.shiftKey && key === 's') ||
+        (e.metaKey && !inInput && ['g', '3', '4', '5', '6'].includes(key))
+      ) {
         e.preventDefault();
         triggerBlackout(
           'screenshot_shortcut',
-          'Browser screenshot tools are disabled for this gallery.',
+          'Screen capture and recording tools are disabled for this gallery.',
         );
         return;
       }
 
-      // 5. DevTools inspection shortcuts (F12, Ctrl/Cmd+Shift+I/J/C, Cmd+Opt+I/J/C)
+      // 6. DevTools inspection shortcuts (F12, Ctrl/Cmd+Shift+I/J/C, Cmd+Opt+I/J/C)
       if (
         e.key === 'F12' ||
         ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
@@ -169,8 +256,16 @@ export function ClientScreenSecurityShield({
         );
         return;
       }
-      if (!e.metaKey || !e.shiftKey) {
-        setIsTransientVeil(false);
+      // If Meta alone was tapped (without Shift triggering a full lockout), briefly hold
+      // the black veil for 350ms in case an OS shortcut is completing, then restore if focused.
+      if ((e.key === 'Meta' || e.key === 'OS') && !lockedRef.current) {
+        if (metaReleaseTimerRef.current !== null) {
+          window.clearTimeout(metaReleaseTimerRef.current);
+        }
+        metaReleaseTimerRef.current = window.setTimeout(() => {
+          metaReleaseTimerRef.current = null;
+          releaseTransientVeil();
+        }, 350);
       }
     };
 
@@ -199,24 +294,47 @@ export function ClientScreenSecurityShield({
       );
     };
 
-    // Instant shield when window loses focus (Snipping Tool, macOS Screenshot toolbar, app switcher)
+    // Instant 0ms shield when window loses focus (Snipping Tool, macOS Screenshot toolbar,
+    // Spotlight, third-party capture overlays, or app switching)
     const handleBlur = () => {
       if (strictGalleryShield) {
-        setIsTransientVeil(true);
+        engageTransientVeil();
       }
     };
 
     const handleFocus = () => {
-      setIsTransientVeil(false);
+      releaseTransientVeil();
     };
 
     const handleVisibilityChange = () => {
       if (document.hidden && strictGalleryShield) {
-        setIsTransientVeil(true);
+        engageTransientVeil();
       } else if (!document.hidden) {
-        setIsTransientVeil(false);
+        releaseTransientVeil();
       }
     };
+
+    // Desktop cursor leaving the webpage viewport (e.g. moving to Windows Taskbar,
+    // macOS Dock / Menu Bar, Chrome toolbar screenshot extensions, or external snipping apps)
+    const handleMouseLeave = () => {
+      if (!strictGalleryShield || !isFinePointerDevice()) return;
+      if (isEditableElement(document.activeElement)) return;
+      engageTransientVeil();
+    };
+
+    const handleMouseEnter = () => {
+      if (!strictGalleryShield) return;
+      releaseTransientVeil();
+    };
+
+    // Periodic focus guard: catches OS overlays that steal focus without emitting blur
+    const focusPollId = strictGalleryShield
+      ? window.setInterval(() => {
+          if (!document.hasFocus() || document.hidden) {
+            engageTransientVeil();
+          }
+        }, 200)
+      : null;
 
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     window.addEventListener('keyup', handleKeyUp, { capture: true });
@@ -225,8 +343,15 @@ export function ClientScreenSecurityShield({
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     document.addEventListener('contextmenu', handleContextMenu, { capture: true });
+    document.documentElement.addEventListener('mouseleave', handleMouseLeave);
+    document.documentElement.addEventListener('mouseenter', handleMouseEnter);
 
     return () => {
+      if (focusPollId !== null) window.clearInterval(focusPollId);
+      if (metaReleaseTimerRef.current !== null) {
+        window.clearTimeout(metaReleaseTimerRef.current);
+        metaReleaseTimerRef.current = null;
+      }
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('keyup', handleKeyUp, { capture: true });
       window.removeEventListener('beforeprint', handleBeforePrint);
@@ -234,14 +359,88 @@ export function ClientScreenSecurityShield({
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('contextmenu', handleContextMenu, { capture: true });
+      document.documentElement.removeEventListener('mouseleave', handleMouseLeave);
+      document.documentElement.removeEventListener('mouseenter', handleMouseEnter);
+      applySyncDomShield(false);
     };
-  }, [disableScreenshots, strictGalleryShield, triggerBlackout]);
+  }, [
+    applySyncDomShield,
+    disableScreenshots,
+    engageTransientVeil,
+    releaseTransientVeil,
+    strictGalleryShield,
+    triggerBlackout,
+  ]);
 
   if (!disableScreenshots) {
     return <>{children}</>;
   }
 
   const shieldActive = isScreenBlackedOut || isTransientVeil;
+
+  const portalOverlay =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <div data-cabmora-shield="true">
+            {/* Synchronous 0ms Native DOM Privacy Veil (toggled directly via ref before React renders) */}
+            <div
+              ref={syncVeilRef}
+              aria-hidden={!isTransientVeil || isScreenBlackedOut}
+              onMouseMove={releaseTransientVeil}
+              onPointerDown={releaseTransientVeil}
+              style={{ display: isTransientVeil && !isScreenBlackedOut ? 'flex' : 'none' }}
+              className="fixed inset-0 z-[2147483646] bg-[#06120f] text-canvas flex-col items-center justify-center p-6 text-center select-none"
+            >
+              <div className="max-w-sm space-y-3">
+                <Lock size={28} className="mx-auto text-gold" />
+                <div className="font-serif text-[20px] font-semibold text-white">
+                  Protected Gallery View
+                </div>
+                <p className="text-[13px] text-canvas/70 leading-relaxed">
+                  {clientLabel ? `${clientLabel} — ` : ''}Keep your pointer inside this window to
+                  view. Screenshots and screen capture are disabled.
+                </p>
+              </div>
+            </div>
+
+            {/* Full Lockout Dialog (latched on blocked screenshot/print/save/devtools shortcut) */}
+            {isScreenBlackedOut && (
+              <div
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="cabmora-screenshot-lockout-title"
+                className="fixed inset-0 z-[2147483647] bg-[#06120f] text-canvas flex flex-col items-center justify-center p-6 text-center select-none"
+              >
+                <div className="max-w-md w-full bg-forest-dark border border-gold/35 rounded-3xl p-8 space-y-5 shadow-2xl">
+                  <div className="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/35 text-gold flex items-center justify-center mx-auto">
+                    <ShieldAlert size={28} />
+                  </div>
+
+                  <div className="space-y-2">
+                    <h2
+                      id="cabmora-screenshot-lockout-title"
+                      className="font-serif text-[24px] font-bold text-white leading-snug"
+                    >
+                      Screenshots Disabled
+                    </h2>
+                    <p className="text-[13.5px] text-canvas/75 leading-relaxed">{lockoutReason}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={dismissLockout}
+                    className="w-full py-3 px-6 rounded-xl bg-gold text-ink font-semibold text-[13.5px] hover:bg-gold-dark flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-colors"
+                  >
+                    <Eye size={16} />
+                    <span>Return to Gallery</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <div
@@ -257,10 +456,21 @@ export function ClientScreenSecurityShield({
         }
       }}
     >
-      {/* Print, Drag & Mobile Long-Press Blocker Stylesheet */}
+      {/* Global Portal-Proof Blackout, Drag, Print & Mobile Long-Press Blocker Stylesheet */}
       <style id={styleId}>{`
+        html.${LOCK_CLASS} body > *:not([data-cabmora-shield="true"]) {
+          visibility: hidden !important;
+          opacity: 0 !important;
+          pointer-events: none !important;
+        }
+        html.${LOCK_CLASS},
+        html.${LOCK_CLASS} body {
+          background-color: #06120f !important;
+        }
         .cabmora-protected-surface img,
-        .cabmora-protected-surface video {
+        .cabmora-protected-surface video,
+        [role="dialog"] img,
+        [role="dialog"] video {
           -webkit-touch-callout: none !important;
           -webkit-user-select: none !important;
           user-select: none !important;
@@ -282,7 +492,7 @@ export function ClientScreenSecurityShield({
         }
       `}</style>
 
-      {/* Main Protected Content — 0ms instant blackout when triggered (no animation lag) */}
+      {/* Main Protected Content */}
       <div
         className={
           shieldActive ? 'opacity-0 invisible pointer-events-none select-none' : 'relative'
@@ -291,62 +501,7 @@ export function ClientScreenSecurityShield({
         {children}
       </div>
 
-      {/* Transient Instant Privacy Curtain (when window blurs or Cmd+Shift held) */}
-      {isTransientVeil && !isScreenBlackedOut && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-[190] bg-noir-deep text-canvas flex flex-col items-center justify-center p-6 text-center select-none"
-        >
-          <div className="max-w-sm space-y-3">
-            <Lock size={28} className="mx-auto text-gold" />
-            <div className="font-serif text-[20px] font-semibold text-white">
-              Protected Gallery View
-            </div>
-            <p className="text-[13px] text-canvas/70">
-              {clientLabel ? `${clientLabel} — ` : ''}Click back into this window to continue
-              viewing. Screenshots and screen capture are disabled.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Full Lockout Dialog (triggered on blocked screenshot/print/save/devtools attempt) */}
-      {isScreenBlackedOut && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="cabmora-screenshot-lockout-title"
-          className="fixed inset-0 z-[200] bg-noir-deep text-canvas flex flex-col items-center justify-center p-6 text-center select-none"
-        >
-          <div className="max-w-md w-full bg-forest-dark border border-gold/35 rounded-3xl p-8 space-y-5 shadow-2xl">
-            <div className="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/35 text-gold flex items-center justify-center mx-auto">
-              <ShieldAlert size={28} />
-            </div>
-
-            <div className="space-y-2">
-              <h2
-                id="cabmora-screenshot-lockout-title"
-                className="font-serif text-[24px] font-bold text-white leading-snug"
-              >
-                Screenshots Disabled
-              </h2>
-              <p className="text-[13.5px] text-canvas/75 leading-relaxed">{lockoutReason}</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsScreenBlackedOut(false);
-                setIsTransientVeil(false);
-              }}
-              className="w-full py-3 px-6 rounded-xl bg-gold text-ink font-semibold text-[13.5px] hover:bg-gold-dark flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-colors"
-            >
-              <Eye size={16} />
-              <span>Return to Gallery</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {portalOverlay}
     </div>
   );
 }
