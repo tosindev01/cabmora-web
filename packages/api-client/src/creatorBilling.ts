@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, apiUrl } from './client';
 import { fetchPage, type QueryValue } from './pagination';
 import type {
   BillingStats,
@@ -7,6 +7,7 @@ import type {
   Payment,
   PaymentMethod,
   PaymentRow,
+  Refund,
 } from './types';
 
 export interface CreateCreatorInvoiceRequest {
@@ -65,4 +66,24 @@ export function recordPayment(
 
 export function listPayments(params: Record<string, QueryValue> = {}) {
   return fetchPage<PaymentRow>('/admin/payments', params);
+}
+
+export function confirmPayment(paymentId: string) {
+  return apiFetch<Payment>(`/admin/payments/${encodeURIComponent(paymentId)}/confirm`, {
+    method: 'POST',
+  });
+}
+
+export function refundPayment(
+  paymentId: string,
+  body: { amount_minor: number; reason: string },
+) {
+  return apiFetch<Refund>(`/admin/payments/${encodeURIComponent(paymentId)}/refunds`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function invoicePdfUrl(invoiceId: string) {
+  return apiUrl(`/admin/invoices/${encodeURIComponent(invoiceId)}/pdf`);
 }

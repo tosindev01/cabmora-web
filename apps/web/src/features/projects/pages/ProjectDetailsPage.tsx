@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   CloudSun,
+  CreditCard,
   Folder,
   Images,
   Lock,
@@ -25,6 +26,7 @@ import {
 import {
   ApiError,
   collaborationApi,
+  creatorBillingApi,
   creatorProjectsApi,
   type ProjectCallDto,
   type ProjectCommentDto,
@@ -40,6 +42,7 @@ import { FigmaCommentWorkspace } from '@/shared/collaboration/FigmaCommentWorksp
 import { ProjectCallPanel } from '@/shared/collaboration/ProjectCallPanel';
 import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
 import { ProjectGalleryStudio } from '../components/ProjectGalleryStudio';
+import { ProjectPaymentsPanel } from '../components/ProjectPaymentsPanel';
 
 const STAGE_LABEL: Record<ProjectStage, string> = {
   draft: 'Draft',
@@ -107,7 +110,10 @@ export default function ProjectDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'gallery' | 'team' | 'comments' | 'calls' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'gallery' | 'team' | 'comments' | 'calls' | 'payments' | 'settings'
+  >('overview');
+  const [invoiceCount, setInvoiceCount] = useState(0);
 
   // Edit overview form
   const [title, setTitle] = useState('');
@@ -144,7 +150,7 @@ export default function ProjectDetailsPage() {
   const loadProject = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, commentRows, callRows, settingsDto, teamRows, logDto] =
+      const [detail, commentRows, callRows, settingsDto, teamRows, logDto, invTotal] =
         await Promise.all([
           creatorProjectsApi.getProject(id),
           collaborationApi.listProjectComments(id).catch(() => []),
@@ -152,8 +158,13 @@ export default function ProjectDetailsPage() {
           collaborationApi.getProjectSettings(id).catch(() => null),
           collaborationApi.listCreatorTeamMembers().catch(() => []),
           collaborationApi.getProjectLogistics(id).catch(() => null),
+          creatorBillingApi
+            .listInvoices({ project_id: id, limit: 1, offset: 0 })
+            .then((p) => p.total)
+            .catch(() => 0),
         ]);
       setProject(detail);
+      setInvoiceCount(invTotal);
       setLogistics(logDto);
       setTick(0);
       setTitle(detail.title);
@@ -570,6 +581,7 @@ export default function ProjectDetailsPage() {
                         ['team', `Team (${teamAssignments.length})`, Users],
                         ['comments', `Comments (${comments.length})`, MessageSquare],
                         ['calls', `Calls (${calls.length})`, Video],
+                        ['payments', `Payments (${invoiceCount})`, CreditCard],
                         ['settings', 'Settings', Settings2],
                       ] as const
                     ).map(([key, label, Icon]) => (
@@ -999,6 +1011,17 @@ export default function ProjectDetailsPage() {
                         }}
                       />
                     </div>
+                  )}
+
+                  {/* Tab 5: Project Payments & Invoicing */}
+                  {activeTab === 'payments' && (
+                    <ProjectPaymentsPanel
+                      project={project}
+                      canConfirmMoney={user?.role === 'admin'}
+                      onNotify={showToast}
+                      onProjectUpdated={loadProject}
+                      onInvoiceCountChange={setInvoiceCount}
+                    />
                   )}
 
                   {/* Tab 6: Individual Project Settings */}
