@@ -15,11 +15,9 @@ import {
   MessageSquare,
   Navigation,
   Phone,
-  Plus,
   Save,
   Settings2,
   Shield,
-  Trash2,
   Users,
   Video,
   Wind,
@@ -33,7 +31,6 @@ import {
   type ProjectDetail,
   type ProjectLogisticsDto,
   type ProjectStage,
-  type ProjectTaskDto,
 } from '@cabmora/api-client';
 import { Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
@@ -109,7 +106,7 @@ export default function ProjectDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'gallery' | 'tasks' | 'comments' | 'calls' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'gallery' | 'team' | 'comments' | 'calls' | 'settings'>('overview');
 
   // Edit overview form
   const [title, setTitle] = useState('');
@@ -120,9 +117,7 @@ export default function ProjectDetailsPage() {
   const [description, setDescription] = useState('');
   const [savingOverview, setSavingOverview] = useState(false);
 
-  // Tasks, comments, calls, settings, team
-  const [tasks, setTasks] = useState<ProjectTaskDto[]>([]);
-  const [newTaskTitle, setNewTaskTitle] = useState('');
+  // Comments, calls, settings, team
   const [comments, setComments] = useState<ProjectCommentDto[]>([]);
   const [calls, setCalls] = useState<ProjectCallDto[]>([]);
   const [teamMembers, setTeamMembers] = useState<
@@ -130,6 +125,7 @@ export default function ProjectDetailsPage() {
   >([]);
   const [settings, setSettings] = useState<SettingsDraft>(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [savingTeam, setSavingTeam] = useState(false);
   const [logistics, setLogistics] = useState<ProjectLogisticsDto | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -146,10 +142,9 @@ export default function ProjectDetailsPage() {
   const loadProject = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, taskRows, commentRows, callRows, settingsDto, teamRows, logDto] =
+      const [detail, commentRows, callRows, settingsDto, teamRows, logDto] =
         await Promise.all([
           creatorProjectsApi.getProject(id),
-          collaborationApi.listProjectTasks(id).catch(() => []),
           collaborationApi.listProjectComments(id).catch(() => []),
           collaborationApi.listProjectCalls(id).catch(() => []),
           collaborationApi.getProjectSettings(id).catch(() => null),
@@ -165,7 +160,6 @@ export default function ProjectDetailsPage() {
       setDeadline(detail.deadline ? detail.deadline.slice(0, 10) : '');
       setPriceMajor(detail.price_minor != null ? String(detail.price_minor / 100) : '');
       setDescription(detail.description || '');
-      setTasks(taskRows);
       setComments(commentRows);
       setCalls(callRows);
       setTeamMembers(teamRows);
@@ -234,37 +228,18 @@ export default function ProjectDetailsPage() {
     }
   };
 
-  const handleAddTask = async (e: FormEvent) => {
+  const handleSaveTeam = async (e: FormEvent) => {
     e.preventDefault();
-    if (!project || !newTaskTitle.trim()) return;
+    if (!project) return;
+    setSavingTeam(true);
     try {
-      const created = await collaborationApi.createProjectTask(project.id, {
-        title: newTaskTitle.trim(),
-        priority: 'medium',
-      });
-      setTasks((prev) => [created, ...prev]);
-      setNewTaskTitle('');
+      await collaborationApi.updateProjectSettings(project.id, settings);
+      await loadProject();
+      showToast('Project team assignment saved.');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create task.');
-    }
-  };
-
-  const handleToggleTask = async (task: ProjectTaskDto) => {
-    const nextStatus = task.status === 'completed' ? 'todo' : 'completed';
-    try {
-      const updated = await collaborationApi.updateProjectTask(task.id, { status: nextStatus });
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not update task.');
-    }
-  };
-
-  const handleDeleteTask = async (taskId: string) => {
-    try {
-      await collaborationApi.deleteProjectTask(taskId);
-      setTasks((prev) => prev.filter((t) => t.id !== taskId));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not delete task.');
+      setError(err instanceof ApiError ? err.message : 'Could not save team assignment.');
+    } finally {
+      setSavingTeam(false);
     }
   };
 
@@ -282,7 +257,7 @@ export default function ProjectDetailsPage() {
         }),
       ]);
       await loadProject();
-      showToast('Project privacy, security, and team settings saved.');
+      showToast('Project privacy and security settings saved.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save settings.');
     } finally {
@@ -506,10 +481,10 @@ export default function ProjectDetailsPage() {
                       [
                         ['overview', 'Overview & Details', Folder],
                         ['gallery', 'Gallery', Images],
-                        ['tasks', `Tasks (${tasks.length})`, CheckCircle2],
+                        ['team', `Team (${settings.assigned_team_member_ids.length})`, Users],
                         ['comments', `Comments (${comments.length})`, MessageSquare],
                         ['calls', `Calls (${calls.length})`, Video],
-                        ['settings', 'Settings & Team', Settings2],
+                        ['settings', 'Settings', Settings2],
                       ] as const
                     ).map(([key, label, Icon]) => (
                       <button
@@ -630,66 +605,98 @@ export default function ProjectDetailsPage() {
                     </form>
                   )}
 
-                  {/* Tab 2: Tasks */}
-                  {activeTab === 'tasks' && (
-                    <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
-                      <form onSubmit={handleAddTask} className="flex gap-3">
-                        <input
-                          type="text"
-                          value={newTaskTitle}
-                          onChange={(e) => setNewTaskTitle(e.target.value)}
-                          placeholder="Add a production task (saved to Postgres)..."
-                          className="flex-1 bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                        />
-                        <button
-                          type="submit"
-                          className="px-4 py-2.5 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors flex items-center gap-1.5 cursor-pointer"
+                  {/* Tab 3: Team Assignment */}
+                  {activeTab === 'team' && (
+                    <form
+                      onSubmit={handleSaveTeam}
+                      className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium flex items-center gap-1.5">
+                            <Users size={14} className="text-gold-deep" /> Project Team Members
+                          </div>
+                          <p className="text-[13px] text-ink/55 mt-1">
+                            Select which studio team members are assigned to this project.
+                          </p>
+                        </div>
+                        <Link
+                          to="/team"
+                          className="px-3.5 py-2 rounded-lg border border-ink/15 hover:border-gold text-[12.5px] font-medium text-ink transition-colors"
                         >
-                          <Plus size={15} /> Add Task
-                        </button>
-                      </form>
+                          Manage Studio Team
+                        </Link>
+                      </div>
 
-                      {tasks.length === 0 ? (
-                        <p className="text-[13.5px] text-ink/50 py-6 text-center">
-                          No tasks yet for this project.
-                        </p>
+                      {teamMembers.length === 0 ? (
+                        <div className="py-8 text-center space-y-2 border border-dashed border-ink/15 rounded-xl bg-canvas/50">
+                          <Users size={24} className="mx-auto text-ink/30" />
+                          <p className="text-[13.5px] text-ink/60">
+                            No studio team members added yet.
+                          </p>
+                          <Link
+                            to="/team"
+                            className="inline-block text-[12.5px] font-semibold text-gold-deep hover:underline"
+                          >
+                            Add team members in Team Management
+                          </Link>
+                        </div>
                       ) : (
-                        <div className="divide-y divide-ink/10">
-                          {tasks.map((task) => (
-                            <div
-                              key={task.id}
-                              className="py-3 flex items-center justify-between gap-3"
-                            >
-                              <label className="flex items-center gap-3 cursor-pointer flex-1">
+                        <div className="space-y-2.5 max-w-2xl">
+                          {teamMembers.map((member) => {
+                            const checked = settings.assigned_team_member_ids.includes(member.id);
+                            return (
+                              <label
+                                key={member.id}
+                                className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                                  checked
+                                    ? 'bg-canvas border-gold/50'
+                                    : 'bg-canvas/60 border-ink/10 hover:border-ink/25'
+                                }`}
+                              >
+                                <div>
+                                  <div className="text-[14px] font-medium text-ink">
+                                    {member.full_name}
+                                  </div>
+                                  <div className="text-[12px] text-ink/55">
+                                    {member.email} • {member.role} • {member.status}
+                                  </div>
+                                </div>
                                 <input
                                   type="checkbox"
-                                  checked={task.status === 'completed'}
-                                  onChange={() => void handleToggleTask(task)}
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    const next = e.target.checked
+                                      ? [...settings.assigned_team_member_ids, member.id]
+                                      : settings.assigned_team_member_ids.filter(
+                                          (mid) => mid !== member.id,
+                                        );
+                                    setSettings((prev) => ({
+                                      ...prev,
+                                      assigned_team_member_ids: next,
+                                    }));
+                                  }}
                                   className="w-4 h-4 accent-gold cursor-pointer"
                                 />
-                                <span
-                                  className={`text-[14px] ${
-                                    task.status === 'completed'
-                                      ? 'line-through text-ink/40'
-                                      : 'text-ink'
-                                  }`}
-                                >
-                                  {task.title}
-                                </span>
                               </label>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteTask(task.id)}
-                                className="p-1.5 text-ink/40 hover:text-red-600 cursor-pointer"
-                                aria-label="Delete task"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
-                    </div>
+
+                      {teamMembers.length > 0 && (
+                        <div className="flex justify-end pt-2 border-t border-ink/10">
+                          <button
+                            type="submit"
+                            disabled={savingTeam}
+                            className="px-5 py-2.5 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-60 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Save size={15} />
+                            <span>{savingTeam ? 'Saving…' : 'Save Team Assignment'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </form>
                   )}
 
                   {/* Tab 3: Comments */}
@@ -742,7 +749,7 @@ export default function ProjectDetailsPage() {
                     </div>
                   )}
 
-                  {/* Tab 5: Individual Project Settings & Team Assignment */}
+                  {/* Tab 6: Individual Project Settings */}
                   {activeTab === 'settings' && (
                     <form
                       onSubmit={handleSaveSettings}
@@ -794,61 +801,6 @@ export default function ProjectDetailsPage() {
                             />
                           </label>
                         ))}
-                      </div>
-
-                      <div className="space-y-3 border-t border-ink/10 pt-5">
-                        <div className="flex items-center justify-between max-w-lg">
-                          <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium flex items-center gap-1.5">
-                            <Users size={13} className="text-gold-deep" /> Assign Team Members
-                          </div>
-                          <Link to="/team" className="text-[12px] text-gold-deep hover:underline">
-                            Manage Team
-                          </Link>
-                        </div>
-
-                        {teamMembers.length === 0 ? (
-                          <p className="text-[13px] text-ink/50">
-                            No studio team members added yet. Add members in Team Management to
-                            assign them here.
-                          </p>
-                        ) : (
-                          <div className="space-y-2 max-w-lg">
-                            {teamMembers.map((member) => {
-                              const checked = settings.assigned_team_member_ids.includes(member.id);
-                              return (
-                                <label
-                                  key={member.id}
-                                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-canvas border border-ink/10 cursor-pointer"
-                                >
-                                  <div>
-                                    <div className="text-[14px] font-medium text-ink">
-                                      {member.full_name}
-                                    </div>
-                                    <div className="text-[12px] text-ink/55">
-                                      {member.email} • {member.role}
-                                    </div>
-                                  </div>
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={(e) => {
-                                      const next = e.target.checked
-                                        ? [...settings.assigned_team_member_ids, member.id]
-                                        : settings.assigned_team_member_ids.filter(
-                                            (mid) => mid !== member.id,
-                                          );
-                                      setSettings((prev) => ({
-                                        ...prev,
-                                        assigned_team_member_ids: next,
-                                      }));
-                                    }}
-                                    className="w-4 h-4 accent-gold cursor-pointer"
-                                  />
-                                </label>
-                              );
-                            })}
-                          </div>
-                        )}
                       </div>
 
                       <div className="flex justify-end pt-2">
