@@ -59,11 +59,20 @@ export default function ClientMessagesPage() {
   const activeThread =
     threads.find((t) => t.project_id === selectedId) ?? threads[0] ?? null;
 
+  const prevMsgCountRef = useRef<number>(0);
+  const prevThreadRef = useRef<string>('');
+
   useEffect(() => {
-    if (chatScrollRef.current) {
+    const count = activeThread?.messages.length ?? 0;
+    const threadId = activeThread?.project_id ?? '';
+    const switched = threadId !== prevThreadRef.current;
+    const grew = count > prevMsgCountRef.current;
+    if ((switched || grew) && chatScrollRef.current) {
       chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
     }
-  }, [activeThread?.messages.length, selectedId]);
+    prevMsgCountRef.current = count;
+    prevThreadRef.current = threadId;
+  }, [activeThread?.messages.length, activeThread?.project_id]);
 
   const handleSelectThread = (projectId: string) => {
     setSelectedId(projectId);
@@ -150,8 +159,8 @@ export default function ClientMessagesPage() {
           </Link>
         </div>
       ) : (
-        <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px] max-h-[calc(100vh-220px)]">
-          <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-ink/10 divide-y divide-ink/10 overflow-y-auto">
+        <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row h-[calc(100vh-210px)] min-h-[520px]">
+          <aside className="lg:w-[320px] xl:w-[340px] shrink-0 max-h-[180px] lg:max-h-none lg:h-full border-b lg:border-b-0 lg:border-r border-ink/10 divide-y divide-ink/10 overflow-y-auto">
             {threads.map((t) => {
               const active = activeThread?.project_id === t.project_id;
               return (
@@ -181,10 +190,10 @@ export default function ClientMessagesPage() {
             })}
           </aside>
 
-          <section className="lg:col-span-8 flex flex-col min-h-0">
+          <section className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
             {activeThread && (
               <>
-                <header className="px-6 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
+                <header className="shrink-0 px-6 py-4 border-b border-ink/10 flex items-center justify-between gap-4 bg-white">
                   <div className="min-w-0">
                     <h2 className="font-serif text-[20px] text-ink leading-tight truncate">
                       {activeThread.project_title}
@@ -221,7 +230,7 @@ export default function ClientMessagesPage() {
 
                 <div
                   ref={chatScrollRef}
-                  className="flex-1 overflow-y-auto p-6 space-y-4 bg-canvas/40"
+                  className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4 bg-canvas/40 select-text"
                 >
                   {activeThread.messages.length === 0 ? (
                     <div className="py-12 text-center text-[13.5px] text-ink/45">
@@ -286,14 +295,14 @@ export default function ClientMessagesPage() {
 
                 <form
                   onSubmit={handleSend}
-                  className="p-4 border-t border-ink/10 bg-white flex items-center gap-3"
+                  className="shrink-0 p-4 border-t border-ink/10 bg-white flex items-center gap-3 select-text"
                 >
                   <input
                     type="text"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="Write a message to your studio…"
-                    className="flex-1 bg-canvas border border-ink/15 rounded-xl px-4 py-2.5 text-[14px] outline-none focus:border-gold"
+                    className="flex-1 bg-canvas border border-ink/15 rounded-xl px-4 py-2.5 text-[14px] text-ink outline-none focus:border-gold select-text"
                   />
                   <button
                     type="submit"

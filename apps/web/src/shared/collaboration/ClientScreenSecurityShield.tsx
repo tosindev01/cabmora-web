@@ -142,9 +142,20 @@ export function ClientScreenSecurityShield({
 
   return (
     <div
-      className="relative select-none"
-      onCopy={(e) => e.preventDefault()}
-      onDragStart={(e) => e.preventDefault()}
+      className="relative"
+      onCopy={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.closest('input, textarea'))) {
+          return;
+        }
+        e.preventDefault();
+      }}
+      onDragStart={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'IMG' || target.tagName === 'VIDEO')) {
+          e.preventDefault();
+        }
+      }}
     >
       {/* Print & Screen Capture Blocker Stylesheet */}
       <style id={styleId}>{`

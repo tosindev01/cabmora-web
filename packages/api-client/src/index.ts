@@ -31,6 +31,7 @@ export type {
   DirectMessageThreadDto,
   GalleryColorPalette,
   GalleryCoverStyle,
+  GalleryCustomColorsDto,
   GalleryDesignDto,
   GalleryDesignUpdateDto,
   GalleryGridStyle,

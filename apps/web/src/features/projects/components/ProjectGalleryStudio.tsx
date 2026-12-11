@@ -45,6 +45,7 @@ import {
 import { Modal } from '@cabmora/ui';
 import {
   COLOR_PALETTES,
+  DEFAULT_CUSTOM_COLORS,
   DEFAULT_GALLERY_DESIGN,
   LOOK_AND_FEEL_PRESETS,
 } from '@/shared/gallery/galleryDesignPresets';
@@ -263,6 +264,7 @@ export function ProjectGalleryStudio({
         JSON.stringify({
           look_and_feel: design.look_and_feel,
           color_palette: design.color_palette,
+          custom_colors: design.custom_colors,
           cover_style: design.cover_style,
           scene_header_style: design.scene_header_style,
           grid_style: design.grid_style,
@@ -1153,12 +1155,14 @@ export function ProjectGalleryStudio({
                 </div>
               </div>
 
-              {/* Color palettes (Circular split-tone swatches matching screenshot) */}
+              {/* Color palettes (Preset swatches + Custom Color Mixer) */}
               <div className="space-y-3 pt-4 border-t border-ink/10">
                 <div className="flex items-center justify-between">
                   <h3 className="text-[14px] font-semibold text-ink">Color palettes</h3>
                   <span className="text-[11.5px] text-ink/55">
-                    {COLOR_PALETTES.find((p) => p.id === design.color_palette)?.label}
+                    {design.color_palette === 'custom'
+                      ? 'Custom Mix'
+                      : COLOR_PALETTES.find((p) => p.id === design.color_palette)?.label}
                   </span>
                 </div>
 
@@ -1182,6 +1186,113 @@ export function ProjectGalleryStudio({
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Custom Color Palette Mixer */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patchDesign({
+                        color_palette: 'custom',
+                        custom_colors: design.custom_colors ?? DEFAULT_CUSTOM_COLORS,
+                      })
+                    }
+                    className={`w-full py-2 px-3 rounded-lg border text-[12.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      design.color_palette === 'custom'
+                        ? 'border-ink bg-canvas text-ink font-semibold'
+                        : 'border-ink/15 bg-white text-ink/75 hover:border-gold'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Palette size={14} className="text-gold-deep" />
+                      <span>Custom Color Palette</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      {(
+                        [
+                          (design.custom_colors ?? DEFAULT_CUSTOM_COLORS).background,
+                          (design.custom_colors ?? DEFAULT_CUSTOM_COLORS).surface,
+                          (design.custom_colors ?? DEFAULT_CUSTOM_COLORS).text,
+                          (design.custom_colors ?? DEFAULT_CUSTOM_COLORS).accent,
+                        ] as const
+                      ).map((hex, i) => (
+                        <span
+                          key={i}
+                          className="w-3.5 h-3.5 rounded-full border border-ink/20"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                  </button>
+
+                  {design.color_palette === 'custom' && (() => {
+                    const customCols = design.custom_colors ?? DEFAULT_CUSTOM_COLORS;
+                    const updateChannel = (
+                      key: 'background' | 'surface' | 'text' | 'accent',
+                      val: string,
+                    ) => {
+                      patchDesign({
+                        color_palette: 'custom',
+                        custom_colors: { ...customCols, [key]: val },
+                      });
+                    };
+                    return (
+                      <div className="mt-3 p-3.5 rounded-xl bg-canvas border border-ink/12 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] uppercase tracking-[0.14em] text-ink/60 font-semibold">
+                            Mix Your Own Colors
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchDesign({
+                                color_palette: 'custom',
+                                custom_colors: { ...DEFAULT_CUSTOM_COLORS },
+                              })
+                            }
+                            className="text-[11px] text-gold-deep hover:underline cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {(
+                            [
+                              ['background', 'Background'],
+                              ['surface', 'Card / Surface'],
+                              ['text', 'Text'],
+                              ['accent', 'Accent'],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <div
+                              key={key}
+                              className="bg-white border border-ink/10 rounded-lg p-2 space-y-1.5"
+                            >
+                              <div className="text-[11px] font-medium text-ink/65">{label}</div>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="color"
+                                  aria-label={`${label} color picker`}
+                                  value={customCols[key]}
+                                  onChange={(e) => updateChannel(key, e.target.value)}
+                                  className="w-7 h-7 rounded cursor-pointer border border-ink/15 bg-transparent p-0 shrink-0"
+                                />
+                                <input
+                                  type="text"
+                                  aria-label={`${label} hex code`}
+                                  value={customCols[key]}
+                                  onChange={(e) => updateChannel(key, e.target.value)}
+                                  className="w-full min-w-0 bg-canvas border border-ink/12 rounded px-1.5 py-1 text-[11px] font-mono text-ink outline-none focus:border-gold"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

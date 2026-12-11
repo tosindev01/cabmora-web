@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react';
 import type {
   GalleryColorPalette,
   GalleryCoverStyle,
+  GalleryCustomColorsDto,
   GalleryDesignDto,
   GalleryGridStyle,
   GalleryLookAndFeel,
@@ -318,9 +320,17 @@ export const COLOR_PALETTES: ColorPaletteSpec[] = [
   },
 ];
 
+export const DEFAULT_CUSTOM_COLORS: GalleryCustomColorsDto = {
+  background: '#18181b',
+  surface: '#27272a',
+  text: '#fafaf9',
+  accent: '#c8a96e',
+};
+
 export const DEFAULT_GALLERY_DESIGN: Omit<GalleryDesignDto, 'project_id'> = {
   look_and_feel: 'classic',
   color_palette: 'noir-gold',
+  custom_colors: DEFAULT_CUSTOM_COLORS,
   cover_style: 'framed',
   scene_header_style: 'centered',
   grid_style: 'editorial',
@@ -334,6 +344,47 @@ export const DEFAULT_GALLERY_DESIGN: Omit<GalleryDesignDto, 'project_id'> = {
   allow_favorites: true,
   template_name: '',
 };
+
+function contrastTextOnHex(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#111111';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.58 ? '#111111' : '#ffffff';
+}
+
+export interface CustomPaletteInlineStyles {
+  active: boolean;
+  pageStyle?: CSSProperties;
+  surfaceStyle?: CSSProperties;
+  mutedStyle?: CSSProperties;
+  accentTextStyle?: CSSProperties;
+  accentBgStyle?: CSSProperties;
+  borderStyle?: CSSProperties;
+}
+
+export function getCustomPaletteStyles(
+  design?: Partial<Omit<GalleryDesignDto, 'project_id'>> | null,
+): CustomPaletteInlineStyles {
+  if (!design || design.color_palette !== 'custom') {
+    return { active: false };
+  }
+  const c: GalleryCustomColorsDto = {
+    ...DEFAULT_CUSTOM_COLORS,
+    ...(design.custom_colors ?? {}),
+  };
+  return {
+    active: true,
+    pageStyle: { backgroundColor: c.background, color: c.text },
+    surfaceStyle: { backgroundColor: c.surface, color: c.text },
+    mutedStyle: { color: c.text, opacity: 0.72 },
+    accentTextStyle: { color: c.accent },
+    accentBgStyle: { backgroundColor: c.accent, color: contrastTextOnHex(c.accent) },
+    borderStyle: { borderColor: `${c.text}24` },
+  };
+}
 
 export function resolveLookPreset(id?: string): LookAndFeelPreset {
   return LOOK_AND_FEEL_PRESETS.find((p) => p.id === id) ?? LOOK_AND_FEEL_PRESETS[0]!;

@@ -16,6 +16,7 @@ import { Modal, SwipeArea, VideoStage, useArrowSteps } from '@cabmora/ui';
 import { ClientScreenSecurityShield } from '@/shared/collaboration/ClientScreenSecurityShield';
 import {
   DEFAULT_GALLERY_DESIGN,
+  getCustomPaletteStyles,
   resolveColorPalette,
 } from '@/shared/gallery/galleryDesignPresets';
 import {
@@ -104,6 +105,7 @@ export default function SharedGalleryPage() {
   }, [gallery?.design]);
 
   const palette = resolveColorPalette(design.color_palette);
+  const custom = getCustomPaletteStyles(design);
 
   const commentCountsByAsset = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -197,7 +199,10 @@ export default function SharedGalleryPage() {
 
   return (
     <ClientScreenSecurityShield clientLabel={gallery.project_title}>
-      <main className={`min-h-screen ${palette.pageBg} ${palette.textPrimary}`}>
+      <main
+        className={`min-h-screen ${custom.active ? '' : `${palette.pageBg} ${palette.textPrimary}`}`}
+        style={custom.pageStyle}
+      >
         <GalleryCanvasPreview
           design={design}
           fallbackTitle={gallery.project_title}
@@ -217,7 +222,8 @@ export default function SharedGalleryPage() {
 
         {/* Footer metadata */}
         <footer
-          className={`max-w-[1200px] mx-auto px-6 py-8 border-t ${palette.borderClass} flex flex-wrap items-center justify-between gap-4 text-[12.5px] ${palette.textMuted}`}
+          className={`max-w-[1200px] mx-auto px-6 py-8 border-t ${custom.active ? '' : `${palette.borderClass} ${palette.textMuted}`} flex flex-wrap items-center justify-between gap-4 text-[12.5px]`}
+          style={custom.active ? { ...custom.borderStyle, ...custom.mutedStyle } : undefined}
         >
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="flex items-center gap-1.5">

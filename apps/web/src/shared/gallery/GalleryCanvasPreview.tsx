@@ -3,6 +3,7 @@ import { Heart, Image as ImageIcon, MessageSquare, Play } from 'lucide-react';
 import type { GalleryDesignDto } from '@cabmora/api-client';
 import {
   DEFAULT_GALLERY_DESIGN,
+  getCustomPaletteStyles,
   resolveColorPalette,
   resolveLookPreset,
 } from './galleryDesignPresets';
@@ -59,6 +60,7 @@ export function GalleryCanvasPreview({
   const design = { ...DEFAULT_GALLERY_DESIGN, ...rawDesign };
   const look = resolveLookPreset(design.look_and_feel);
   const palette = resolveColorPalette(design.color_palette);
+  const custom = getCustomPaletteStyles(design);
 
   const [activeSceneId, setActiveSceneId] = useState<string>('all');
 
@@ -124,7 +126,8 @@ export function GalleryCanvasPreview({
 
   return (
     <div
-      className={`${palette.pageBg} ${palette.textPrimary} w-full transition-colors duration-300`}
+      className={`${custom.active ? '' : `${palette.pageBg} ${palette.textPrimary}`} w-full transition-colors duration-300`}
+      style={custom.pageStyle}
     >
       {/* ── COVER HERO ── */}
       {design.cover_style === 'full-bleed' ? (
@@ -136,7 +139,7 @@ export function GalleryCanvasPreview({
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className={`absolute inset-0 ${palette.surfaceBg}`} />
+            <div className={`absolute inset-0 ${custom.active ? '' : palette.surfaceBg}`} style={custom.surfaceStyle} />
           )}
           <div className="absolute inset-0 bg-noir/55" />
           <div className="relative z-10 px-6 py-12 max-w-2xl space-y-3 text-white">
@@ -153,25 +156,28 @@ export function GalleryCanvasPreview({
         </div>
       ) : design.cover_style === 'split' ? (
         <div
-          className={`grid ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} border-b ${palette.borderClass}`}
+          className={`grid ${viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} border-b ${custom.active ? '' : palette.borderClass}`}
+          style={custom.borderStyle}
         >
           <div className="p-8 sm:p-12 flex flex-col justify-center space-y-3">
-            <p className={`${look.subtitleClass} ${palette.accentText}`}>{displaySubtitle}</p>
+            <p className={`${look.subtitleClass} ${custom.active ? '' : palette.accentText}`} style={custom.accentTextStyle}>
+              {displaySubtitle}
+            </p>
             <h1 className={`${look.titleClass} text-[26px] sm:text-[36px] leading-tight`}>
               {displayTitle}
             </h1>
             {displayDate && (
-              <p className={`text-[12px] tracking-[0.14em] uppercase ${palette.textMuted}`}>
+              <p className={`text-[12px] tracking-[0.14em] uppercase ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                 {displayDate}
               </p>
             )}
             {design.welcome_note && (
-              <p className={`text-[13.5px] leading-relaxed pt-2 ${palette.textMuted}`}>
+              <p className={`text-[13.5px] leading-relaxed pt-2 ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                 {design.welcome_note}
               </p>
             )}
           </div>
-          <div className={`aspect-[4/3] md:aspect-auto md:min-h-[320px] ${palette.surfaceBg}`}>
+          <div className={`aspect-[4/3] md:aspect-auto md:min-h-[320px] ${custom.active ? '' : palette.surfaceBg}`} style={custom.surfaceStyle}>
             {coverPhoto?.url ? (
               <img
                 src={coverPhoto.url}
@@ -186,31 +192,33 @@ export function GalleryCanvasPreview({
           </div>
         </div>
       ) : design.cover_style === 'minimal' ? (
-        <div className={`px-6 py-12 text-center border-b ${palette.borderClass} space-y-2.5`}>
-          <p className={`${look.subtitleClass} ${palette.accentText}`}>{displaySubtitle}</p>
+        <div className={`px-6 py-12 text-center border-b ${custom.active ? '' : palette.borderClass} space-y-2.5`} style={custom.borderStyle}>
+          <p className={`${look.subtitleClass} ${custom.active ? '' : palette.accentText}`} style={custom.accentTextStyle}>
+            {displaySubtitle}
+          </p>
           <h1 className={`${look.titleClass} text-[26px] sm:text-[34px] leading-tight`}>
             {displayTitle}
           </h1>
           {displayDate && (
-            <p className={`text-[12px] tracking-[0.14em] uppercase ${palette.textMuted}`}>
+            <p className={`text-[12px] tracking-[0.14em] uppercase ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
               {displayDate}
             </p>
           )}
           {design.welcome_note && (
-            <p className={`text-[13.5px] max-w-xl mx-auto pt-2 leading-relaxed ${palette.textMuted}`}>
+            <p className={`text-[13.5px] max-w-xl mx-auto pt-2 leading-relaxed ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
               {design.welcome_note}
             </p>
           )}
         </div>
       ) : (
-        /* Default 'framed' cover — matches the Pic-Time screenshot exactly */
-        <div className={`px-6 sm:px-12 pt-10 pb-12 text-center border-b ${palette.borderClass}`}>
-          <p className={`text-[10px] tracking-[0.2em] uppercase mb-5 ${palette.textMuted}`}>
+        /* Default 'framed' cover — matches the Pic-Time screenshot */
+        <div className={`px-6 sm:px-12 pt-10 pb-12 text-center border-b ${custom.active ? '' : palette.borderClass}`} style={custom.borderStyle}>
+          <p className={`text-[10px] tracking-[0.2em] uppercase mb-5 ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
             {displaySubtitle}
           </p>
           <div className="max-w-[680px] mx-auto mb-6 flex justify-center">
             {coverPhoto?.url ? (
-              <div className={`inline-block overflow-hidden ${look.radiusClass} shadow-xl border ${palette.borderClass}`}>
+              <div className={`inline-block overflow-hidden ${look.radiusClass} shadow-xl border ${custom.active ? '' : palette.borderClass}`} style={custom.borderStyle}>
                 <img
                   src={coverPhoto.url}
                   alt={displayTitle}
@@ -219,7 +227,8 @@ export function GalleryCanvasPreview({
               </div>
             ) : (
               <div
-                className={`w-full aspect-[16/10] ${palette.surfaceBg} border ${palette.borderClass} ${look.radiusClass} flex flex-col items-center justify-center gap-2 ${palette.textMuted}`}
+                className={`w-full aspect-[16/10] ${custom.active ? '' : `${palette.surfaceBg} ${palette.borderClass} ${palette.textMuted}`} border ${look.radiusClass} flex flex-col items-center justify-center gap-2`}
+                style={custom.active ? { ...custom.surfaceStyle, ...custom.borderStyle } : undefined}
               >
                 <ImageIcon size={32} className="opacity-45" />
                 <span className="text-[12px]">Upload photos to set your gallery cover</span>
@@ -230,10 +239,12 @@ export function GalleryCanvasPreview({
             {displayTitle}
           </h1>
           {displayDate && (
-            <p className={`text-[12px] mt-1.5 tracking-wide ${palette.textMuted}`}>{displayDate}</p>
+            <p className={`text-[12px] mt-1.5 tracking-wide ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
+              {displayDate}
+            </p>
           )}
           {design.welcome_note && (
-            <p className={`text-[13px] max-w-lg mx-auto mt-3 leading-relaxed ${palette.textMuted}`}>
+            <p className={`text-[13px] max-w-lg mx-auto mt-3 leading-relaxed ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
               {design.welcome_note}
             </p>
           )}
@@ -242,17 +253,21 @@ export function GalleryCanvasPreview({
 
       {/* ── SCENE NAVIGATION BAR & COMMENT CTA ── */}
       <div
-        className={`sticky top-0 z-10 px-5 sm:px-8 py-3 border-b ${palette.borderClass} ${palette.pageBg}/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-3`}
+        className={`sticky top-0 z-10 px-5 sm:px-8 py-3 border-b ${custom.active ? '' : `${palette.borderClass} ${palette.pageBg}/95`} backdrop-blur-md flex flex-wrap items-center justify-between gap-3`}
+        style={custom.active ? { ...custom.pageStyle, ...custom.borderStyle } : undefined}
       >
         <div className="flex items-center gap-2 overflow-x-auto">
           {scenes.length > 1 && (
             <button
               type="button"
               onClick={() => setActiveSceneId('all')}
+              style={activeSceneId === 'all' ? custom.accentBgStyle : custom.mutedStyle}
               className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
                 activeSceneId === 'all'
-                  ? palette.accentBg
-                  : `${palette.textMuted} hover:opacity-100`
+                  ? custom.active
+                    ? ''
+                    : palette.accentBg
+                  : `${custom.active ? '' : palette.textMuted} hover:opacity-100`
               }`}
             >
               All ({visiblePhotos.length})
@@ -263,10 +278,13 @@ export function GalleryCanvasPreview({
               key={sc.id}
               type="button"
               onClick={() => setActiveSceneId(sc.id)}
+              style={activeSceneId === sc.id ? custom.accentBgStyle : custom.mutedStyle}
               className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer shrink-0 ${
                 activeSceneId === sc.id
-                  ? palette.accentBg
-                  : `${palette.textMuted} hover:opacity-100`
+                  ? custom.active
+                    ? ''
+                    : palette.accentBg
+                  : `${custom.active ? '' : palette.textMuted} hover:opacity-100`
               }`}
             >
               {sc.name} ({sc.items.length})
@@ -278,7 +296,8 @@ export function GalleryCanvasPreview({
           <button
             type="button"
             onClick={onOpenComments}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${palette.accentBg}`}
+            style={custom.accentBgStyle}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${custom.active ? '' : palette.accentBg}`}
           >
             <MessageSquare size={13} />
             <span>Comments ({totalCommentsCount})</span>
@@ -289,7 +308,7 @@ export function GalleryCanvasPreview({
       {/* ── SCENES & PHOTO GRID ── */}
       <div className="px-5 sm:px-8 py-8 space-y-10">
         {visiblePhotos.length === 0 ? (
-          <div className={`py-16 text-center space-y-2 ${palette.textMuted}`}>
+          <div className={`py-16 text-center space-y-2 ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
             <ImageIcon size={34} className="mx-auto opacity-35" />
             <p className="text-[13.5px]">
               No photos uploaded to this gallery yet. Add photos in the Photos &amp; Media step to
@@ -302,26 +321,32 @@ export function GalleryCanvasPreview({
               {/* Scene Header */}
               {design.scene_header_style === 'banner' ? (
                 <div
-                  className={`px-4 py-3 ${look.radiusClass} ${palette.surfaceBg} border ${palette.borderClass} flex items-center justify-between`}
+                  className={`px-4 py-3 ${look.radiusClass} ${custom.active ? '' : `${palette.surfaceBg} ${palette.borderClass}`} border flex items-center justify-between`}
+                  style={custom.active ? { ...custom.surfaceStyle, ...custom.borderStyle } : undefined}
                 >
                   <h2 className={`${look.titleClass} text-[14px]`}>{scene.name}</h2>
-                  <span className={`text-[11px] ${palette.textMuted}`}>
+                  <span className={`text-[11px] ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                     {scene.items.length} {scene.items.length === 1 ? 'item' : 'items'}
                   </span>
                 </div>
               ) : design.scene_header_style === 'centered' ? (
                 <div className="text-center space-y-1 py-1">
                   <h2 className={`${look.titleClass} text-[15px]`}>{scene.name}</h2>
-                  <div className="w-8 h-px bg-gold mx-auto opacity-70" />
+                  <div
+                    className="w-8 h-px mx-auto opacity-75 bg-gold"
+                    style={custom.active ? { backgroundColor: design.custom_colors?.accent } : undefined}
+                  />
                 </div>
               ) : design.scene_header_style === 'minimal' ? (
-                <h2 className={`text-[11px] tracking-[0.22em] uppercase ${palette.textMuted}`}>
+                <h2 className={`text-[11px] tracking-[0.22em] uppercase ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                   {scene.name}
                 </h2>
               ) : (
-                <div className={`flex items-baseline justify-between border-b ${palette.borderClass} pb-2`}>
+                <div className={`flex items-baseline justify-between border-b ${custom.active ? '' : palette.borderClass} pb-2`} style={custom.borderStyle}>
                   <h2 className={`${look.titleClass} text-[15px]`}>{scene.name}</h2>
-                  <span className={`text-[11px] ${palette.textMuted}`}>{scene.items.length}</span>
+                  <span className={`text-[11px] ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
+                    {scene.items.length}
+                  </span>
                 </div>
               )}
 
@@ -334,7 +359,8 @@ export function GalleryCanvasPreview({
                   return (
                     <div
                       key={photo.id}
-                      className={`break-inside-avoid ${itemMarginClass} group relative overflow-hidden ${look.radiusClass} ${palette.surfaceBg}`}
+                      className={`break-inside-avoid ${itemMarginClass} group relative overflow-hidden ${look.radiusClass} ${custom.active ? '' : palette.surfaceBg}`}
+                      style={custom.surfaceStyle}
                     >
                       <button
                         type="button"

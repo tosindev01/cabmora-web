@@ -52,6 +52,7 @@ import {
   type ProjectCommentDto,
 } from '@cabmora/api-client';
 import {
+  getCustomPaletteStyles,
   resolveColorPalette,
   resolveLookPreset,
 } from '@/shared/gallery/galleryDesignPresets';
@@ -444,6 +445,7 @@ export default function ClientPortalPage() {
         {/* Creator's Designed Gallery Cover Hero (synced from Creator Gallery Studio) */}
         {galleryDesign && (galleryDesign.status === 'live' || gallery.length > 0) && (() => {
           const palette = resolveColorPalette(galleryDesign.color_palette);
+          const custom = getCustomPaletteStyles(galleryDesign);
           const look = resolveLookPreset(galleryDesign.look_and_feel);
           const coverItem =
             (galleryDesign.cover_asset_id
@@ -451,10 +453,11 @@ export default function ClientPortalPage() {
               : null) ?? gallery[0] ?? null;
           return (
             <div
-              className={`mb-8 rounded-2xl overflow-hidden border shadow-md ${palette.pageBg} ${palette.textPrimary} ${palette.borderClass}`}
+              className={`mb-8 rounded-2xl overflow-hidden border shadow-md ${custom.active ? '' : `${palette.pageBg} ${palette.textPrimary} ${palette.borderClass}`}`}
+              style={custom.active ? { ...custom.pageStyle, ...custom.borderStyle } : undefined}
             >
               <div className="px-6 sm:px-10 py-8 sm:py-10 text-center space-y-4">
-                <p className={`${look.subtitleClass} ${palette.textMuted}`}>
+                <p className={`${look.subtitleClass} ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                   {galleryDesign.gallery_subtitle || 'Gallery by Cabmora Media'}
                 </p>
                 {coverItem?.url && galleryDesign.cover_style !== 'minimal' && (
@@ -462,7 +465,8 @@ export default function ClientPortalPage() {
                     <img
                       src={coverItem.url}
                       alt={galleryDesign.gallery_title || project?.title || 'Gallery cover'}
-                      className={`max-h-[420px] w-auto max-w-full object-contain ${look.radiusClass} shadow-lg border ${palette.borderClass}`}
+                      className={`max-h-[420px] w-auto max-w-full object-contain ${look.radiusClass} shadow-lg border ${custom.active ? '' : palette.borderClass}`}
+                      style={custom.borderStyle}
                     />
                   </div>
                 )}
@@ -470,12 +474,12 @@ export default function ClientPortalPage() {
                   {galleryDesign.gallery_title || project?.title}
                 </h2>
                 {galleryDesign.event_date_label && (
-                  <p className={`text-[12px] tracking-wide ${palette.textMuted}`}>
+                  <p className={`text-[12px] tracking-wide ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                     {galleryDesign.event_date_label}
                   </p>
                 )}
                 {galleryDesign.welcome_note && (
-                  <p className={`text-[13.5px] max-w-xl mx-auto leading-relaxed ${palette.textMuted}`}>
+                  <p className={`text-[13.5px] max-w-xl mx-auto leading-relaxed ${custom.active ? '' : palette.textMuted}`} style={custom.mutedStyle}>
                     {galleryDesign.welcome_note}
                   </p>
                 )}

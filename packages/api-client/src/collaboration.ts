@@ -731,7 +731,15 @@ export type GalleryColorPalette =
   | 'champagne-noir'
   | 'sage-linen'
   | 'pure-white'
-  | 'midnight-ink';
+  | 'midnight-ink'
+  | 'custom';
+
+export interface GalleryCustomColorsDto {
+  background: string;
+  surface: string;
+  text: string;
+  accent: string;
+}
 
 export type GalleryCoverStyle = 'framed' | 'full-bleed' | 'split' | 'minimal';
 export type GallerySceneHeaderStyle = 'editorial' | 'centered' | 'minimal' | 'banner';
@@ -741,6 +749,7 @@ export interface GalleryDesignDto {
   project_id: string;
   look_and_feel: GalleryLookAndFeel;
   color_palette: GalleryColorPalette;
+  custom_colors?: GalleryCustomColorsDto;
   cover_style: GalleryCoverStyle;
   scene_header_style: GallerySceneHeaderStyle;
   grid_style: GalleryGridStyle;
