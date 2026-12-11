@@ -16,7 +16,7 @@ import {
   type ZoomableHandle,
 } from '@cabmora/ui';
 import { DownloadButton } from '@/features/client/components/DownloadButton';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   MessageSquare,
@@ -34,10 +34,8 @@ import {
   ChevronUp,
   Filter,
   Grid,
-  Paperclip,
+  Heart,
   Check,
-  ThumbsUp,
-  ThumbsDown,
   Columns2,
   History,
   Crosshair,
@@ -167,6 +165,116 @@ export default function ClientPortalPage() {
   const [itemStatuses, setItemStatuses] = useState<
     Record<number, 'approved' | 'rejected' | 'pending'>
   >({});
+
+  const [favorites, setFavorites] = useState<Set<string>>(() => {
+    try {
+      const saved = window.localStorage.getItem(`cabmora_client_favorites_${id}`);
+      if (!saved) return new Set();
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? new Set(parsed.filter((x) => typeof x === 'string')) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const [gridHeartBurst, setGridHeartBurst] = useState<{ assetId: string; key: number } | null>(null);
+  const [lightboxHeartBurstKey, setLightboxHeartBurstKey] = useState(0);
+  const [favoriteToast, setFavoriteToast] = useState(false);
+  const gridClickTimerRef = useRef<number | null>(null);
+  const lastGridTapRef = useRef<{ assetId: string; time: number } | null>(null);
+  const lastLightboxTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const lastLightboxBurstAtRef = useRef(0);
+  const favToastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(`cabmora_client_favorites_${id}`, JSON.stringify([...favorites]));
+    } catch {
+      // ignore storage errors
+    }
+  }, [favorites, id]);
+
+  useEffect(() => {
+    return () => {
+      if (gridClickTimerRef.current !== null) window.clearTimeout(gridClickTimerRef.current);
+      if (favToastTimerRef.current !== null) window.clearTimeout(favToastTimerRef.current);
+    };
+  }, []);
+
+  const toggleFavorite = useCallback((assetId: string) => {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      if (next.has(assetId)) next.delete(assetId);
+      else next.add(assetId);
+      return next;
+    });
+  }, []);
+
+  const addFavorite = useCallback((assetId: string) => {
+    setFavorites((prev) => {
+      if (prev.has(assetId)) return prev;
+      const next = new Set(prev);
+      next.add(assetId);
+      return next;
+    });
+  }, []);
+
+  const triggerLightboxFavorite = useCallback(
+    (assetId: string) => {
+      const now = Date.now();
+      if (now - lastLightboxBurstAtRef.current < 260) return;
+      lastLightboxBurstAtRef.current = now;
+      addFavorite(assetId);
+      setLightboxHeartBurstKey((k) => k + 1);
+      setFavoriteToast(true);
+      if (favToastTimerRef.current !== null) window.clearTimeout(favToastTimerRef.current);
+      favToastTimerRef.current = window.setTimeout(() => setFavoriteToast(false), 1400);
+    },
+    [addFavorite],
+  );
+
+  const handleGridPhotoClick = useCallback(
+    (mediaIndex: number, assetId: string) => {
+      const now = Date.now();
+      const prev = lastGridTapRef.current;
+      if (prev && prev.assetId === assetId && now - prev.time < 280) {
+        if (gridClickTimerRef.current !== null) {
+          window.clearTimeout(gridClickTimerRef.current);
+          gridClickTimerRef.current = null;
+        }
+        lastGridTapRef.current = null;
+        addFavorite(assetId);
+        setGridHeartBurst({ assetId, key: now });
+        return;
+      }
+      lastGridTapRef.current = { assetId, time: now };
+      if (gridClickTimerRef.current !== null) window.clearTimeout(gridClickTimerRef.current);
+      gridClickTimerRef.current = window.setTimeout(() => {
+        lastGridTapRef.current = null;
+        gridClickTimerRef.current = null;
+        setSelectedImageIndex(mediaIndex);
+      }, 260);
+    },
+    [addFavorite],
+  );
+
+  const handleLightboxPointerUp = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>, assetId: string) => {
+      if (pinning || e.pointerType !== 'touch') return;
+      const now = Date.now();
+      const prev = lastLightboxTapRef.current;
+      if (
+        prev &&
+        now - prev.time < 320 &&
+        Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 28
+      ) {
+        lastLightboxTapRef.current = null;
+        triggerLightboxFavorite(assetId);
+      } else {
+        lastLightboxTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+      }
+    },
+    [pinning, triggerLightboxFavorite],
+  );
 
   const handleStatusChange = (id: number, status: 'approved' | 'rejected' | 'pending') => {
     setItemStatuses((prev) => ({ ...prev, [id]: status }));
@@ -526,7 +634,7 @@ export default function ClientPortalPage() {
               role="button"
               tabIndex={0}
               aria-label={`Open ${media.filename}`}
-              className="break-inside-avoid mb-3 group relative bg-white rounded-md overflow-hidden cursor-pointer border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              className="break-inside-avoid mb-3 group relative bg-white rounded-md overflow-hidden cursor-pointer border-2 transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
               style={{
                 borderColor:
                   itemStatuses[media.id] === 'approved'
@@ -535,7 +643,7 @@ export default function ClientPortalPage() {
                       ? '#ef4444'
                       : 'transparent',
               }}
-              onClick={() => setSelectedImageIndex(media.id)}
+              onClick={() => handleGridPhotoClick(media.id, media.assetId)}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 // Space scrolls the page by default, which on a grid of
@@ -560,14 +668,45 @@ export default function ClientPortalPage() {
                 <img
                   src={media.url}
                   alt={`Gallery item ${media.id}`}
+                  draggable={false}
                   className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
                 />
               )}
 
+              {/* Double-click / double-tap heart burst */}
+              {gridHeartBurst?.assetId === media.assetId && (
+                <div
+                  key={gridHeartBurst.key}
+                  className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                >
+                  <Heart
+                    size={56}
+                    className="fill-danger text-danger drop-shadow-[0_6px_18px_rgba(220,38,38,0.45)] animate-heart-burst"
+                  />
+                </div>
+              )}
+
+              {/* Favorite heart badge (always visible when favorited, hover-visible on desktop) */}
+              <button
+                type="button"
+                aria-label={favorites.has(media.assetId) ? 'Remove favorite' : 'Favorite photograph'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleFavorite(media.assetId);
+                }}
+                className={`absolute top-3 left-3 w-8 h-8 rounded-full flex items-center justify-center shadow-sm z-20 transition-all cursor-pointer ${
+                  favorites.has(media.assetId)
+                    ? 'bg-danger text-white opacity-100'
+                    : 'bg-white/90 text-ink opacity-0 pointer-events-none [@media(hover:hover)]:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 hover:bg-white'
+                }`}
+              >
+                <Heart size={14} className={favorites.has(media.assetId) ? 'fill-white' : ''} />
+              </button>
+
               {/* So a client who asked for three changes can find those three
                   without opening forty photographs to look for them. */}
               {media.corrections > 0 && (
-                <span className="absolute top-3 left-3 flex items-center gap-1 bg-gold text-ink text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-1 rounded-full z-20">
+                <span className="absolute top-3 left-13 flex items-center gap-1 bg-gold text-ink text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-1 rounded-full z-20">
                   <History size={11} />
                   Updated
                 </span>
@@ -760,7 +899,29 @@ export default function ClientPortalPage() {
               <div className="text-white/80 text-[13px] font-medium pointer-events-auto">
                 {position + 1} / {reel.length}
               </div>
-              <div className="flex items-center gap-4 pointer-events-auto">
+              <div className="flex items-center gap-2 sm:gap-4 pointer-events-auto">
+                {selected && (
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(selected.assetId)}
+                    aria-label={
+                      favorites.has(selected.assetId) ? 'Remove favorite' : 'Favorite photograph'
+                    }
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
+                      favorites.has(selected.assetId)
+                        ? 'bg-danger text-white'
+                        : 'bg-white/10 text-white/85 hover:bg-white/20'
+                    }`}
+                  >
+                    <Heart
+                      size={14}
+                      className={favorites.has(selected.assetId) ? 'fill-white' : ''}
+                    />
+                    <span className="hidden sm:inline">
+                      {favorites.has(selected.assetId) ? 'Favorited' : 'Favorite'}
+                    </span>
+                  </button>
+                )}
                 {/* Only on a photograph that was actually changed. The point
                     is answering "did they do what I asked?" at the moment
                     they are looking at it, rather than from memory. */}
@@ -873,9 +1034,15 @@ export default function ClientPortalPage() {
                    every step round the loop settled a little smaller, which
                    is why the photograph shrank each time you moved to the
                    next one and back. */
-                className="relative w-full h-full flex items-center justify-center transition-transform duration-300 ease-out"
+                className="relative w-full h-full flex items-center justify-center transition-transform duration-300 ease-out touch-manipulation"
                 style={{ transform: `scale(${zoomLevel})` }}
                 onClick={(e) => e.stopPropagation()}
+                onDoubleClick={() => {
+                  if (!pinning && selected) triggerLightboxFavorite(selected.assetId);
+                }}
+                onPointerUp={(e) => {
+                  if (selected) handleLightboxPointerUp(e, selected.assetId);
+                }}
               >
                 {sideBySide && before?.url ? (
                   <div className="flex flex-col sm:flex-row gap-4 items-center">
@@ -973,6 +1140,26 @@ export default function ClientPortalPage() {
                     )}
                   </div>
                 )}
+
+                {/* Double-click / double-tap heart burst in client portal lightbox */}
+                {lightboxHeartBurstKey > 0 && (
+                  <div
+                    key={lightboxHeartBurstKey}
+                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                  >
+                    <Heart
+                      size={92}
+                      className="fill-danger text-danger drop-shadow-[0_8px_24px_rgba(220,38,38,0.45)] animate-heart-burst"
+                    />
+                  </div>
+                )}
+
+                {favoriteToast && (
+                  <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 text-white text-[12px] font-medium inline-flex items-center gap-1.5 shadow-lg">
+                    <Heart size={13} className="fill-danger text-danger" />
+                    <span>Added to Favorites</span>
+                  </div>
+                )}
               </div>
 
               {/* Pin mode. An explicit toggle rather than "a tap always
@@ -1048,23 +1235,32 @@ export default function ClientPortalPage() {
               )}
             </div>
 
-            {/* Comments Sidebar */}
+            {/* Mobile dimmed backdrop when Facebook-style comment sheet is open */}
+            {sheetOpen && (
+              <div
+                className="fixed inset-0 z-20 bg-black/45 md:hidden"
+                onClick={() => setSheetOpen(false)}
+              />
+            )}
+
+            {/* Facebook-Style Comment Sheet on Mobile / Side Panel on Desktop */}
             <div
-              className={`w-full md:w-[400px] bg-white flex flex-col rounded-t-2xl md:rounded-none overflow-hidden z-30 shrink-0 md:h-full ${sheetOpen
-                ? // While they are typing the photograph is not what they
-                // are looking at, so the panel takes the room the
-                // keyboard left.
-                keyboard > 0
-                  ? 'h-full'
-                  : 'h-1/2'
-                : // Just the bar. The grid above gets the rest.
-                'h-16'
+              className={`w-full md:w-[400px] bg-white flex flex-col rounded-t-[24px] md:rounded-none overflow-hidden z-30 shrink-0 md:h-full transition-all duration-200 ${sheetOpen
+                ? keyboard > 0
+                  ? 'h-[85dvh]'
+                  : 'h-[72dvh] shadow-[0_-12px_40px_rgba(0,0,0,0.3)]'
+                : 'h-16'
                 }`}
             >
+              {/* Mobile Facebook-style drag pill */}
               <div
-                /* The whole bar is the handle on a phone — a 44px target
-                   rather than a chevron somebody has to aim at. Inert from
-                   `md` up, where the panel never collapses. */
+                className="md:hidden pt-2 pb-0.5 flex justify-center shrink-0 bg-white cursor-pointer"
+                onClick={() => setSheetOpen((open) => !open)}
+              >
+                <div className="w-10 h-1 rounded-full bg-ink/20" />
+              </div>
+
+              <div
                 role="button"
                 tabIndex={0}
                 onClick={() => setSheetOpen((open) => !open)}
@@ -1074,47 +1270,43 @@ export default function ClientPortalPage() {
                   setSheetOpen((open) => !open);
                 }}
                 aria-expanded={sheetOpen}
-                className="h-16 border-b border-ink/10 flex items-center justify-between px-6 shrink-0 bg-canvas cursor-pointer md:cursor-default"
+                className="h-13 md:h-16 border-b border-ink/10 flex items-center justify-between px-4 md:px-6 shrink-0 bg-white cursor-pointer md:cursor-default"
               >
-                <h3 className="font-medium text-[15px] flex items-center gap-2">
+                <h3 className="font-semibold text-[15px] flex items-center gap-2 text-ink">
                   <MessageSquare size={16} className="text-gold" />
-                  Feedback
-                  {/* The count while it is shut, so a remark already left on
-                      this photograph is not hidden behind a tap nobody knew
-                      to make. */}
-                  {threadForSelected.length > 0 && (
-                    <span className="md:hidden inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-gold text-ink text-[11px] font-bold">
-                      {threadForSelected.length}
-                    </span>
-                  )}
+                  <span>Comments</span>
+                  <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-[#F0F2F5] text-ink/70 text-[11px] font-bold">
+                    {threadForSelected.length}
+                  </span>
                   <ChevronUp
                     size={16}
                     className={`md:hidden text-ink/40 transition-transform ${sheetOpen ? 'rotate-180' : ''
                       }`}
                   />
                 </h3>
-                <div className="flex items-center gap-2">
-                  {/* Approval is not built. Asking for a change is — that is
-                      what the comment box below does, and it reaches the team
-                      as outstanding work. */}
+                <div className="flex items-center gap-1.5">
+                  {selected && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(selected.assetId);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                        favorites.has(selected.assetId)
+                          ? 'bg-danger/12 text-danger'
+                          : 'bg-[#F0F2F5] text-ink/70 hover:text-ink'
+                      }`}
+                    >
+                      <Heart
+                        size={12}
+                        className={favorites.has(selected.assetId) ? 'fill-danger text-danger' : ''}
+                      />
+                      <span>{favorites.has(selected.assetId) ? 'Favorited' : 'Like'}</span>
+                    </button>
+                  )}
                   <button
-                    disabled
-                    title={NOT_YET}
-                    className="px-3 py-1.5 rounded-full text-[12px] font-medium border bg-white text-ink/25 border-ink/10 cursor-not-allowed"
-                  >
-                    <ThumbsUp size={14} className="inline mr-1" />
-                    Approve
-                  </button>
-                  <button
-                    disabled
-                    title={NOT_YET}
-                    className="px-3 py-1.5 rounded-full text-[12px] font-medium border bg-white text-ink/25 border-ink/10 cursor-not-allowed"
-                  >
-                    <ThumbsDown size={14} className="inline mr-1" />
-                    Reject
-                  </button>
-                  <button
-                    className="hidden md:block text-ink/50 hover:text-ink transition-colors p-2 ml-2"
+                    className="hidden md:block text-ink/50 hover:text-ink transition-colors p-2 ml-1"
                     onClick={() => {
                       setSelectedImageIndex(null);
                       setZoomLevel(1);
@@ -1126,7 +1318,7 @@ export default function ClientPortalPage() {
               </div>
 
               <div
-                className={`flex-1 overflow-y-auto p-6 space-y-6 md:block ${sheetOpen ? '' : 'hidden'
+                className={`flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-3.5 overscroll-contain md:block ${sheetOpen ? '' : 'hidden'
                   }`}
               >
                 {threadForSelected.length > 0 ? (
@@ -1134,18 +1326,15 @@ export default function ClientPortalPage() {
                     <div
                       key={item.id}
                       ref={(node) => {
-                        // Scrolled to when its pin is tapped. A thread of
-                        // twenty on a phone would otherwise leave the reader
-                        // hunting for the one they just pointed at.
                         if (node && openPinId === item.id) {
                           node.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
                       }}
                       onClick={() => item.point_x != null && setOpenPinId(item.id)}
-                      className={`flex gap-3 -mx-2 px-2 py-2 rounded-lg transition-colors ${openPinId === item.id ? 'bg-gold/10' : ''
+                      className={`flex items-start gap-2.5 -mx-1 px-1 py-1 rounded-xl transition-colors ${openPinId === item.id ? 'bg-gold/10' : ''
                         } ${item.point_x != null ? 'cursor-pointer' : ''}`}
                     >
-                      <div className="w-8 h-8 rounded-full bg-ink text-white flex items-center justify-center text-[10px] shrink-0 font-medium">
+                      <div className="w-8 h-8 rounded-full bg-ink text-white flex items-center justify-center text-[11px] shrink-0 font-semibold mt-0.5">
                         {item.author_name
                           .split(' ')
                           .map((part) => part[0])
@@ -1153,27 +1342,7 @@ export default function ClientPortalPage() {
                           .slice(0, 2)
                           .toUpperCase()}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-2 mb-1">
-                          <span className="font-medium text-[13px]">{item.author_name}</span>
-                          <span className="text-[10px] text-ink/40">
-                            {new Date(item.created_at).toLocaleDateString('en-GB', {
-                              day: 'numeric',
-                              month: 'short',
-                            })}
-                          </span>
-                          {/* Says whether anybody owes an answer. A remark
-                              does not, a change request does. */}
-                          {item.needs_action && (
-                            <span className="text-[9px] uppercase tracking-[0.08em] bg-gold/15 text-gold px-1.5 py-0.5 rounded">
-                              awaiting
-                            </span>
-                          )}
-                        </div>
-                        {/* The spot itself, beside the words that are about
-                            it. A number told you which remark; this tells you
-                            what the remark is about, and tapping it takes the
-                            photograph there. */}
+                      <div className="flex-1 min-w-0">
                         <div className="flex gap-2.5 items-start">
                           {item.point_x != null && item.point_y != null && selected?.url && (
                             <PinnedCrop
@@ -1188,18 +1357,41 @@ export default function ClientPortalPage() {
                               }}
                             />
                           )}
-                          <div className="bg-canvas p-3 rounded-tr-lg rounded-b-lg text-[13px] text-ink/80 leading-relaxed border border-ink/5 break-words min-w-0">
-                            {item.body}
+                          <div className="inline-block max-w-full bg-[#F0F2F5] px-3.5 py-2 rounded-[18px] min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                              <span className="font-semibold text-[13px] text-ink leading-tight">
+                                {item.author_name}
+                              </span>
+                              {item.needs_action && (
+                                <span className="text-[9.5px] font-semibold uppercase tracking-[0.06em] bg-gold/25 text-ink px-1.5 py-0.5 rounded-full">
+                                  Edit request
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[13.5px] text-ink/90 leading-[1.4] break-words">
+                              {item.body}
+                            </p>
                           </div>
+                        </div>
+                        <div className="flex items-center gap-3 px-2.5 mt-1 text-[11px] text-ink/45 font-medium">
+                          <span>
+                            {new Date(item.created_at).toLocaleDateString('en-GB', {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                          </span>
+                          <span>{item.needs_action ? 'Awaiting edit' : 'Comment'}</span>
                         </div>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-center text-ink/40 px-4">
-                    <MessageSquare size={32} className="mb-4 text-ink/20" />
-                    <p className="text-[13px] mb-1">No feedback yet</p>
-                    <p className="text-[11px]">
+                  <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-center text-ink/45 px-4">
+                    <div className="w-11 h-11 rounded-full bg-[#F0F2F5] flex items-center justify-center mb-3 text-ink/35">
+                      <MessageSquare size={20} />
+                    </div>
+                    <p className="text-[14px] font-semibold text-ink/75 mb-1">No comments yet</p>
+                    <p className="text-[12px] max-w-[250px]">
                       Leave a comment below to request an edit or highlight what you love.
                     </p>
                   </div>
@@ -1207,26 +1399,26 @@ export default function ClientPortalPage() {
               </div>
 
               <div
-                className={`p-4 border-t border-ink/10 bg-white shrink-0 md:block ${sheetOpen ? '' : 'hidden'
+                className={`px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-ink/10 bg-white shrink-0 md:block ${sheetOpen ? '' : 'hidden'
                   }`}
               >
-                <div className="flex items-center gap-1.5 mb-2.5">
+                <div className="flex items-center gap-1.5 mb-2">
                   {([false, true] as const).map((request) => (
                     <button
                       key={String(request)}
                       type="button"
                       onClick={() => setIsRequest(request)}
                       aria-pressed={isRequest === request}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${isRequest === request
-                        ? 'bg-gold/15 text-gold'
-                        : 'text-ink/40 hover:text-ink/70'
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${isRequest === request
+                        ? 'bg-ink text-white'
+                        : 'bg-[#F0F2F5] text-ink/55 hover:text-ink'
                         }`}
                     >
                       {request ? 'Request a change' : 'Comment'}
                     </button>
                   ))}
                 </div>
-                <div className="relative">
+                <div className="flex items-center gap-1.5 bg-[#F0F2F5] rounded-full pl-3.5 pr-1.5 py-1 border border-transparent focus-within:border-ink/20 focus-within:bg-white transition-colors">
                   <input
                     type="text"
                     value={draft}
@@ -1235,21 +1427,18 @@ export default function ClientPortalPage() {
                       if (event.key === 'Enter') void submitComment();
                     }}
                     disabled={sending}
-                    placeholder={isRequest ? 'What would you like changed?' : 'Add a comment...'}
-                    className="w-full bg-canvas border border-ink/10 rounded-full pl-4 pr-20 py-3 text-[13px] outline-none focus:border-gold transition-colors disabled:opacity-60"
+                    placeholder={isRequest ? 'What would you like changed?' : 'Write a comment…'}
+                    className="flex-1 min-w-0 bg-transparent py-1.5 text-[16px] md:text-[13px] text-ink placeholder:text-ink/45 outline-none disabled:opacity-60"
                   />
-                  <button
-                    disabled
-                    title={NOT_YET}
-                    className="absolute right-10 top-1/2 -translate-y-1/2 text-ink/20 p-1.5 cursor-not-allowed"
-                  >
-                    <Paperclip size={16} />
-                  </button>
                   <button
                     onClick={() => void submitComment()}
                     disabled={sending || !draft.trim()}
                     aria-label="Send comment"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center bg-ink text-white hover:bg-gold transition-colors disabled:opacity-40 disabled:hover:bg-ink"
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                      draft.trim() && !sending
+                        ? 'bg-ink text-white hover:bg-gold hover:text-ink'
+                        : 'text-ink/30 cursor-not-allowed'
+                    }`}
                   >
                     <Send size={14} className="ml-0.5" />
                   </button>

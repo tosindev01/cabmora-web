@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, Image as ImageIcon, MessageSquare, Play } from 'lucide-react';
 import type { GalleryDesignDto } from '@cabmora/api-client';
 import {
@@ -34,6 +34,7 @@ interface GalleryCanvasPreviewProps {
   interactive?: boolean;
   favorites?: Set<string>;
   onToggleFavorite?: (photoId: string) => void;
+  onAddFavorite?: (photoId: string) => void;
   onSelectPhoto?: (photo: PreviewPhotoItem) => void;
   onOpenComments?: () => void;
   onMediaError?: () => void;
@@ -57,6 +58,7 @@ export function GalleryCanvasPreview({
   interactive = false,
   favorites,
   onToggleFavorite,
+  onAddFavorite,
   onSelectPhoto,
   onOpenComments,
   onMediaError,
@@ -68,6 +70,52 @@ export function GalleryCanvasPreview({
   const custom = getCustomPaletteStyles(design);
 
   const [activeSceneId, setActiveSceneId] = useState<string>('all');
+  const [burst, setBurst] = useState<{ id: string; key: number } | null>(null);
+  const clickTimerRef = useRef<number | null>(null);
+  const lastCardTapRef = useRef<{ id: string; time: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clickTimerRef.current !== null) window.clearTimeout(clickTimerRef.current);
+    };
+  }, []);
+
+  const canDoubleTapFavorite = Boolean(
+    interactive && design.allow_favorites && (onAddFavorite || onToggleFavorite),
+  );
+
+  const handlePhotoCardClick = (photo: PreviewPhotoItem) => {
+    if (!interactive) return;
+    if (!canDoubleTapFavorite) {
+      onSelectPhoto?.(photo);
+      return;
+    }
+
+    const now = Date.now();
+    const prev = lastCardTapRef.current;
+    if (prev && prev.id === photo.id && now - prev.time < 280) {
+      if (clickTimerRef.current !== null) {
+        window.clearTimeout(clickTimerRef.current);
+        clickTimerRef.current = null;
+      }
+      lastCardTapRef.current = null;
+      if (onAddFavorite) {
+        onAddFavorite(photo.id);
+      } else if (onToggleFavorite && !favorites?.has(photo.id)) {
+        onToggleFavorite(photo.id);
+      }
+      setBurst({ id: photo.id, key: now });
+      return;
+    }
+
+    lastCardTapRef.current = { id: photo.id, time: now };
+    if (clickTimerRef.current !== null) window.clearTimeout(clickTimerRef.current);
+    clickTimerRef.current = window.setTimeout(() => {
+      lastCardTapRef.current = null;
+      clickTimerRef.current = null;
+      onSelectPhoto?.(photo);
+    }, 260);
+  };
 
   const visiblePhotos = useMemo(() => photos.filter((p) => Boolean(p.url)), [photos]);
 
@@ -376,8 +424,8 @@ export function GalleryCanvasPreview({
                     >
                       <button
                         type="button"
-                        onClick={() => onSelectPhoto?.(photo)}
-                        className={`block w-full ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
+                        onClick={() => handlePhotoCardClick(photo)}
+                        className={`block w-full touch-manipulation ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
                       >
                         {isVid ? (
                           <div className="relative w-full">
@@ -400,10 +448,24 @@ export function GalleryCanvasPreview({
                             alt={photo.filename}
                             loading="lazy"
                             onError={onMediaError}
+                            draggable={false}
                             className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
                           />
                         )}
                       </button>
+
+                      {/* Double-click / double-tap heart burst overlay */}
+                      {burst?.id === photo.id && (
+                        <div
+                          key={burst.key}
+                          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+                        >
+                          <Heart
+                            size={56}
+                            className="fill-danger text-danger drop-shadow-[0_6px_18px_rgba(220,38,38,0.45)] animate-heart-burst"
+                          />
+                        </div>
+                      )}
 
                       {/* Clean Hover Toolbar (Pic-Time style top-left pill on hover + comment badge) */}
                       <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
@@ -418,7 +480,7 @@ export function GalleryCanvasPreview({
                             className={`w-8 h-8 rounded-md flex items-center justify-center shadow-sm transition-all cursor-pointer ${
                               isFav
                                 ? 'bg-danger text-white opacity-100'
-                                : 'bg-white/95 text-ink opacity-0 group-hover:opacity-100 hover:bg-white'
+                                : 'bg-white/95 text-ink opacity-0 pointer-events-none [@media(hover:hover)]:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 hover:bg-white'
                             }`}
                           >
                             <Heart size={14} className={isFav ? 'fill-white' : ''} />
@@ -427,12 +489,15 @@ export function GalleryCanvasPreview({
                         {interactive && design.allow_guest_comments && (
                           <button
                             type="button"
-                            onClick={() => onSelectPhoto?.(photo)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectPhoto?.(photo);
+                            }}
                             aria-label="Comment on photograph"
                             className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-[11px] font-semibold shadow-sm transition-all cursor-pointer ${
                               (photo.commentCount ?? 0) > 0
                                 ? 'bg-white/95 text-ink opacity-100'
-                                : 'bg-white/95 text-ink opacity-0 group-hover:opacity-100 hover:bg-white'
+                                : 'bg-white/95 text-ink opacity-0 pointer-events-none [@media(hover:hover)]:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 hover:bg-white'
                             }`}
                           >
                             <MessageSquare size={12} className="text-gold-deep" />

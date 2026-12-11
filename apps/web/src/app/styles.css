@@ -65,3 +65,45 @@ aside *::-webkit-scrollbar {
   color: #15803d;
   font-size: 0.95rem;
 }
+
+/* Gallery double-tap favorite heart burst animation */
+@keyframes cabmoraHeartBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  70% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+.animate-heart-burst {
+  animation: cabmoraHeartBurst 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Facebook-style mobile comment bottom sheet entrance */
+@keyframes cabmoraSheetSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.animate-fb-sheet-up {
+  animation: cabmoraSheetSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
