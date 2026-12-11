@@ -1,5 +1,5 @@
 import { Menu, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '@/shared/auth';
@@ -86,8 +86,15 @@ export function PortalTopbar({
 
 /** Avatar button synced in real time with the logged-in user's database avatar. */
 export function PortalAvatar({ src, alt = 'Your profile' }: { src?: string; alt?: string }) {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const realSrc = user?.avatar_url || (src && !src.includes('unsplash.com') ? src : '');
+  const [imgFailed, setImgFailed] = useState(false);
+  const retriedRef = useRef(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [realSrc]);
+
   const initials = user
     ? `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase() ||
       user.email.charAt(0).toUpperCase()
@@ -100,8 +107,19 @@ export function PortalAvatar({ src, alt = 'Your profile' }: { src?: string; alt?
       title={user?.full_name || alt}
       className="w-9 h-9 rounded-full overflow-hidden border border-gold/40 bg-gold/15 text-gold-deep flex items-center justify-center cursor-pointer shrink-0"
     >
-      {realSrc ? (
-        <img src={realSrc} alt={alt} className="w-full h-full object-cover" />
+      {realSrc && !imgFailed ? (
+        <img
+          src={realSrc}
+          alt={alt}
+          onError={() => {
+            setImgFailed(true);
+            if (!retriedRef.current) {
+              retriedRef.current = true;
+              void refresh();
+            }
+          }}
+          className="w-full h-full object-cover"
+        />
       ) : (
         <span className="font-serif text-[13px] font-semibold leading-none">{initials}</span>
       )}

@@ -29,11 +29,14 @@ interface GalleryCanvasPreviewProps {
   photos: PreviewPhotoItem[];
   folders: PreviewFolderItem[];
   viewport?: 'desktop' | 'mobile';
+  /** True when rendered inside the narrow studio preview pane so column count matches the pane width. */
+  embedded?: boolean;
   interactive?: boolean;
   favorites?: Set<string>;
   onToggleFavorite?: (photoId: string) => void;
   onSelectPhoto?: (photo: PreviewPhotoItem) => void;
   onOpenComments?: () => void;
+  onMediaError?: () => void;
   totalCommentsCount?: number;
 }
 
@@ -50,11 +53,13 @@ export function GalleryCanvasPreview({
   photos,
   folders,
   viewport = 'desktop',
+  embedded = false,
   interactive = false,
   favorites,
   onToggleFavorite,
   onSelectPhoto,
   onOpenComments,
+  onMediaError,
   totalCommentsCount = 0,
 }: GalleryCanvasPreviewProps) {
   const design = { ...DEFAULT_GALLERY_DESIGN, ...rawDesign };
@@ -108,11 +113,15 @@ export function GalleryCanvasPreview({
       ? design.grid_style === 'large'
         ? 'columns-1'
         : 'columns-2'
-      : design.grid_style === 'large'
-        ? 'columns-1 sm:columns-2'
-        : design.grid_style === 'uniform'
-          ? 'columns-2 sm:columns-3 lg:columns-4'
-          : 'columns-2 sm:columns-3 lg:columns-4 xl:columns-5';
+      : embedded
+        ? design.grid_style === 'large'
+          ? 'columns-1 sm:columns-2'
+          : 'columns-2 sm:columns-3'
+        : design.grid_style === 'large'
+          ? 'columns-1 sm:columns-2'
+          : design.grid_style === 'uniform'
+            ? 'columns-2 sm:columns-3 lg:columns-4'
+            : 'columns-2 sm:columns-3 lg:columns-4 xl:columns-5';
 
   const columnGapClass =
     design.look_and_feel === 'airy' || design.look_and_feel === 'storyline'
@@ -136,6 +145,7 @@ export function GalleryCanvasPreview({
             <img
               src={coverPhoto.url}
               alt={displayTitle}
+              onError={onMediaError}
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
@@ -182,6 +192,7 @@ export function GalleryCanvasPreview({
               <img
                 src={coverPhoto.url}
                 alt={displayTitle}
+                onError={onMediaError}
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -222,6 +233,7 @@ export function GalleryCanvasPreview({
                 <img
                   src={coverPhoto.url}
                   alt={displayTitle}
+                  onError={onMediaError}
                   className="max-h-[460px] w-auto max-w-full object-contain block"
                 />
               </div>
@@ -387,6 +399,7 @@ export function GalleryCanvasPreview({
                             src={photo.url ?? ''}
                             alt={photo.filename}
                             loading="lazy"
+                            onError={onMediaError}
                             className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
                           />
                         )}

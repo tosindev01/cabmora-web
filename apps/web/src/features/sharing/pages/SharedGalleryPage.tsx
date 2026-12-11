@@ -1,5 +1,5 @@
 import { isVideo } from '@/shared/media';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -80,6 +80,20 @@ export default function SharedGalleryPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightbox]);
 
+  const lastRefreshRef = useRef<number>(0);
+
+  const refreshGallery = useCallback(() => {
+    const now = Date.now();
+    if (now - lastRefreshRef.current < 10_000) return;
+    lastRefreshRef.current = now;
+    void viewSharedGallery(token)
+      .then((result) => {
+        setGallery(result);
+        setComments(result.comments ?? []);
+      })
+      .catch(() => undefined);
+  }, [token]);
+
   useEffect(() => {
     let cancelled = false;
     viewSharedGallery(token)
@@ -92,10 +106,15 @@ export default function SharedGalleryPage() {
         if (!cancelled)
           setError(err instanceof ApiError ? err.message : 'This link is no longer available.');
       });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshGallery();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [token]);
+  }, [token, refreshGallery]);
 
   const design = useMemo<Omit<GalleryDesignDto, 'project_id'>>(() => {
     return {
@@ -217,6 +236,7 @@ export default function SharedGalleryPage() {
             if (match) setLightbox(match);
           }}
           onOpenComments={allowComments ? () => setCommentsDrawerOpen(true) : undefined}
+          onMediaError={refreshGallery}
           totalCommentsCount={comments.length}
         />
 

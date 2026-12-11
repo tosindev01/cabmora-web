@@ -185,9 +185,41 @@ export function ProjectGalleryStudio({
     }
   }, [project.id]);
 
+  const lastAssetRefreshRef = useRef<number>(0);
+
+  const refreshAssetUrls = useCallback(() => {
+    const now = Date.now();
+    if (now - lastAssetRefreshRef.current < 10_000) return;
+    lastAssetRefreshRef.current = now;
+    void collaborationApi
+      .listProjectAssets(project.id)
+      .then((fresh) => setAssets(fresh))
+      .catch(() => undefined);
+  }, [project.id]);
+
   useEffect(() => {
     void loadGalleryData();
   }, [loadGalleryData]);
+
+  // Keep presigned media URLs fresh during long editing sessions or after tab sleep/wake
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void collaborationApi
+        .listProjectAssets(project.id)
+        .then(setAssets)
+        .catch(() => undefined);
+    }, 10 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshAssetUrls();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [project.id, refreshAssetUrls]);
 
   // Poll briefly if any uploaded photos are still rendering watermarked previews
   const hasPendingPreviews = useMemo(
@@ -942,6 +974,7 @@ export function ProjectGalleryStudio({
                               <img
                                 src={asset.url}
                                 alt={asset.filename}
+                                onError={refreshAssetUrls}
                                 className="w-full max-h-[160px] object-contain block"
                               />
                             ) : (
@@ -1087,6 +1120,7 @@ export function ProjectGalleryStudio({
                         <img
                           src={coverThumbUrl}
                           alt="Cover preview"
+                          onError={refreshAssetUrls}
                           className="w-full h-full object-cover opacity-85"
                         />
                       ) : (
@@ -1660,6 +1694,8 @@ export function ProjectGalleryStudio({
                 photos={previewPhotos}
                 folders={folders}
                 viewport={viewport}
+                embedded
+                onMediaError={refreshAssetUrls}
                 totalCommentsCount={comments.length}
               />
             </div>
@@ -1683,6 +1719,7 @@ export function ProjectGalleryStudio({
               folders={folders}
               viewport="desktop"
               interactive
+              onMediaError={refreshAssetUrls}
               totalCommentsCount={comments.length}
             />
           </div>
