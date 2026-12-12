@@ -902,355 +902,302 @@ export default function ClientPortalPage() {
           title="Gallery proofing viewer"
         >
           <div
-            className="flex h-full w-full flex-col overflow-hidden bg-black md:flex-row"
+            className="flex h-full w-full flex-col overflow-hidden bg-white text-ink md:flex-row"
             style={keyboard > 0 ? { height: `calc(100% - ${keyboard}px)` } : undefined}
           >
-            {/* Top Controls Overlay */}
-            <div className="absolute top-0 left-0 right-0 h-20 bg-gradient-to-b from-black/80 to-transparent z-20 flex items-center justify-between px-6 pointer-events-none">
-              <div className="text-white/80 text-[13px] font-medium pointer-events-auto">
-                {position + 1} / {reel.length}
-              </div>
-              <div className="flex items-center gap-2 sm:gap-4 pointer-events-auto">
-                {selected && (
+            {/* Left Photo Column (clean white background matching the Comments panel) */}
+            <div className="flex-1 min-h-0 min-w-0 flex flex-col bg-white">
+              {/* Top Controls Bar */}
+              <div className="h-14 md:h-16 px-4 sm:px-6 border-b border-ink/10 bg-white flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-ink/55 text-[13px] font-medium tabular-nums shrink-0">
+                    {position + 1} / {reel.length}
+                  </span>
+                  {!comparable && !sideBySide && selected?.url && !isVideo(selected) && (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setPinning((on) => !on);
+                      }}
+                      aria-pressed={pinning}
+                      className={`inline-flex items-center gap-1.5 text-[12px] font-medium px-3 py-1.5 rounded-full border transition-colors cursor-pointer truncate ${
+                        pinning
+                          ? 'bg-gold border-gold text-ink'
+                          : 'bg-canvas border-ink/12 hover:border-ink/30 text-ink/80 hover:text-ink'
+                      }`}
+                    >
+                      <MapPin size={13} className="shrink-0" />
+                      <span className="truncate">
+                        {pinning ? 'Line up the spot, then write below' : 'Point at something'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {selected && (
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(selected.assetId)}
+                      aria-label={
+                        favorites.has(selected.assetId) ? 'Remove favorite' : 'Favorite photograph'
+                      }
+                      className={`h-9 px-3 rounded-full border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        favorites.has(selected.assetId)
+                          ? 'border-danger/30 bg-danger/10 text-danger'
+                          : 'border-ink/12 bg-white text-ink/75 hover:border-ink/30 hover:text-ink'
+                      }`}
+                    >
+                      <Heart
+                        size={14}
+                        className={favorites.has(selected.assetId) ? 'fill-danger text-danger' : ''}
+                      />
+                      <span className="hidden sm:inline">
+                        {favorites.has(selected.assetId) ? 'Favorited' : 'Favorite'}
+                      </span>
+                    </button>
+                  )}
+
+                  {comparable && (
+                    <>
+                      <button
+                        onClick={() => {
+                          setSideBySide(false);
+                          setShowing((previous) => (previous + 1) % history.length);
+                        }}
+                        className={`h-9 flex items-center gap-1.5 px-3 rounded-full border text-[12px] font-medium transition-colors cursor-pointer ${
+                          showing !== 0 && !sideBySide
+                            ? 'bg-gold border-gold text-ink'
+                            : 'bg-white border-ink/12 text-ink/75 hover:border-ink/30 hover:text-ink'
+                        }`}
+                      >
+                        <History size={14} />
+                        <span className="hidden sm:inline">
+                          {showing !== 0 && !sideBySide ? 'Showing older' : 'See what changed'}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => setSideBySide((previous) => !previous)}
+                        title="Show both at once"
+                        className={`h-9 flex items-center gap-1.5 px-3 rounded-full border text-[12px] font-medium transition-colors cursor-pointer ${
+                          sideBySide
+                            ? 'bg-gold border-gold text-ink'
+                            : 'bg-white border-ink/12 text-ink/75 hover:border-ink/30 hover:text-ink'
+                        }`}
+                      >
+                        <Columns2 size={14} />
+                        <span className="hidden sm:inline">Both</span>
+                      </button>
+                    </>
+                  )}
+
+                  {project?.allow_downloads && selected?.url && (
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <DownloadButton
+                        assetId={selected.assetId}
+                        isOriginal={selected.isOriginal}
+                      />
+                    </div>
+                  )}
+
                   <button
-                    type="button"
-                    onClick={() => toggleFavorite(selected.assetId)}
-                    aria-label={
-                      favorites.has(selected.assetId) ? 'Remove favorite' : 'Favorite photograph'
-                    }
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
-                      favorites.has(selected.assetId)
-                        ? 'bg-danger text-white'
-                        : 'bg-white/10 text-white/85 hover:bg-white/20'
-                    }`}
+                    onClick={() => setZoomLevel((prev) => Math.min(prev + 0.5, 3))}
+                    className="hidden sm:inline-flex w-9 h-9 rounded-full border border-ink/12 text-ink/65 hover:text-ink hover:border-ink/30 items-center justify-center transition-colors cursor-pointer"
+                    title="Zoom In"
                   >
-                    <Heart
-                      size={14}
-                      className={favorites.has(selected.assetId) ? 'fill-white' : ''}
-                    />
-                    <span className="hidden sm:inline">
-                      {favorites.has(selected.assetId) ? 'Favorited' : 'Favorite'}
-                    </span>
+                    <ZoomIn size={16} />
                   </button>
-                )}
-                {/* Only on a photograph that was actually changed. The point
-                    is answering "did they do what I asked?" at the moment
-                    they are looking at it, rather than from memory. */}
-                {comparable && (
+                  <button
+                    onClick={() => setZoomLevel((prev) => Math.max(prev - 0.5, 1))}
+                    className="hidden sm:inline-flex w-9 h-9 rounded-full border border-ink/12 text-ink/65 hover:text-ink hover:border-ink/30 items-center justify-center transition-colors cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut size={16} />
+                  </button>
+                  <button
+                    className="w-9 h-9 rounded-full border border-ink/12 bg-white text-ink/75 hover:text-ink hover:border-ink/30 flex items-center justify-center transition-colors md:hidden cursor-pointer"
+                    onClick={() => {
+                      setSelectedImageIndex(null);
+                      setZoomLevel(1);
+                    }}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Media Stage */}
+              <div
+                className="flex-1 min-h-0 relative flex items-center justify-center p-4 sm:p-8 lg:p-10 overflow-hidden bg-white"
+                onClick={() => {
+                  setSelectedImageIndex(null);
+                  setZoomLevel(1);
+                }}
+              >
+                {reel.length > 1 && <SwipeHint storageKey="cabmora.hint.gallery-swipe" />}
+
+                {reel.length > 1 && (
                   <>
                     <button
-                      onClick={() => {
-                        setSideBySide(false);
-                        setShowing((previous) => (previous + 1) % history.length);
+                      aria-label="Previous photograph"
+                      className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/95 hover:bg-canvas border border-ink/12 text-ink/75 hover:text-ink rounded-full flex items-center justify-center shadow-sm z-20 transition-colors cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        step(-1);
                       }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors ${showing !== 0 && !sideBySide
-                        ? 'bg-gold text-ink'
-                        : 'bg-white/10 text-white/80 hover:bg-white/20'
-                        }`}
                     >
-                      <History size={14} />
-                      {showing !== 0 && !sideBySide ? 'Showing an older one' : 'See what changed'}
+                      <ChevronLeft size={20} />
                     </button>
+
                     <button
-                      onClick={() => setSideBySide((previous) => !previous)}
-                      title="Show both at once"
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors ${sideBySide
-                        ? 'bg-gold text-ink'
-                        : 'bg-white/10 text-white/80 hover:bg-white/20'
-                        }`}
+                      aria-label="Next photograph"
+                      className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/95 hover:bg-canvas border border-ink/12 text-ink/75 hover:text-ink rounded-full flex items-center justify-center shadow-sm z-20 transition-colors cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        step(1);
+                      }}
                     >
-                      <Columns2 size={14} />
-                      Both
+                      <ChevronRight size={20} />
                     </button>
                   </>
                 )}
-                <button
-                  onClick={() => setZoomLevel((prev) => Math.min(prev + 0.5, 3))}
-                  className="text-white/60 hover:text-white transition-colors p-2"
-                  title="Zoom In"
-                >
-                  <ZoomIn size={20} />
-                </button>
-                <button
-                  onClick={() => setZoomLevel((prev) => Math.max(prev - 0.5, 1))}
-                  className="text-white/60 hover:text-white transition-colors p-2"
-                  title="Zoom Out"
-                >
-                  <ZoomOut size={20} />
-                </button>
-                <button
-                  /* On its own circle, because this sits over the
-                     photograph: white-on-white vanished the moment somebody
-                     opened a bright frame, and the one control that closes
-                     the lightbox is the last one that should be hard to
-                     find. */
-                  className="rounded-full bg-noir/55 backdrop-blur-sm text-white/90 hover:text-white hover:bg-noir/75 transition-colors p-2 md:hidden"
-                  onClick={() => {
-                    setSelectedImageIndex(null);
-                    setZoomLevel(1);
+
+                <div
+                  className="relative w-full h-full flex items-center justify-center transition-transform duration-300 ease-out touch-manipulation"
+                  style={{ transform: `scale(${zoomLevel})` }}
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={() => {
+                    if (!pinning && selected) triggerLightboxFavorite(selected.assetId);
+                  }}
+                  onPointerUp={(e) => {
+                    if (selected) handleLightboxPointerUp(e, selected.assetId);
                   }}
                 >
-                  <X size={24} />
-                </button>
-              </div>
-            </div>
+                  {sideBySide && before?.url ? (
+                    <div className="flex flex-col sm:flex-row gap-4 items-center">
+                      <Version url={before.url} caption={versionLabel(history, 1)} />
+                      <Version url={selected!.url} caption="Now" />
+                    </div>
+                  ) : comparable ? (
+                    <>
+                      {history.map((version, index) =>
+                        version.url ? (
+                          <img
+                            key={version.id}
+                            src={version.url}
+                            alt={
+                              index === 0 ? 'Your photograph' : 'Your photograph before the change'
+                            }
+                            className={`max-w-full max-h-[80vh] object-contain rounded shadow-sm ${
+                              index === showing ? '' : 'hidden'
+                            }`}
+                          />
+                        ) : null,
+                      )}
+                      {showing !== 0 && (
+                        <span className="absolute top-3 left-3 bg-ink/85 text-white text-[11px] font-bold uppercase tracking-[0.12em] px-3 py-1.5 rounded-full pointer-events-none">
+                          {versionLabel(history, showing)}
+                        </span>
+                      )}
+                    </>
+                  ) : selected && isVideo(selected) ? (
+                    <VideoStage
+                      src={selected.url ?? undefined}
+                      className="w-full h-full max-w-[1200px]"
+                      onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
+                    />
+                  ) : (
+                    <div className="w-full h-full max-w-[1200px]">
+                      <ZoomableImage
+                        ref={zoomable}
+                        src={selected!.url}
+                        alt="Your photograph"
+                        className="w-full h-full"
+                        onScaleChange={setPinScale}
+                        onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
+                        onTap={(point) => {
+                          if (!pinning) return;
+                          zoomable.current?.zoomTo(point, Math.max(pinScale, TAP_ZOOM));
+                        }}
+                      >
+                        {(enableWatermarks ?? project?.watermark_policy !== 'never') && (
+                          <CenterImageWatermark
+                            text={project?.creator_name || 'CABMORA'}
+                            size="lightbox"
+                          />
+                        )}
+                      </ZoomableImage>
 
-            {/* Media Area */}
-            <div
-              /* `min-h-0` is what makes `flex-1` able to shrink here. A
-                 flex item defaults to min-height:auto, so without it this
-                 column refuses to go below its content and the photograph
-                 pushes past the bottom of the screen instead of fitting. */
-              className="flex-1 min-h-0 relative flex items-center justify-center p-4 lg:p-12 overflow-hidden bg-noir-deep"
-              onClick={() => {
-                setSelectedImageIndex(null);
-                setZoomLevel(1);
-              }}
-            >
-              {/* Only when there is somewhere to swipe to. */}
-              {reel.length > 1 && <SwipeHint storageKey="cabmora.hint.gallery-swipe" />}
+                      {pinning && (
+                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                          <Crosshair
+                            size={44}
+                            className="text-gold drop-shadow-lg"
+                            strokeWidth={1.5}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-              {/* Inside the picture area, not the modal. At `top-1/2` of the
-                  whole lightbox these sat at the middle of the screen — which
-                  on a phone is behind the feedback sheet, so they simply were
-                  not there. Half of the photograph is where a hand reaches
-                  for them. */}
-              <button
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-black/40 hover:bg-black/60 text-white rounded-full flex items-center justify-center backdrop-blur-sm z-20 transition-all"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  step(-1);
-                }}
-              >
-                <ChevronLeft size={24} />
-              </button>
+                  {/* Double-click / double-tap heart burst in client portal lightbox */}
+                  {lightboxHeartBurstKey > 0 && (
+                    <div
+                      key={lightboxHeartBurstKey}
+                      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                    >
+                      <Heart
+                        size={92}
+                        className="fill-danger text-danger drop-shadow-[0_8px_24px_rgba(220,38,38,0.45)] animate-heart-burst"
+                      />
+                    </div>
+                  )}
 
-              <button
-                className="absolute right-4 md:right-[420px] top-1/2 -translate-y-1/2 w-12 h-12 bg-black/40 hover:bg-black/60 text-white rounded-full flex items-center justify-center backdrop-blur-sm z-20 transition-all"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  step(1);
-                }}
-              >
-                <ChevronRight size={24} />
-              </button>
+                  {favoriteToast && (
+                    <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-noir/85 text-white text-[12px] font-medium inline-flex items-center gap-1.5 shadow-lg">
+                      <Heart size={13} className="fill-danger text-danger" />
+                      <span>Added to Favorites</span>
+                    </div>
+                  )}
+                </div>
 
-              <div
-                /* A definite size, not shrink-to-fit.
-                
-                   This was `relative` alone, so it sized to its content —
-                   while the ZoomableImage inside is `w-full h-full` and the
-                   plate within that is computed from the frame's measured
-                   height. Height depending on content depending on height:
-                   every step round the loop settled a little smaller, which
-                   is why the photograph shrank each time you moved to the
-                   next one and back. */
-                className="relative w-full h-full flex items-center justify-center transition-transform duration-300 ease-out touch-manipulation"
-                style={{ transform: `scale(${zoomLevel})` }}
-                onClick={(e) => e.stopPropagation()}
-                onDoubleClick={() => {
-                  if (!pinning && selected) triggerLightboxFavorite(selected.assetId);
-                }}
-                onPointerUp={(e) => {
-                  if (selected) handleLightboxPointerUp(e, selected.assetId);
-                }}
-              >
-                {sideBySide && before?.url ? (
-                  <div className="flex flex-col sm:flex-row gap-4 items-center">
-                    <Version url={before.url} caption={versionLabel(history, 1)} />
-                    <Version url={selected!.url} caption="Now" />
-                  </div>
-                ) : comparable ? (
-                  <>
-                    {/* Every version mounted, one shown. A swap of the same
-                        `src` fetches on the first switch and flashes, and a
-                        comparison with a flash in the middle of it compares
-                        nothing. */}
+                {comparable && !sideBySide && (
+                  <ul
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-white/95 border border-ink/12 shadow-md backdrop-blur-sm rounded-xl p-2 z-20"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {history.map((version, index) =>
                       version.url ? (
-                        <img
-                          key={version.id}
-                          src={version.url}
-                          alt={
-                            index === 0 ? 'Your photograph' : 'Your photograph before the change'
-                          }
-                          className={`max-w-full max-h-[85vh] object-contain rounded shadow-2xl ${index === showing ? '' : 'hidden'
+                        <li key={version.id}>
+                          <button
+                            onClick={() => setShowing(index)}
+                            aria-current={index === showing}
+                            className={`block w-[72px] rounded-lg overflow-hidden border-2 transition-colors ${
+                              index === showing
+                                ? 'border-gold'
+                                : 'border-transparent hover:border-ink/30'
                             }`}
-                        />
+                          >
+                            <img
+                              src={version.url}
+                              alt={versionLabel(history, index)}
+                              className="w-full aspect-[4/3] object-cover"
+                            />
+                          </button>
+                          <span
+                            className={`block text-center text-[10px] font-bold uppercase tracking-[0.08em] mt-1 ${
+                              index === showing ? 'text-gold-deep' : 'text-ink/50'
+                            }`}
+                          >
+                            {versionLabel(history, index)}
+                          </span>
+                        </li>
                       ) : null,
                     )}
-                    {/* Said on the photograph, not only on the strip below
-                        it. Two versions of one frame look alike, and somebody
-                        must never be left comparing the old one against their
-                        memory of the old one. */}
-                    {showing !== 0 && (
-                      <span className="absolute top-3 left-3 bg-noir/80 text-canvas text-[11px] font-bold uppercase tracking-[0.12em] px-3 py-1.5 rounded-full pointer-events-none">
-                        {versionLabel(history, showing)}
-                      </span>
-                    )}
-                  </>
-                ) : selected && isVideo(selected) ? (
-                  /* A film, which until now fell through to `ZoomableImage`
-                     and so rendered as an `<img src="...mov">` — a broken
-                     image icon where the clip should have been. Nothing in
-                     the zoom-and-pin machinery applies to video. */
-                  <VideoStage
-                    src={selected.url ?? undefined}
-                    className="w-full h-full max-w-[1200px]"
-                    onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
-                  />
-                ) : (
-                  /* Pinch, pan and pin. The old markup was a plain <img>
-                     inside a container that applied `scale()` with no
-                     translation — you could zoom in and only ever see the
-                     middle, which makes "which part of this photograph" an
-                     unanswerable question. */
-                  /* Fills what the column actually leaves, rather than
-                     claiming 80vh of the viewport.
-                  
-                     On a phone this lightbox is a column: the photograph on
-                     top, the feedback sheet under it taking roughly half the
-                     screen. An `h-[80vh]` box in a ~45vh space overflows, and
-                     the parent's `overflow-hidden` crops it — so the top of
-                     somebody's head and their feet were simply gone. The
-                     desktop cap stays, where the row has the room. */
-                  <div className="w-full h-full max-w-[1200px]">
-                    <ZoomableImage
-                      ref={zoomable}
-                      src={selected!.url}
-                      alt="Your photograph"
-                      className="w-full h-full"
-                      onScaleChange={setPinScale}
-                      /* Only fires unzoomed — see `ZoomableImage`. Pinning is
-                         left alone too: a pin is placed by a tap, and a tap
-                         travels nowhere near far enough to read as a flick. */
-                      onSwipe={(direction) => step(direction === 'next' ? 1 : -1)}
-                      onTap={(point) => {
-                        if (!pinning) return;
-                        // First tap gets you close; after that a tap just
-                        // moves the crosshair, or you would ratchet to 6x by
-                        // accident. See `TAP_ZOOM` for why 3.
-                        zoomable.current?.zoomTo(point, Math.max(pinScale, TAP_ZOOM));
-                      }}
-                    >
-                      {(enableWatermarks ?? project?.watermark_policy !== 'never') && (
-                        <CenterImageWatermark
-                          text={project?.creator_name || 'CABMORA'}
-                          size="lightbox"
-                        />
-                      )}
-                    </ZoomableImage>
-
-                    {/* Fixed at the centre of the frame, not under the finger.
-                        A fingertip is ~44px, which on a 2048px preview shown
-                        at phone width is around 470 real pixels — so placing a
-                        pin by touching it is hopeless, and the finger covers
-                        the spot anyway. Moving the photograph under a fixed
-                        crosshair solves both. */}
-                    {pinning && (
-                      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                        <Crosshair
-                          size={44}
-                          className="text-gold drop-shadow-lg"
-                          strokeWidth={1.5}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Double-click / double-tap heart burst in client portal lightbox */}
-                {lightboxHeartBurstKey > 0 && (
-                  <div
-                    key={lightboxHeartBurstKey}
-                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
-                  >
-                    <Heart
-                      size={92}
-                      className="fill-danger text-danger drop-shadow-[0_8px_24px_rgba(220,38,38,0.45)] animate-heart-burst"
-                    />
-                  </div>
-                )}
-
-                {favoriteToast && (
-                  <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 text-white text-[12px] font-medium inline-flex items-center gap-1.5 shadow-lg">
-                    <Heart size={13} className="fill-danger text-danger" />
-                    <span>Added to Favorites</span>
-                  </div>
+                  </ul>
                 )}
               </div>
-
-              {/* Pin mode. An explicit toggle rather than "a tap always
-                  pins": on a phone every pan would otherwise leave a pin
-                  behind. Hidden while comparing versions, where a point on
-                  the picture is ambiguous between two of them. */}
-              {!comparable && !sideBySide && selected?.url && !isVideo(selected) && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setPinning((on) => !on);
-                  }}
-                  aria-pressed={pinning}
-                  className={`absolute top-4 left-4 z-30 inline-flex items-center gap-2 text-[12px] font-medium px-4 py-2.5 rounded-full shadow-lg transition-colors ${pinning ? 'bg-gold text-ink' : 'bg-white/90 hover:bg-white text-ink'
-                    }`}
-                >
-                  <MapPin size={15} />
-                  {pinning ? 'Line up the spot, then write below' : 'Point at something'}
-                </button>
-              )}
-
-              {/* Only when the project allows it. The admin decides per
-                  project and the default is off — the PRD asks for galleries
-                  that are not downloadable, so handing files out has to be a
-                  deliberate act rather than the default. */}
-              {project?.allow_downloads && selected?.url && (
-                <div className="absolute top-4 right-16 z-30" onClick={(e) => e.stopPropagation()}>
-                  {/* The link is minted on the click, so there is no stale
-                      one to retry: this gallery is made to be lingered over,
-                      and the fifteen-minute view links it holds are what
-                      used to make a save report that the link had expired. */}
-                  <DownloadButton assetId={selected.assetId} isOriginal={selected.isOriginal} />
-                </div>
-              )}
-
-              {/* The versions, as pictures. Along the bottom rather than down
-                  a side: both sides already carry the arrows that move
-                  through the gallery, and a client reaching for "the older
-                  one" must never hit "the next photograph" instead. */}
-              {comparable && !sideBySide && (
-                <ul
-                  className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-black/50 backdrop-blur-sm rounded-xl p-2 z-20"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {history.map((version, index) =>
-                    version.url ? (
-                      <li key={version.id}>
-                        <button
-                          onClick={() => setShowing(index)}
-                          aria-current={index === showing}
-                          className={`block w-[72px] rounded-lg overflow-hidden border-2 transition-colors ${index === showing
-                            ? 'border-gold'
-                            : 'border-transparent hover:border-white/40'
-                            }`}
-                        >
-                          <img
-                            src={version.url}
-                            alt={versionLabel(history, index)}
-                            className="w-full aspect-[4/3] object-cover"
-                          />
-                        </button>
-                        <span
-                          className={`block text-center text-[10px] font-bold uppercase tracking-[0.08em] mt-1 ${index === showing ? 'text-gold' : 'text-white/55'
-                            }`}
-                        >
-                          {versionLabel(history, index)}
-                        </span>
-                      </li>
-                    ) : null,
-                  )}
-                </ul>
-              )}
             </div>
 
             {/* Mobile dimmed backdrop when Facebook-style comment sheet is open */}
@@ -1263,11 +1210,11 @@ export default function ClientPortalPage() {
 
             {/* Facebook-Style Comment Sheet on Mobile / Side Panel on Desktop */}
             <div
-              className={`w-full md:w-[400px] bg-white flex flex-col rounded-t-[24px] md:rounded-none overflow-hidden z-30 shrink-0 md:h-full transition-all duration-200 ${sheetOpen
+              className={`w-full md:w-[400px] bg-white md:border-l md:border-ink/10 flex flex-col rounded-t-[24px] md:rounded-none overflow-hidden z-30 shrink-0 md:h-full transition-all duration-200 ${sheetOpen
                 ? keyboard > 0
                   ? 'h-[85dvh]'
-                  : 'h-[72dvh] shadow-[0_-12px_40px_rgba(0,0,0,0.3)]'
-                : 'h-16'
+                  : 'h-[72dvh] shadow-[0_-12px_40px_rgba(0,0,0,0.2)]'
+                : 'h-16 border-t border-ink/10 md:border-t-0'
                 }`}
             >
               {/* Mobile Facebook-style drag pill */}

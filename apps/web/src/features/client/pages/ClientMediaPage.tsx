@@ -257,15 +257,15 @@ export default function ClientMediaPage() {
               frame to size the picture inside it, so a parent that sizes to
               its content would leave the two measuring each other — the loop
               that shrank the gallery a little on every step. */}
-          <div className="w-full h-full flex flex-col bg-noir-deep">
-            <div className="flex items-center justify-between gap-3 px-4 py-3 shrink-0 text-canvas">
+          <div className="w-full h-full flex flex-col bg-white text-ink">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 shrink-0 border-b border-ink/10 bg-white text-ink">
               <div className="min-w-0">
-                <p className="text-[13px] font-medium truncate">{open.project_title}</p>
-                <p className="text-[11px] text-canvas/50 truncate">
+                <p className="text-[13.5px] font-medium truncate">{open.project_title}</p>
+                <p className="text-[11.5px] text-ink/50 truncate">
                   {at + 1} of {shown.length}
                 </p>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 {open.downloadable && (
                   <DownloadButton assetId={open.id} isOriginal={open.is_original} />
                 )}
@@ -273,9 +273,9 @@ export default function ClientMediaPage() {
                   type="button"
                   onClick={() => setOpenId(null)}
                   aria-label="Close"
-                  className="p-2.5 rounded-full text-canvas/70 hover:text-canvas transition-colors"
+                  className="w-9 h-9 rounded-full border border-ink/12 hover:border-ink/30 text-ink/70 hover:text-ink flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
             </div>
@@ -283,7 +283,7 @@ export default function ClientMediaPage() {
             {/* `min-h-0` lets this shrink below its content, which is what
                 makes the picture fit the space left rather than pushing past
                 the bottom of the screen. */}
-            <div className="flex-1 min-h-0 relative flex items-center justify-center">
+            <div className="flex-1 min-h-0 relative flex items-center justify-center p-4 sm:p-8 bg-white">
               {shown.length > 1 && <SwipeHint storageKey="cabmora.hint.media-swipe" />}
 
               {isVideo(open) ? (
@@ -307,17 +307,17 @@ export default function ClientMediaPage() {
                     type="button"
                     aria-label="Previous"
                     onClick={() => step(-1)}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-noir/50 hover:bg-noir/70 text-canvas flex items-center justify-center backdrop-blur-sm transition-colors"
+                    className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 hover:bg-canvas border border-ink/12 text-ink/75 hover:text-ink flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                   >
-                    <ChevronLeft size={22} />
+                    <ChevronLeft size={20} />
                   </button>
                   <button
                     type="button"
                     aria-label="Next"
                     onClick={() => step(1)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-noir/50 hover:bg-noir/70 text-canvas flex items-center justify-center backdrop-blur-sm transition-colors"
+                    className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/95 hover:bg-canvas border border-ink/12 text-ink/75 hover:text-ink flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                   >
-                    <ChevronRight size={22} />
+                    <ChevronRight size={20} />
                   </button>
                 </>
               )}
