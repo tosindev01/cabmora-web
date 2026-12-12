@@ -32,6 +32,7 @@ export type {
   CreatorReferralSummaryDto,
   DirectMessageItemDto,
   DirectMessageThreadDto,
+  MessageAutoReplySettingDto,
   GalleryColorPalette,
   GalleryCoverStyle,
   GalleryCustomColorsDto,

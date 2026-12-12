@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCheck, Folder, MessageSquare, Phone, Search, Send, Video } from 'lucide-react';
+import {
+  Bot,
+  CheckCheck,
+  Folder,
+  MessageSquare,
+  Phone,
+  Search,
+  Send,
+  Sparkles,
+  Video,
+} from 'lucide-react';
 import {
   ApiError,
   collaborationApi,
@@ -35,6 +45,33 @@ export default function MessagesPage() {
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [callMode, setCallMode] = useState<DirectCallMode | null>(null);
+  const [aiAutoReply, setAiAutoReply] = useState(false);
+  const [savingAutoReply, setSavingAutoReply] = useState(false);
+
+  useEffect(() => {
+    collaborationApi
+      .getMessageAutoReply()
+      .then((res) => setAiAutoReply(Boolean(res.enabled)))
+      .catch(() => undefined);
+  }, []);
+
+  const handleToggleAutoReply = async () => {
+    if (savingAutoReply) return;
+    const next = !aiAutoReply;
+    setAiAutoReply(next);
+    setSavingAutoReply(true);
+    try {
+      const saved = await collaborationApi.updateMessageAutoReply(next);
+      setAiAutoReply(Boolean(saved.enabled));
+    } catch (err) {
+      setAiAutoReply(!next);
+      setError(
+        err instanceof ApiError ? err.message : 'Could not update AI Auto-Reply setting.',
+      );
+    } finally {
+      setSavingAutoReply(false);
+    }
+  };
 
   const loadThreads = useCallback(async () => {
     try {
@@ -76,7 +113,13 @@ export default function MessagesPage() {
 
   const handleSelectThread = (projectId: string) => {
     setSelectedId(projectId);
-    void collaborationApi.markThreadRead(projectId).then(() => loadThreads()).catch(() => undefined);
+    void collaborationApi
+      .markThreadRead(projectId)
+      .then(() => {
+        window.dispatchEvent(new Event('cabmora:messages-updated'));
+        return loadThreads();
+      })
+      .catch(() => undefined);
   };
 
   const prevMsgCountRef = useRef<number>(0);
@@ -102,6 +145,7 @@ export default function MessagesPage() {
       await collaborationApi.sendDirectMessage(activeThread.project_id, replyText.trim());
       setReplyText('');
       await loadThreads();
+      window.dispatchEvent(new Event('cabmora:messages-updated'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not send message.');
     } finally {
@@ -150,11 +194,77 @@ export default function MessagesPage() {
             icon={MessageSquare}
             onToggleSidebar={toggleSidebar}
           >
+            <button
+              type="button"
+              role="switch"
+              aria-checked={aiAutoReply}
+              disabled={savingAutoReply}
+              onClick={() => void handleToggleAutoReply()}
+              className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full border text-[12px] font-semibold transition-all cursor-pointer disabled:opacity-60 ${
+                aiAutoReply
+                  ? 'bg-ink text-canvas border-ink shadow-xs'
+                  : 'bg-white text-ink/75 border-ink/15 hover:border-gold'
+              }`}
+            >
+              <Sparkles size={14} className={aiAutoReply ? 'text-gold' : 'text-gold-deep'} />
+              <span className="hidden sm:inline">AI Auto-Reply</span>
+              <span className="sm:hidden">AI Reply</span>
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  aiAutoReply ? 'bg-gold' : 'bg-ink/20'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                    aiAutoReply ? 'translate-x-4.5' : 'translate-x-1'
+                  }`}
+                />
+              </span>
+            </button>
             <PortalBell />
             <PortalAvatar />
           </PortalTopbar>
 
           <main className="flex-1 p-6 lg:p-8 overflow-hidden flex flex-col">
+            {/* Compact AI Auto-Reply live banner at the top of the Messages tab */}
+            <div
+              className={`mb-4 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[12.5px] transition-colors ${
+                aiAutoReply
+                  ? 'bg-gold/12 border-gold/40 text-ink'
+                  : 'bg-white border-ink/10 text-ink/60'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Bot size={15} className={aiAutoReply ? 'text-gold-deep shrink-0' : 'text-ink/40 shrink-0'} />
+                <span>
+                  {aiAutoReply ? (
+                    <>
+                      <strong className="text-ink">AI Auto-Reply is ON</strong> — Claude will
+                      automatically reply to incoming client messages on your behalf using each
+                      project&apos;s live status, gallery, weather &amp; timeline.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="text-ink/80">AI Auto-Reply is OFF</strong> — Toggle it on
+                      to let Claude reply to client messages on your behalf with live project
+                      updates.
+                    </>
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={savingAutoReply}
+                onClick={() => void handleToggleAutoReply()}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                  aiAutoReply
+                    ? 'bg-ink text-canvas hover:bg-ink/85'
+                    : 'bg-gold/20 text-ink hover:bg-gold/35'
+                }`}
+              >
+                {savingAutoReply ? 'Saving…' : aiAutoReply ? 'Turn Off' : 'Turn On'}
+              </button>
+            </div>
             {error && (
               <div
                 role="alert"
@@ -182,7 +292,7 @@ export default function MessagesPage() {
                 </p>
               </div>
             ) : (
-              <div className="flex-1 h-[calc(100vh-160px)] min-h-[520px] bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row">
+              <div className="flex-1 min-h-[460px] bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row">
                 {/* Thread list */}
                 <aside className="lg:w-[320px] xl:w-[340px] shrink-0 max-h-[200px] lg:max-h-none lg:h-full border-b lg:border-b-0 lg:border-r border-ink/10 flex flex-col min-h-0">
                   <div className="p-4 border-b border-ink/10">
@@ -219,7 +329,7 @@ export default function MessagesPage() {
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {t.unread_count > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-gold text-ink text-[10.5px] font-bold">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10.5px] font-bold animate-pulse">
                                   {t.unread_count}
                                 </span>
                               )}
@@ -308,11 +418,16 @@ export default function MessagesPage() {
                                   }`}
                                 >
                                   <div
-                                    className={`text-[11px] mb-1 font-medium ${
+                                    className={`text-[11px] mb-1 font-medium flex items-center gap-1.5 ${
                                       isMe ? 'text-gold' : 'text-ink/50'
                                     }`}
                                   >
-                                    {m.sender_name}
+                                    <span>{m.sender_name}</span>
+                                    {m.sender_name.includes('(AI Assistant)') && (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-semibold uppercase tracking-wider">
+                                        AI Auto-Reply
+                                      </span>
+                                    )}
                                   </div>
                                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
                                   {callLink && (

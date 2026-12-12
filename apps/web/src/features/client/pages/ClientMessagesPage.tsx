@@ -76,7 +76,13 @@ export default function ClientMessagesPage() {
 
   const handleSelectThread = (projectId: string) => {
     setSelectedId(projectId);
-    void collaborationApi.markThreadRead(projectId).then(() => loadThreads()).catch(() => undefined);
+    void collaborationApi
+      .markThreadRead(projectId)
+      .then(() => {
+        window.dispatchEvent(new Event('cabmora:messages-updated'));
+        return loadThreads();
+      })
+      .catch(() => undefined);
   };
 
   const handleSend = async (e: FormEvent) => {
@@ -87,6 +93,7 @@ export default function ClientMessagesPage() {
       await collaborationApi.sendDirectMessage(activeThread.project_id, draft.trim());
       setDraft('');
       await loadThreads();
+      window.dispatchEvent(new Event('cabmora:messages-updated'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not send your message.');
     } finally {

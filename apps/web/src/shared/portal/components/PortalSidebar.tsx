@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useState } from 'react';
 import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { collaborationApi } from '@cabmora/api-client';
 
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
 import {
@@ -17,28 +19,57 @@ const BASE =
 const IDLE = 'text-canvas/60 hover:bg-canvas/5 hover:text-canvas';
 const ACTIVE = 'bg-canvas/10 text-canvas';
 
+function isMessagesNav(to: string): boolean {
+  return to === '/messages' || to === '/client/messages';
+}
+
 function NavLink({
   item,
   active,
   collapsed,
+  badgeCount = 0,
 }: {
   item: PortalNavItem;
   active: boolean;
   collapsed: boolean;
+  badgeCount?: number;
 }) {
   const { icon: Icon, label, to } = item;
+  const showBadge = badgeCount > 0;
+  const displayCount = badgeCount > 99 ? '99+' : String(badgeCount);
+
   return (
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      /* `title` for a mouse, the label itself for a screen reader. Hiding the
-         text with `sr-only` rather than dropping it keeps the link named — an
-         icon-only link with no accessible name is announced as its URL. */
-      title={collapsed ? label : undefined}
-      className={`${BASE} ${active ? ACTIVE : IDLE} ${collapsed ? 'justify-center px-0' : ''}`}
+      title={collapsed ? (showBadge ? `${label} (${badgeCount} unread)` : label) : undefined}
+      className={`${BASE} ${active ? ACTIVE : IDLE} relative ${
+        collapsed ? 'justify-center px-0' : ''
+      }`}
     >
-      <Icon size={20} className={active ? 'text-gold' : undefined} />
-      <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
+      <span className="relative shrink-0 inline-flex items-center justify-center">
+        <Icon size={20} className={active ? 'text-gold' : undefined} />
+        {showBadge && collapsed && (
+          <span className="absolute -top-1.5 -right-2 flex items-center justify-center">
+            <span className="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-red-500 opacity-75" />
+            <span className="relative inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9.5px] font-bold leading-none shadow-sm">
+              {displayCount}
+            </span>
+          </span>
+        )}
+      </span>
+      <span className={collapsed ? 'sr-only' : 'flex-1 truncate'}>{label}</span>
+      {showBadge && !collapsed && (
+        <span className="ml-auto inline-flex items-center gap-1.5 shrink-0">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-85" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+          </span>
+          <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10.5px] font-bold tabular-nums shadow-sm animate-pulse">
+            {displayCount}
+          </span>
+        </span>
+      )}
     </Link>
   );
 }
@@ -87,8 +118,37 @@ export function PortalSidebar({
   footer = PORTAL_NAV_FOOTER,
 }: PortalSidebarProps) {
   const { pathname } = useLocation();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const isActive = (to: string) => (to === '/' ? pathname === '/' : pathname.startsWith(to));
+
+  const refreshUnread = useCallback(async () => {
+    if (!user) {
+      setUnreadMessages(0);
+      return;
+    }
+    try {
+      const threads = await collaborationApi.listMessageThreads();
+      setUnreadMessages(threads.reduce((sum, t) => sum + (t.unread_count || 0), 0));
+    } catch {
+      // Keep last known count on transient errors
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void refreshUnread();
+    const timer = window.setInterval(() => {
+      void refreshUnread();
+    }, 8000);
+    const onUpdated = () => {
+      void refreshUnread();
+    };
+    window.addEventListener('cabmora:messages-updated', onUpdated);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('cabmora:messages-updated', onUpdated);
+    };
+  }, [refreshUnread]);
 
   return (
     <aside
@@ -127,7 +187,13 @@ export function PortalSidebar({
 
       <nav className="flex-1 overflow-y-auto no-scrollbar py-6 px-4 flex flex-col gap-1.5">
         {items.map((item) => (
-          <NavLink key={item.to} item={item} active={isActive(item.to)} collapsed={collapsed} />
+          <NavLink
+            key={item.to}
+            item={item}
+            active={isActive(item.to)}
+            collapsed={collapsed}
+            badgeCount={isMessagesNav(item.to) ? unreadMessages : 0}
+          />
         ))}
         <div className="mt-auto flex flex-col gap-1.5">
           {secondary.map((item) => (

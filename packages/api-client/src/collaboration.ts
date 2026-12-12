@@ -779,6 +779,11 @@ export interface DirectMessageThreadDto {
   messages: DirectMessageItemDto[];
 }
 
+export interface MessageAutoReplySettingDto {
+  enabled: boolean;
+  updated_at?: string | null;
+}
+
 export function listMessageThreads() {
   return apiFetch<DirectMessageThreadDto[]>('/messages/threads');
 }
@@ -799,6 +804,17 @@ export function sendDirectMessage(projectId: string, body: string, attachmentUrl
 export function markThreadRead(projectId: string) {
   return apiFetch<void>(`/messages/threads/${encodeURIComponent(projectId)}/read`, {
     method: 'POST',
+  });
+}
+
+export function getMessageAutoReply() {
+  return apiFetch<MessageAutoReplySettingDto>('/messages/auto-reply');
+}
+
+export function updateMessageAutoReply(enabled: boolean) {
+  return apiFetch<MessageAutoReplySettingDto>('/messages/auto-reply', {
+    method: 'PUT',
+    body: JSON.stringify({ enabled }),
   });
 }
 
