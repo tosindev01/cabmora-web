@@ -73,6 +73,8 @@ export interface CreatorReferralSummaryDto {
 
 export interface AiGeneratedInvoiceApiDto {
   id: string;
+  number?: string | null;
+  project_id?: string | null;
   client: string;
   client_email: string;
   project: string;
@@ -80,9 +82,14 @@ export interface AiGeneratedInvoiceApiDto {
   due: string;
   amount: number;
   subtotal: number;
+  total_minor?: number;
+  currency?: string;
   tax_rate: number;
   tax_amount: number;
-  status: 'Paid' | 'Outstanding' | 'Overdue';
+  status: 'Draft' | 'Issued' | 'Paid' | 'Outstanding' | 'Overdue';
+  invoice_status?: string;
+  pdf_url?: string | null;
+  shared_with_client?: boolean;
   notes: string;
   generated_by_ai: boolean;
   line_items: {
@@ -91,6 +98,33 @@ export interface AiGeneratedInvoiceApiDto {
     quantity: number;
     unit_price: number;
   }[];
+}
+
+export interface AiConversationSummaryDto {
+  id: string;
+  title: string;
+  preview: string;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiMessageDto {
+  id: string;
+  conversation_id: string;
+  sender: 'user' | 'ai';
+  body: string;
+  suggested_links: BriefingActionItemDto[];
+  generated_invoice?: AiGeneratedInvoiceApiDto | null;
+  created_at: string;
+}
+
+export interface AiConversationDetailDto {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: AiMessageDto[];
 }
 
 export interface ScreenSecurityStatusDto {
@@ -416,15 +450,55 @@ export function getCreatorBriefing() {
 
 export interface BriefingChatResponseDto {
   reply: string;
+  conversation_id?: string | null;
+  conversation_title?: string | null;
   suggested_links: BriefingActionItemDto[];
   generated_invoice?: AiGeneratedInvoiceApiDto | null;
   images?: { url: string; caption: string; tag: string }[];
 }
 
-export function chatCreatorBriefing(message: string, images: string[] = []) {
+export function listAiConversations() {
+  return apiFetch<AiConversationSummaryDto[]>('/ai/conversations');
+}
+
+export function createAiConversation(title = 'New conversation') {
+  return apiFetch<AiConversationSummaryDto>('/ai/conversations', {
+    method: 'POST',
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function getAiConversation(conversationId: string) {
+  return apiFetch<AiConversationDetailDto>(
+    `/ai/conversations/${encodeURIComponent(conversationId)}`,
+  );
+}
+
+export function deleteAiConversation(conversationId: string) {
+  return apiFetch<void>(`/ai/conversations/${encodeURIComponent(conversationId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function shareAiInvoiceToClient(invoiceId: string) {
+  return apiFetch<AiGeneratedInvoiceApiDto>(
+    `/ai/invoices/${encodeURIComponent(invoiceId)}/share`,
+    { method: 'POST' },
+  );
+}
+
+export function chatCreatorBriefing(
+  message: string,
+  images: string[] = [],
+  conversationId?: string | null,
+) {
   return apiFetch<BriefingChatResponseDto>('/creators/me/briefing/chat', {
     method: 'POST',
-    body: JSON.stringify({ message, images }),
+    body: JSON.stringify({
+      message,
+      images,
+      conversation_id: conversationId ?? null,
+    }),
   });
 }
 
@@ -503,10 +577,18 @@ export function getClientBriefing() {
   return apiFetch<ClientBriefingDto>('/clients/me/briefing');
 }
 
-export function chatClientBriefing(message: string, images: string[] = []) {
+export function chatClientBriefing(
+  message: string,
+  images: string[] = [],
+  conversationId?: string | null,
+) {
   return apiFetch<BriefingChatResponseDto>('/clients/me/briefing/chat', {
     method: 'POST',
-    body: JSON.stringify({ message, images }),
+    body: JSON.stringify({
+      message,
+      images,
+      conversation_id: conversationId ?? null,
+    }),
   });
 }
 

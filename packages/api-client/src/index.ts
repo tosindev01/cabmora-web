@@ -14,7 +14,10 @@ export * as creatorLandingApi from './creatorLanding';
 export * as supportApi from './support';
 export * as notificationsApi from './notifications';
 export type {
+  AiConversationDetailDto,
+  AiConversationSummaryDto,
   AiGeneratedInvoiceApiDto,
+  AiMessageDto,
   BriefingActionItemDto,
   BriefingChatResponseDto,
   CallStatus,
