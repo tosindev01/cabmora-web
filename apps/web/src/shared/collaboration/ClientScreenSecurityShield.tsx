@@ -15,6 +15,7 @@ interface ClientScreenSecurityShieldProps {
    * or right-click is triggered anywhere outside inputs.
    */
   strictGalleryShield?: boolean;
+  className?: string;
 }
 
 const SESSION_TOKEN_KEY = 'cabmora_client_guard_session_v1';
@@ -73,6 +74,7 @@ export function ClientScreenSecurityShield({
   clientLabel,
   disableScreenshots = true,
   strictGalleryShield = false,
+  className = '',
 }: ClientScreenSecurityShieldProps) {
   const styleId = useId();
   const [sessionToken] = useState(getOrCreateSessionToken);
@@ -500,7 +502,7 @@ export function ClientScreenSecurityShield({
 
   return (
     <div
-      className="relative cabmora-protected-surface"
+      className={`relative cabmora-protected-surface ${className}`}
       onCopy={(e) => {
         if (isEditableElement(e.target)) return;
         e.preventDefault();
@@ -557,7 +559,9 @@ export function ClientScreenSecurityShield({
       {/* Main Protected Content */}
       <div
         className={
-          shieldActive ? 'opacity-0 invisible pointer-events-none select-none' : 'relative'
+          shieldActive
+            ? `opacity-0 invisible pointer-events-none select-none ${className}`
+            : `relative ${className}`
         }
       >
         {children}

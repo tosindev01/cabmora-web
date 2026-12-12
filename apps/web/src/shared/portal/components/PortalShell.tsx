@@ -28,6 +28,8 @@ interface PortalShellProps {
   children: (api: { toggleSidebar: () => void }) => ReactNode;
   /** Swap the nav for a different audience — see CLIENT_NAV. */
   nav?: { items?: PortalNavItem[]; secondary?: PortalNavItem[]; footer?: PortalNavItem[] };
+  /** Lock the shell to the viewport height so split panes (Messages, AI Chat) scroll independently. */
+  fixedViewport?: boolean;
 }
 
 /**
@@ -38,7 +40,12 @@ interface PortalShellProps {
  * `isSidebarOpen` state, and the mobile backdrop — roughly 60 duplicated lines
  * per page across ten pages.
  */
-export function PortalShell({ variant: _variant, nav, children }: PortalShellProps) {
+export function PortalShell({
+  variant: _variant,
+  nav,
+  fixedViewport = false,
+  children,
+}: PortalShellProps) {
   const [open, setOpen] = useState(false);
   const toggleSidebar = () => setOpen((v) => !v);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
@@ -52,7 +59,9 @@ export function PortalShell({ variant: _variant, nav, children }: PortalShellPro
        creating a scroll container. */
     <div
       data-portal-theme={theme}
-      className={`portal-theme-scope min-h-screen flex overflow-x-clip ${PAGE_SURFACE[theme]}`}
+      className={`portal-theme-scope flex ${
+        fixedViewport ? 'h-[100dvh] overflow-hidden' : 'min-h-screen overflow-x-clip'
+      } ${PAGE_SURFACE[theme]}`}
     >
       <PortalSidebar
         open={open}
@@ -66,8 +75,8 @@ export function PortalShell({ variant: _variant, nav, children }: PortalShellPro
         /* Must move with the column, or the content keeps a 260px gutter
            beside a 76px rail. */
         className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
-          collapsed ? CONTENT_OFFSET_COLLAPSED : CONTENT_OFFSET[theme]
-        }`}
+          fixedViewport ? 'h-full min-h-0 overflow-hidden' : ''
+        } ${collapsed ? CONTENT_OFFSET_COLLAPSED : CONTENT_OFFSET[theme]}`}
       >
         {children({ toggleSidebar })}
       </div>

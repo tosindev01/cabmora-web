@@ -18,6 +18,7 @@ interface Props {
   title: ReactNode;
   subtitle?: string;
   children: ReactNode;
+  fixedViewport?: boolean;
 }
 
 /**
@@ -32,7 +33,7 @@ interface Props {
  * sidebar against the warm canvas, which is exactly what the client header
  * used before this moved into the shared shell.
  */
-export function ClientPortalShell({ title, subtitle, children }: Props) {
+export function ClientPortalShell({ title, subtitle, children, fixedViewport = false }: Props) {
   const { user } = useAuth();
   const { id: activeProjectId } = useParams();
   const [disableScreenshots, setDisableScreenshots] = useState(true);
@@ -115,6 +116,7 @@ export function ClientPortalShell({ title, subtitle, children }: Props) {
   return (
     <PortalShell
       variant="light"
+      fixedViewport={fixedViewport}
       nav={{
         items: CLIENT_NAV,
         secondary: canCrossOver ? CLIENT_NAV_SECONDARY : [],
@@ -180,16 +182,37 @@ export function ClientPortalShell({ title, subtitle, children }: Props) {
             )}
           </PortalTopbar>
 
-          <main className="flex-1 overflow-y-auto">
+          <main
+            className={
+              fixedViewport
+                ? 'flex-1 min-h-0 overflow-hidden flex flex-col'
+                : 'flex-1 overflow-y-auto'
+            }
+          >
             <ClientScreenSecurityShield
               disableScreenshots={disableScreenshots}
               strictGalleryShield
+              className={fixedViewport ? 'flex-1 min-h-0 flex flex-col' : undefined}
               clientLabel={
                 user?.first_name ? `${user.first_name}'s Client Account` : 'Protected Client Account'
               }
             >
-              <div className="p-6 lg:p-10">
-                <div className="max-w-[1200px] mx-auto">{children}</div>
+              <div
+                className={
+                  fixedViewport
+                    ? 'p-4 sm:p-6 h-full flex flex-col min-h-0'
+                    : 'p-6 lg:p-10'
+                }
+              >
+                <div
+                  className={
+                    fixedViewport
+                      ? 'max-w-[1200px] w-full mx-auto flex-1 min-h-0 flex flex-col'
+                      : 'max-w-[1200px] mx-auto'
+                  }
+                >
+                  {children}
+                </div>
               </div>
             </ClientScreenSecurityShield>
           </main>

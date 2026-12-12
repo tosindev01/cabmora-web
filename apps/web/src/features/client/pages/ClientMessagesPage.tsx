@@ -136,6 +136,7 @@ export default function ClientMessagesPage() {
     <ClientPortalShell
       title="Messages"
       subtitle="Direct real-time chat with your studio team."
+      fixedViewport
     >
       {error && (
         <div
@@ -166,8 +167,8 @@ export default function ClientMessagesPage() {
           </Link>
         </div>
       ) : (
-        <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row h-[calc(100vh-210px)] min-h-[520px]">
-          <aside className="lg:w-[320px] xl:w-[340px] shrink-0 max-h-[180px] lg:max-h-none lg:h-full border-b lg:border-b-0 lg:border-r border-ink/10 divide-y divide-ink/10 overflow-y-auto">
+        <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row flex-1 min-h-0">
+          <aside className="lg:w-[320px] xl:w-[340px] shrink-0 max-h-[180px] lg:max-h-none lg:h-full border-b lg:border-b-0 lg:border-r border-ink/10 divide-y divide-ink/10 overflow-y-auto overscroll-contain bg-white">
             {threads.map((t) => {
               const active = activeThread?.project_id === t.project_id;
               return (
@@ -237,7 +238,7 @@ export default function ClientMessagesPage() {
 
                 <div
                   ref={chatScrollRef}
-                  className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4 bg-canvas/40 select-text"
+                  className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-4 bg-canvas/40 select-text"
                 >
                   {activeThread.messages.length === 0 ? (
                     <div className="py-12 text-center text-[13.5px] text-ink/45">

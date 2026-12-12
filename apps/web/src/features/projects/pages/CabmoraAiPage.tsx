@@ -373,7 +373,7 @@ export default function CabmoraAiPage() {
   );
 
   return (
-    <PortalShell>
+    <PortalShell fixedViewport>
       {({ toggleSidebar }) => (
         <>
           <PortalTopbar
@@ -386,10 +386,10 @@ export default function CabmoraAiPage() {
             <PortalAvatar />
           </PortalTopbar>
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-            <div className="max-w-[1320px] mx-auto space-y-5">
+          <main className="flex-1 min-h-0 p-4 sm:p-6 overflow-hidden flex flex-col">
+            <div className="max-w-[1320px] w-full mx-auto flex-1 min-h-0 flex flex-col gap-4">
               {/* Compact Live Studio Pulse */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-3 shrink-0">
                 <Link
                   to="/projects"
                   className="bg-white border border-ink/10 rounded-xl px-4 py-3 hover:border-gold transition-colors flex items-center justify-between gap-2"
@@ -435,7 +435,7 @@ export default function CabmoraAiPage() {
               </div>
 
               {/* Claude-Style Split Workspace: Left Chat History Sidebar + Active Chat Canvas */}
-              <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden flex h-[calc(100vh-250px)] min-h-[560px] relative">
+              <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-1 min-h-0 relative">
                 {/* Desktop Left Chat History Sidebar */}
                 <aside className="hidden lg:flex w-[280px] shrink-0 border-r border-ink/10 flex-col">
                   {renderHistorySidebarContent()}

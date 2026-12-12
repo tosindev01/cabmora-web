@@ -185,7 +185,7 @@ export default function MessagesPage() {
   };
 
   return (
-    <PortalShell>
+    <PortalShell fixedViewport>
       {({ toggleSidebar }) => (
         <>
           <PortalTopbar
@@ -225,10 +225,10 @@ export default function MessagesPage() {
             <PortalAvatar />
           </PortalTopbar>
 
-          <main className="flex-1 p-6 lg:p-8 overflow-hidden flex flex-col">
+          <main className="flex-1 min-h-0 p-4 sm:p-6 overflow-hidden flex flex-col">
             {/* Compact AI Auto-Reply live banner at the top of the Messages tab */}
             <div
-              className={`mb-4 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[12.5px] transition-colors ${
+              className={`shrink-0 mb-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[12.5px] transition-colors ${
                 aiAutoReply
                   ? 'bg-gold/12 border-gold/40 text-ink'
                   : 'bg-white border-ink/10 text-ink/60'
@@ -292,10 +292,10 @@ export default function MessagesPage() {
                 </p>
               </div>
             ) : (
-              <div className="flex-1 min-h-[460px] bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row">
-                {/* Thread list */}
-                <aside className="lg:w-[320px] xl:w-[340px] shrink-0 max-h-[200px] lg:max-h-none lg:h-full border-b lg:border-b-0 lg:border-r border-ink/10 flex flex-col min-h-0">
-                  <div className="p-4 border-b border-ink/10">
+              <div className="flex-1 min-h-0 bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-col lg:flex-row">
+                {/* Fixed Left Contacts Pane (never scrolls with the right chat history) */}
+                <aside className="lg:w-[320px] xl:w-[340px] shrink-0 max-h-[190px] lg:max-h-none lg:h-full border-b lg:border-b-0 lg:border-r border-ink/10 flex flex-col min-h-0 overflow-hidden bg-white">
+                  <div className="shrink-0 p-4 border-b border-ink/10">
                     <div className="relative">
                       <Search
                         size={15}
@@ -394,7 +394,7 @@ export default function MessagesPage() {
 
                       <div
                         ref={chatScrollRef}
-                        className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4 bg-canvas/40"
+                        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-4 bg-canvas/40"
                       >
                         {activeThread.messages.length === 0 ? (
                           <div className="py-12 text-center text-[13.5px] text-ink/45">
