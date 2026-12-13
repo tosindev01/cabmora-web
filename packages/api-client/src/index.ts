@@ -24,6 +24,8 @@ export type {
   ClientBriefingDto,
   CommunityCollaborationRequestDto,
   CommunityCommentDto,
+  CommunityCreatorPortfolioItemDto,
+  CommunityCreatorProfileDto,
   CommunityFeedDto,
   CommunityFollowerDto,
   CommunityPostDto,

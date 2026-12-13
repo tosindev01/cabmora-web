@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Heart,
   MessageCircle,
@@ -32,11 +33,13 @@ import { useAuth } from '@/shared/auth';
 import {
   collaborationApi,
   creatorProjectsApi,
+  type CommunityCreatorProfileDto,
   type CommunityFeedDto,
   type CommunityPostDto,
   type Project,
 } from '@cabmora/api-client';
 import { INITIAL_COMMUNITY_FEED } from '@/shared/collaboration/studioWorkspaceStore';
+import { FacebookCreatorProfileView } from '../components/FacebookCreatorProfileView';
 
 interface ActiveCreatorProfile {
   id: string;
@@ -123,6 +126,7 @@ function isVideoPost(post: CommunityPostDto): boolean {
 
 export default function CommunityPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isClientViewer = user?.role === 'customer';
   const [feed, setFeed] = useState<CommunityFeedDto>(INITIAL_COMMUNITY_FEED);
   const [loadingFeed, setLoadingFeed] = useState(true);
@@ -131,6 +135,14 @@ export default function CommunityPage() {
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Facebook-style Creator Profile View state (synced with ?creator=<id>)
+  const selectedProfileCreatorId = searchParams.get('creator');
+  const [activeCreatorProfile, setActiveCreatorProfile] =
+    useState<CommunityCreatorProfileDto | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [followBusy, setFollowBusy] = useState(false);
 
   // Interactive Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -270,12 +282,89 @@ export default function CommunityPage() {
     }
   };
 
+  const loadCreatorProfile = useCallback(async (creatorId: string) => {
+    setLoadingProfile(true);
+    setProfileError(null);
+    try {
+      const data = await collaborationApi.getCommunityCreatorProfile(creatorId);
+      setActiveCreatorProfile(data);
+    } catch {
+      setActiveCreatorProfile(null);
+      setProfileError('Could not load creator profile from the database.');
+    } finally {
+      setLoadingProfile(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedProfileCreatorId) {
+      setActiveCreatorProfile(null);
+      setProfileError(null);
+      return;
+    }
+    void loadCreatorProfile(selectedProfileCreatorId);
+  }, [selectedProfileCreatorId, loadCreatorProfile]);
+
+  const openCreatorProfile = (creatorId: string) => {
+    if (!creatorId) return;
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('creator', creatorId);
+      return next;
+    });
+  };
+
+  const closeCreatorProfile = () => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('creator');
+      return next;
+    });
+  };
+
+  const handleToggleFollowCreator = async () => {
+    if (!selectedProfileCreatorId || followBusy) return;
+    setFollowBusy(true);
+    try {
+      const updatedProfile = await collaborationApi.toggleFollowCommunityCreator(
+        selectedProfileCreatorId,
+      );
+      setActiveCreatorProfile(updatedProfile);
+      // Keep main feed follow state in sync
+      const refreshedFeed = await collaborationApi.getCommunityFeed();
+      setFeed(refreshedFeed);
+      showToast(
+        updatedProfile.followed_by_me
+          ? `You are now following ${updatedProfile.studio_name || updatedProfile.name}.`
+          : `Unfollowed ${updatedProfile.studio_name || updatedProfile.name}.`,
+      );
+    } catch {
+      showToast('Could not update follow status right now.');
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const handleShareProfileLink = (profile: CommunityCreatorProfileDto) => {
+    const shareUrl = `${window.location.origin}/community?creator=${encodeURIComponent(profile.creator_id)}`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(shareUrl);
+    }
+    showToast(`Copied profile link for ${profile.studio_name || profile.name}!`);
+  };
+
   const handleLikePost = async (post: CommunityPostDto) => {
     const wasAutoFollowed = feed.auto_followed_creator_ids.includes(post.creator_id);
     const willLike = !post.liked_by_me;
     try {
       const updated = await collaborationApi.toggleLikeCommunityPost(post.id);
       setFeed(updated);
+      if (selectedProfileCreatorId) {
+        const refreshedProfile = await collaborationApi.getCommunityCreatorProfile(
+          selectedProfileCreatorId,
+        );
+        setActiveCreatorProfile(refreshedProfile);
+      }
       if (willLike && !wasAutoFollowed) {
         showToast(
           `First Like: You liked this completed project & automatically followed ${post.creator_name}!`,
@@ -297,21 +386,33 @@ export default function CommunityPage() {
     showToast(`Copied showcase link for ${post.creator_name}'s completed job!`);
   };
 
-  const handleAddComment = async (postId: string, e: FormEvent) => {
-    e.preventDefault();
-    const text = commentInputs[postId]?.trim();
-    if (!text) return;
+  const submitCommentForPost = async (postId: string, text: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
     try {
       const updated = await collaborationApi.commentOnCommunityPost(postId, {
-        text,
+        text: cleaned,
         author_role: isClientViewer ? 'client' : 'creator',
       });
       setFeed(updated);
+      if (selectedProfileCreatorId) {
+        const refreshedProfile = await collaborationApi.getCommunityCreatorProfile(
+          selectedProfileCreatorId,
+        );
+        setActiveCreatorProfile(refreshedProfile);
+      }
       setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
       setExpandedComments((prev) => ({ ...prev, [postId]: true }));
     } catch {
       showToast('Could not post comment right now. Please try again.');
     }
+  };
+
+  const handleAddComment = async (postId: string, e: FormEvent) => {
+    e.preventDefault();
+    const text = commentInputs[postId]?.trim();
+    if (!text) return;
+    await submitCommentForPost(postId, text);
   };
 
   const handleShareCompletedJob = async (e: FormEvent) => {
@@ -454,6 +555,51 @@ export default function CommunityPage() {
           </PortalTopbar>
 
           <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto bg-canvas">
+            {selectedProfileCreatorId ? (
+              <FacebookCreatorProfileView
+                profile={activeCreatorProfile}
+                loading={loadingProfile}
+                error={profileError}
+                currentUserName={user?.full_name || user?.email || 'Member'}
+                currentUserAvatar={user?.avatar_url}
+                isClientViewer={isClientViewer}
+                followBusy={followBusy}
+                onBack={closeCreatorProfile}
+                onToggleFollow={() => void handleToggleFollowCreator()}
+                onLikePost={handleLikePost}
+                onAddComment={submitCommentForPost}
+                onSharePost={handleSharePostLink}
+                onShareProfileLink={handleShareProfileLink}
+                onCollaborate={(post, profile) => {
+                  if (post) {
+                    setCollabTargetPost(post);
+                  } else {
+                    setCollabTargetPost({
+                      id: `profile-${profile.creator_id}`,
+                      project_id: '',
+                      project_title: `${profile.studio_name || profile.name} Studio Inquiry`,
+                      project_type: profile.specialization || 'Studio Production',
+                      client_name: 'Direct Community Inquiry',
+                      location: profile.location || '',
+                      venue_distance_km: 0,
+                      completed_date: '',
+                      deliverables_summary: '',
+                      creator_id: profile.creator_id,
+                      creator_name: profile.studio_name || profile.name,
+                      creator_handle: profile.handle,
+                      creator_specialization: profile.specialization,
+                      creator_avatar: profile.avatar_url,
+                      caption: '',
+                      media_urls: [],
+                      likes_count: 0,
+                      liked_by_me: false,
+                      comments: [],
+                      created_at: 'Just now',
+                    });
+                  }
+                }}
+              />
+            ) : (
             <div className="max-w-[920px] mx-auto">
               <div className="min-w-0">
                 <div className="bg-forest-dark text-canvas rounded-3xl border border-gold/30 shadow-2xl overflow-hidden">
@@ -586,9 +732,8 @@ export default function CommunityPage() {
                               >
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setSelectedCreatorFilter(isSelected ? null : creator.id)
-                                  }
+                                  onClick={() => openCreatorProfile(creator.id)}
+                                  title={`View ${creator.name}'s profile`}
                                   className="relative cursor-pointer focus:outline-none"
                                 >
                                   <div
@@ -617,7 +762,7 @@ export default function CommunityPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => openBookOrCollabForCreator(creator)}
+                                  onClick={() => openCreatorProfile(creator.id)}
                                   className="mt-2 text-[12px] font-semibold text-canvas/90 group-hover:text-gold truncate max-w-[100px] cursor-pointer"
                                 >
                                   {creator.name}
@@ -721,7 +866,12 @@ export default function CommunityPage() {
                             {/* Post Creator Header */}
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-3.5">
-                                <div className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openCreatorProfile(post.creator_id)}
+                                  title={`View ${post.creator_name}'s creator profile`}
+                                  className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shrink-0 hover:scale-105 transition-transform cursor-pointer focus:outline-none"
+                                >
                                   {post.creator_avatar ? (
                                     <img
                                       src={post.creator_avatar}
@@ -733,12 +883,16 @@ export default function CommunityPage() {
                                       {getInitials(post.creator_name)}
                                     </div>
                                   )}
-                                </div>
+                                </button>
                                 <div>
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <h3 className="text-[16px] sm:text-[17px] font-bold text-white">
+                                    <button
+                                      type="button"
+                                      onClick={() => openCreatorProfile(post.creator_id)}
+                                      className="text-[16px] sm:text-[17px] font-bold text-white hover:text-gold hover:underline transition-colors cursor-pointer text-left"
+                                    >
                                       {post.creator_name}
-                                    </h3>
+                                    </button>
                                     <span
                                       title="Verified Cabmora Creator"
                                       className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gold text-ink"
@@ -750,6 +904,18 @@ export default function CommunityPage() {
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-1.5 text-[12px] text-canvas/65 mt-0.5 flex-wrap">
+                                    {post.creator_handle && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => openCreatorProfile(post.creator_id)}
+                                          className="text-gold/85 hover:underline cursor-pointer"
+                                        >
+                                          {post.creator_handle}
+                                        </button>
+                                        <span>•</span>
+                                      </>
+                                    )}
                                     {post.location && (
                                       <>
                                         <MapPin size={12} className="text-gold shrink-0" />
@@ -1025,6 +1191,7 @@ export default function CommunityPage() {
                 </div>
               </div>
             </div>
+            )}
           </main>
 
           {/* Modal 0: Notifications — Studio Collaboration Desk & Collaboration Requests */}
@@ -1388,7 +1555,14 @@ export default function CommunityPage() {
                       key={creator.id}
                       className="p-3.5 rounded-2xl border border-ink/10 bg-canvas flex items-center justify-between gap-3"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAllCreatorsModal(false);
+                          openCreatorProfile(creator.id);
+                        }}
+                        className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
+                      >
                         <AvatarCircle
                           src={creator.avatar}
                           name={creator.name}
@@ -1397,7 +1571,7 @@ export default function CommunityPage() {
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-[14px] text-ink truncate">
+                            <span className="font-bold text-[14px] text-ink group-hover:text-forest group-hover:underline truncate">
                               {creator.name}
                             </span>
                             {creator.distanceKm > 0 && (
@@ -1414,18 +1588,30 @@ export default function CommunityPage() {
                             {creator.completedJobsCount === 1 ? 'Job' : 'Jobs'}
                           </div>
                         </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowAllCreatorsModal(false);
-                          openBookOrCollabForCreator(creator);
-                        }}
-                        className="px-3.5 py-2 rounded-xl bg-forest text-canvas hover:bg-gold hover:text-ink text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
-                      >
-                        Collaborate
                       </button>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAllCreatorsModal(false);
+                            openCreatorProfile(creator.id);
+                          }}
+                          className="px-3 py-2 rounded-xl border border-ink/15 text-ink hover:border-gold text-[12px] font-semibold cursor-pointer transition-colors"
+                        >
+                          Profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAllCreatorsModal(false);
+                            openBookOrCollabForCreator(creator);
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-forest text-canvas hover:bg-gold hover:text-ink text-[12px] font-semibold cursor-pointer transition-colors"
+                        >
+                          Collaborate
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}

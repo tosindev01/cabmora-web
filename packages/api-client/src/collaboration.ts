@@ -225,6 +225,55 @@ export interface CommunityFollowersDto {
   followers_count: number;
 }
 
+export interface CommunityCreatorPortfolioItemDto {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  media_type: string;
+  media_url: string;
+  description: string;
+  client_name: string;
+  location: string;
+  shoot_year: string;
+  featured: boolean;
+  gallery_images: string[];
+}
+
+export interface CommunityCreatorProfileDto {
+  creator_id: string;
+  name: string;
+  studio_name: string;
+  slug: string;
+  handle: string;
+  avatar_url: string;
+  cover_url: string;
+  specialization: string;
+  categories: string[];
+  bio: string;
+  city: string;
+  country: string;
+  location: string;
+  experience_years: number;
+  team_size: string;
+  currency: string;
+  day_rate: number;
+  socials: Record<string, string>;
+  is_published: boolean;
+  is_verified: boolean;
+  joined_at: string;
+  followers_count: number;
+  completed_jobs_count: number;
+  posts_count: number;
+  total_likes: number;
+  followed_by_me: boolean;
+  is_own_profile: boolean;
+  posts: CommunityPostDto[];
+  portfolio_items: CommunityCreatorPortfolioItemDto[];
+  photos: string[];
+  followers: CommunityFollowerDto[];
+}
+
 export interface StudioTeamMemberApiDto {
   id: string;
   first_name: string;
@@ -594,6 +643,19 @@ export function chatClientBriefing(
 
 export function getCommunityFeed() {
   return apiFetch<CommunityFeedDto>('/community/feed');
+}
+
+export function getCommunityCreatorProfile(creatorId: string) {
+  return apiFetch<CommunityCreatorProfileDto>(
+    `/community/creators/${encodeURIComponent(creatorId)}`,
+  );
+}
+
+export function toggleFollowCommunityCreator(creatorId: string) {
+  return apiFetch<CommunityCreatorProfileDto>(
+    `/community/creators/${encodeURIComponent(creatorId)}/follow`,
+    { method: 'POST' },
+  );
 }
 
 export function shareCompletedJobToCommunity(payload: {
