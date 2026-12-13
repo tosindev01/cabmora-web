@@ -165,6 +165,7 @@ export default function AppRouter() {
           <Route path="/bookings" element={<ClientBookingsPage />} />
           <Route path="/bookings/:id" element={<ClientBookingDetailPage />} />
           <Route path="/community" element={<CommunityPage />} />
+          <Route path="/community/creators/:creatorId" element={<CommunityPage />} />
           <Route path="/team" element={<CreatorTeamPage />} />
           <Route path="/ai" element={<CabmoraAiPage />} />
           <Route path="/referrals" element={<CreatorReferralsPage />} />
@@ -189,6 +190,7 @@ export default function AppRouter() {
           <Route path="/client/projects" element={<ClientProjectsPage />} />
           <Route path="/client/projects/:id" element={<ClientPortalPage />} />
           <Route path="/client/community" element={<CommunityPage />} />
+          <Route path="/client/community/creators/:creatorId" element={<CommunityPage />} />
           <Route path="/client/media" element={<ClientMediaPage />} />
           <Route path="/client/messages" element={<ClientMessagesPage />} />
           <Route path="/client/billing" element={<ClientBillingPage />} />

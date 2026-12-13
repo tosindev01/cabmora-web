@@ -69,11 +69,18 @@ function AvatarBadge({
   className?: string;
   textClass?: string;
 }) {
-  if (src) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
     return (
       <img
         src={src}
         alt={name}
+        onError={() => setFailed(true)}
         className={`${className} rounded-full object-cover shrink-0`}
       />
     );
@@ -129,12 +136,16 @@ export function FacebookCreatorProfileView({
   const [submittingCommentId, setSubmittingCommentId] = useState<string | null>(null);
   const [lightboxPhotos, setLightboxPhotos] = useState<string[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number>(0);
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   // Reset tab when switching to a different creator
   useEffect(() => {
     setActiveTab('posts');
     setExpandedComments({});
     setCommentInputs({});
+    setCoverFailed(false);
+    setAvatarFailed(false);
   }, [profile?.creator_id]);
 
   // Keyboard navigation for lightbox
@@ -248,10 +259,11 @@ export function FacebookCreatorProfileView({
       <div className="bg-white rounded-3xl border border-ink/10 shadow-sm overflow-hidden">
         {/* 1. Full-Width Cover Photo Banner */}
         <div className="relative h-52 sm:h-72 md:h-80 w-full bg-gradient-to-br from-forest-dark via-forest to-[#2B523F] overflow-hidden">
-          {profile.cover_url ? (
+          {profile.cover_url && !coverFailed ? (
             <img
               src={profile.cover_url}
               alt={`${displayName} cover`}
+              onError={() => setCoverFailed(true)}
               onClick={() => openLightbox([profile.cover_url], 0)}
               className="w-full h-full object-cover cursor-pointer hover:scale-[1.01] transition-transform duration-300"
             />
@@ -298,10 +310,11 @@ export function FacebookCreatorProfileView({
             <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-5 text-center sm:text-left">
               <div className="relative -mt-16 sm:-mt-20 shrink-0">
                 <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full p-1 bg-white shadow-xl ring-1 ring-ink/10">
-                  {profile.avatar_url ? (
+                  {profile.avatar_url && !avatarFailed ? (
                     <img
                       src={profile.avatar_url}
                       alt={displayName}
+                      onError={() => setAvatarFailed(true)}
                       onClick={() => openLightbox([profile.avatar_url], 0)}
                       className="w-full h-full rounded-full object-cover cursor-pointer"
                     />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Heart,
   MessageCircle,
@@ -76,11 +76,18 @@ function AvatarCircle({
   sizeClass?: string;
   textClass?: string;
 }) {
-  if (src) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
     return (
       <img
         src={src}
         alt={name}
+        onError={() => setFailed(true)}
         className={`${sizeClass} rounded-full object-cover border border-gold/50 shrink-0`}
       />
     );
@@ -126,18 +133,25 @@ function isVideoPost(post: CommunityPostDto): boolean {
 
 export default function CommunityPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { creatorId: routeCreatorId } = useParams<{ creatorId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const isClientViewer = user?.role === 'customer';
+  const communityBasePath = isClientViewer ? '/client/community' : '/community';
+  const getCreatorProfilePath = (creatorId: string) =>
+    `${communityBasePath}/creators/${encodeURIComponent(creatorId)}`;
+
   const [feed, setFeed] = useState<CommunityFeedDto>(INITIAL_COMMUNITY_FEED);
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
+  const [brokenMediaUrls, setBrokenMediaUrls] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  // Facebook-style Creator Profile View state (synced with ?creator=<id>)
-  const selectedProfileCreatorId = searchParams.get('creator');
+  // Facebook-style Creator Profile View state (supports both /community/creators/:creatorId and ?creator=<id>)
+  const selectedProfileCreatorId = routeCreatorId || searchParams.get('creator');
   const [activeCreatorProfile, setActiveCreatorProfile] =
     useState<CommunityCreatorProfileDto | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
@@ -307,14 +321,14 @@ export default function CommunityPage() {
 
   const openCreatorProfile = (creatorId: string) => {
     if (!creatorId) return;
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('creator', creatorId);
-      return next;
-    });
+    navigate(getCreatorProfilePath(creatorId));
   };
 
   const closeCreatorProfile = () => {
+    if (routeCreatorId) {
+      navigate(communityBasePath);
+      return;
+    }
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete('creator');
@@ -346,7 +360,7 @@ export default function CommunityPage() {
   };
 
   const handleShareProfileLink = (profile: CommunityCreatorProfileDto) => {
-    const shareUrl = `${window.location.origin}/community?creator=${encodeURIComponent(profile.creator_id)}`;
+    const shareUrl = `${window.location.origin}${getCreatorProfilePath(profile.creator_id)}`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       void navigator.clipboard.writeText(shareUrl);
     }
@@ -730,11 +744,10 @@ export default function CommunityPage() {
                                 key={creator.id}
                                 className="flex flex-col items-center text-center group"
                               >
-                                <button
-                                  type="button"
-                                  onClick={() => openCreatorProfile(creator.id)}
+                                <Link
+                                  to={getCreatorProfilePath(creator.id)}
                                   title={`View ${creator.name}'s profile`}
-                                  className="relative cursor-pointer focus:outline-none"
+                                  className="relative cursor-pointer focus:outline-none block"
                                 >
                                   <div
                                     className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full p-[2.5px] transition-transform group-hover:scale-105 ${
@@ -743,30 +756,24 @@ export default function CommunityPage() {
                                         : 'bg-gradient-to-tr from-gold-deep via-gold to-gold-tint'
                                     }`}
                                   >
-                                    {creator.avatar ? (
-                                      <img
-                                        src={creator.avatar}
-                                        alt={creator.name}
-                                        className="w-full h-full rounded-full object-cover border-2 border-forest-dark"
-                                      />
-                                    ) : (
-                                      <div className="w-full h-full rounded-full bg-forest-dark border-2 border-forest-dark text-gold font-serif font-bold text-[18px] flex items-center justify-center">
-                                        {getInitials(creator.name)}
-                                      </div>
-                                    )}
+                                    <AvatarCircle
+                                      src={creator.avatar}
+                                      name={creator.name}
+                                      sizeClass="w-full h-full border-2 border-forest-dark"
+                                      textClass="text-[18px]"
+                                    />
                                   </div>
                                   <span
                                     title="Verified Cabmora Creator"
                                     className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-forest-dark"
                                   />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openCreatorProfile(creator.id)}
-                                  className="mt-2 text-[12px] font-semibold text-canvas/90 group-hover:text-gold truncate max-w-[100px] cursor-pointer"
+                                </Link>
+                                <Link
+                                  to={getCreatorProfilePath(creator.id)}
+                                  className="mt-2 text-[12px] font-semibold text-canvas/90 group-hover:text-gold hover:underline truncate max-w-[100px] cursor-pointer"
                                 >
                                   {creator.name}
-                                </button>
+                                </Link>
                                 <span className="text-[10px] text-canvas/55 truncate max-w-[100px]">
                                   {creator.completedJobsCount}{' '}
                                   {creator.completedJobsCount === 1 ? 'job' : 'jobs'}
@@ -857,6 +864,10 @@ export default function CommunityPage() {
                         const hashtags = getPostHashtags(post);
                         const videoBadge = isVideoPost(post);
                         const shareCount = shareCounts[post.id] ?? 0;
+                        const validMediaUrls = post.media_urls.filter(
+                          (u) => Boolean(u) && !brokenMediaUrls[u],
+                        );
+                        const creatorProfileUrl = getCreatorProfilePath(post.creator_id);
 
                         return (
                           <article
@@ -866,33 +877,26 @@ export default function CommunityPage() {
                             {/* Post Creator Header */}
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-3.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openCreatorProfile(post.creator_id)}
+                                <Link
+                                  to={creatorProfileUrl}
                                   title={`View ${post.creator_name}'s creator profile`}
-                                  className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shrink-0 hover:scale-105 transition-transform cursor-pointer focus:outline-none"
+                                  className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shrink-0 hover:scale-105 transition-transform cursor-pointer focus:outline-none block"
                                 >
-                                  {post.creator_avatar ? (
-                                    <img
-                                      src={post.creator_avatar}
-                                      alt={post.creator_name}
-                                      className="w-full h-full rounded-full object-cover border border-forest-dark"
-                                    />
-                                  ) : (
-                                    <div className="w-full h-full rounded-full bg-forest-dark border border-forest-dark text-gold font-serif font-bold text-[14px] flex items-center justify-center">
-                                      {getInitials(post.creator_name)}
-                                    </div>
-                                  )}
-                                </button>
+                                  <AvatarCircle
+                                    src={post.creator_avatar}
+                                    name={post.creator_name}
+                                    sizeClass="w-full h-full border border-forest-dark"
+                                    textClass="text-[14px]"
+                                  />
+                                </Link>
                                 <div>
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => openCreatorProfile(post.creator_id)}
+                                    <Link
+                                      to={creatorProfileUrl}
                                       className="text-[16px] sm:text-[17px] font-bold text-white hover:text-gold hover:underline transition-colors cursor-pointer text-left"
                                     >
                                       {post.creator_name}
-                                    </button>
+                                    </Link>
                                     <span
                                       title="Verified Cabmora Creator"
                                       className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gold text-ink"
@@ -906,13 +910,12 @@ export default function CommunityPage() {
                                   <div className="flex items-center gap-1.5 text-[12px] text-canvas/65 mt-0.5 flex-wrap">
                                     {post.creator_handle && (
                                       <>
-                                        <button
-                                          type="button"
-                                          onClick={() => openCreatorProfile(post.creator_id)}
+                                        <Link
+                                          to={creatorProfileUrl}
                                           className="text-gold/85 hover:underline cursor-pointer"
                                         >
                                           {post.creator_handle}
-                                        </button>
+                                        </Link>
                                         <span>•</span>
                                       </>
                                     )}
@@ -958,11 +961,17 @@ export default function CommunityPage() {
                             </div>
 
                             {/* Hero Media Frame or Clean Showcase Card when no cover image was attached */}
-                            {post.media_urls.length > 0 ? (
+                            {validMediaUrls.length > 0 ? (
                               <div className="relative rounded-2xl overflow-hidden border border-canvas/10 bg-forest-dark">
                                 <img
-                                  src={post.media_urls[0]}
+                                  src={validMediaUrls[0]}
                                   alt={post.project_title}
+                                  onError={() =>
+                                    setBrokenMediaUrls((prev) => ({
+                                      ...prev,
+                                      [validMediaUrls[0]!]: true,
+                                    }))
+                                  }
                                   className="w-full h-64 sm:h-80 object-cover"
                                 />
 
@@ -1020,13 +1029,19 @@ export default function CommunityPage() {
                             )}
 
                             {/* Secondary thumbnails if post has multiple images */}
-                            {post.media_urls.length > 1 && (
+                            {validMediaUrls.length > 1 && (
                               <div className="grid grid-cols-2 gap-2.5">
-                                {post.media_urls.slice(1).map((url, idx) => (
+                                {validMediaUrls.slice(1).map((url, idx) => (
                                   <img
-                                    key={idx}
+                                    key={url}
                                     src={url}
                                     alt={`${post.project_title} frame ${idx + 2}`}
+                                    onError={() =>
+                                      setBrokenMediaUrls((prev) => ({
+                                        ...prev,
+                                        [url]: true,
+                                      }))
+                                    }
                                     className="w-full h-36 object-cover rounded-xl border border-canvas/10"
                                   />
                                 ))}
