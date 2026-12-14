@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { collaborationApi } from '@cabmora/api-client';
+import {
+  bindAudioUnlock,
+  processIncomingMessageAlert,
+} from '@/shared/notifications/messageSound';
 
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
 import {
@@ -130,16 +134,18 @@ export function PortalSidebar({
     try {
       const threads = await collaborationApi.listMessageThreads();
       setUnreadMessages(threads.reduce((sum, t) => sum + (t.unread_count || 0), 0));
+      processIncomingMessageAlert(threads, user);
     } catch {
       // Keep last known count on transient errors
     }
   }, [user]);
 
   useEffect(() => {
+    bindAudioUnlock();
     void refreshUnread();
     const timer = window.setInterval(() => {
       void refreshUnread();
-    }, 8000);
+    }, 5000);
     const onUpdated = () => {
       void refreshUnread();
     };

@@ -10,6 +10,8 @@ import {
   Send,
   Sparkles,
   Video,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   ApiError,
@@ -17,6 +19,14 @@ import {
   type DirectMessageThreadDto,
 } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
+import { useAuth } from '@/shared/auth';
+import {
+  bindAudioUnlock,
+  isMessageSoundEnabled,
+  playMessageNotificationTone,
+  processIncomingMessageAlert,
+  setMessageSoundEnabled,
+} from '@/shared/notifications/messageSound';
 import {
   DirectCallModal,
   buildCallRoomUrl,
@@ -33,6 +43,7 @@ function formatTime(iso?: string | null) {
 }
 
 export default function MessagesPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const requestedProject = searchParams.get('project');
 
@@ -43,6 +54,7 @@ export default function MessagesPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [replyText, setReplyText] = useState('');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isMessageSoundEnabled());
   const [sending, setSending] = useState(false);
   const [callMode, setCallMode] = useState<DirectCallMode | null>(null);
   const [aiAutoReply, setAiAutoReply] = useState(false);
@@ -73,10 +85,20 @@ export default function MessagesPage() {
     }
   };
 
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setMessageSoundEnabled(next);
+    if (next) {
+      playMessageNotificationTone(true);
+    }
+  };
+
   const loadThreads = useCallback(async () => {
     try {
       const data = await collaborationApi.listMessageThreads();
       setThreads(data);
+      processIncomingMessageAlert(data, user);
       setSelectedId((prev) => {
         if (requestedProject && data.some((t) => t.project_id === requestedProject)) {
           return requestedProject;
@@ -90,9 +112,10 @@ export default function MessagesPage() {
     } finally {
       setLoading(false);
     }
-  }, [requestedProject]);
+  }, [requestedProject, user]);
 
   useEffect(() => {
+    bindAudioUnlock();
     window.scrollTo(0, 0);
     void loadThreads();
     const timer = window.setInterval(() => {
@@ -194,6 +217,24 @@ export default function MessagesPage() {
             icon={MessageSquare}
             onToggleSidebar={toggleSidebar}
           >
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              title={soundEnabled ? 'Mute message alert tone' : 'Enable message alert tone (plays preview)'}
+              aria-label={soundEnabled ? 'Mute message alert tone' : 'Enable message alert tone'}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] font-semibold transition-colors cursor-pointer ${
+                soundEnabled
+                  ? 'bg-white text-ink border-ink/15 hover:border-gold'
+                  : 'bg-ink/5 text-ink/50 border-ink/10 hover:border-ink/25'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 size={14} className="text-gold-deep" />
+              ) : (
+                <VolumeX size={14} />
+              )}
+              <span className="hidden md:inline">{soundEnabled ? 'Tone On' : 'Muted'}</span>
+            </button>
             <button
               type="button"
               role="switch"

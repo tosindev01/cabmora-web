@@ -1,12 +1,29 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, FolderOpen, MessageSquare, Phone, Send, Video } from 'lucide-react';
+import {
+  CheckCheck,
+  FolderOpen,
+  MessageSquare,
+  Phone,
+  Send,
+  Video,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   ApiError,
   collaborationApi,
   type DirectMessageThreadDto,
 } from '@cabmora/api-client';
 import { ClientPortalShell } from '@/features/client/components/ClientPortalShell';
+import { useAuth } from '@/shared/auth';
+import {
+  bindAudioUnlock,
+  isMessageSoundEnabled,
+  playMessageNotificationTone,
+  processIncomingMessageAlert,
+  setMessageSoundEnabled,
+} from '@/shared/notifications/messageSound';
 import {
   DirectCallModal,
   buildCallRoomUrl,
@@ -23,6 +40,7 @@ function formatTime(iso?: string | null) {
 }
 
 export default function ClientMessagesPage() {
+  const { user } = useAuth();
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const [threads, setThreads] = useState<DirectMessageThreadDto[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
@@ -31,11 +49,22 @@ export default function ClientMessagesPage() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [callMode, setCallMode] = useState<DirectCallMode | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isMessageSoundEnabled());
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setMessageSoundEnabled(next);
+    if (next) {
+      playMessageNotificationTone(true);
+    }
+  };
 
   const loadThreads = useCallback(async () => {
     try {
       const data = await collaborationApi.listMessageThreads();
       setThreads(data);
+      processIncomingMessageAlert(data, user);
       setSelectedId((prev) => {
         if (prev && data.some((t) => t.project_id === prev)) return prev;
         return data[0]?.project_id ?? '';
@@ -46,9 +75,10 @@ export default function ClientMessagesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
+    bindAudioUnlock();
     void loadThreads();
     const timer = window.setInterval(() => {
       void loadThreads();
@@ -209,6 +239,25 @@ export default function ClientMessagesPage() {
                     <p className="text-[12.5px] text-ink/55">Cabmora Studio Team</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleToggleSound}
+                      title={
+                        soundEnabled
+                          ? 'Mute message alert tone'
+                          : 'Enable message alert tone (plays preview)'
+                      }
+                      aria-label={
+                        soundEnabled ? 'Mute message alert tone' : 'Enable message alert tone'
+                      }
+                      className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                        soundEnabled
+                          ? 'border-ink/15 text-gold-deep hover:border-gold hover:bg-gold/10'
+                          : 'border-ink/10 text-ink/40 hover:border-ink/25'
+                      }`}
+                    >
+                      {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleStartCall('audio')}
