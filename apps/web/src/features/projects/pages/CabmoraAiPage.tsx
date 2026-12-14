@@ -260,7 +260,7 @@ export default function CabmoraAiPage() {
   }, [filteredConversations]);
 
   const renderHistorySidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#FBF9F5]">
+    <div className="flex flex-col h-full bg-canvas">
       <div className="p-3.5 border-b border-ink/10 space-y-2.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -333,7 +333,7 @@ export default function CabmoraAiPage() {
                     <div className="min-w-0 flex-1">
                       <div
                         className={`text-[12.5px] font-medium truncate ${
-                          isActive ? 'text-white' : 'text-ink'
+                          isActive ? 'text-current font-semibold' : 'text-ink'
                         }`}
                       >
                         {conv.title}
@@ -341,7 +341,7 @@ export default function CabmoraAiPage() {
                       {conv.preview && (
                         <div
                           className={`text-[11px] truncate mt-0.5 ${
-                            isActive ? 'text-canvas/65' : 'text-ink/45'
+                            isActive ? 'text-current opacity-75' : 'text-ink/50'
                           }`}
                         >
                           {conv.preview}
@@ -354,8 +354,8 @@ export default function CabmoraAiPage() {
                       onClick={(e) => void handleDeleteConversation(e, conv.id)}
                       className={`p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer ${
                         isActive
-                          ? 'text-canvas/65 hover:text-white hover:bg-white/10'
-                          : 'text-ink/40 hover:text-red-600 hover:bg-red-50'
+                          ? 'text-current opacity-75 hover:opacity-100 hover:bg-black/10'
+                          : 'text-ink/45 hover:text-red-600 hover:bg-red-50'
                       }`}
                     >
                       <Trash2 size={13} />
@@ -467,7 +467,7 @@ export default function CabmoraAiPage() {
                       className="fixed inset-0 bg-black/45"
                       onClick={() => setMobileHistoryOpen(false)}
                     />
-                    <div className="relative z-10 w-[290px] max-w-[85vw] h-full bg-[#FBF9F5] shadow-2xl">
+                    <div className="relative z-10 w-[290px] max-w-[85vw] h-full bg-canvas shadow-2xl">
                       {renderHistorySidebarContent()}
                     </div>
                   </div>
@@ -509,7 +509,7 @@ export default function CabmoraAiPage() {
                     </button>
                   </header>
 
-                  <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 bg-canvas/35">
+                  <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 bg-canvas">
                     {loadingMessages ? (
                       <div className="h-full flex items-center justify-center text-[13px] text-ink/50">
                         Loading conversation…
@@ -595,7 +595,7 @@ export default function CabmoraAiPage() {
 
                             <div
                               className={`text-[10.5px] text-right ${
-                                m.sender === 'user' ? 'text-canvas/55' : 'text-ink/40'
+                                m.sender === 'user' ? 'text-current opacity-70' : 'text-ink/45'
                               }`}
                             >
                               {m.timestamp}

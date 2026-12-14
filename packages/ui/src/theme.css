@@ -230,6 +230,11 @@ form:invalid .dim-until-valid:hover {
   background-color: rgba(250, 249, 246, 0.08);
 }
 .portal-theme-scope[data-portal-theme='dark'] .bg-canvas,
+.portal-theme-scope[data-portal-theme='dark'] .bg-\[\#FBF9F5\],
+.portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/20,
+.portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/25,
+.portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/30,
+.portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/35,
 .portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/40,
 .portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/50,
 .portal-theme-scope[data-portal-theme='dark'] .bg-canvas\/60,
@@ -238,8 +243,12 @@ form:invalid .dim-until-valid:hover {
 .portal-theme-scope[data-portal-theme='dark'] .bg-panel-950 {
   background-color: var(--color-forest-dark);
 }
-.portal-theme-scope[data-portal-theme='dark'] .bg-ink\/5 {
-  background-color: rgba(250, 249, 246, 0.07);
+.portal-theme-scope[data-portal-theme='dark'] .bg-ink\/5,
+.portal-theme-scope[data-portal-theme='dark'] .bg-ink\/6,
+.portal-theme-scope[data-portal-theme='dark'] .bg-ink\/8,
+.portal-theme-scope[data-portal-theme='dark'] .hover\:bg-ink\/5:hover,
+.portal-theme-scope[data-portal-theme='dark'] .hover\:bg-ink\/6:hover {
+  background-color: rgba(250, 249, 246, 0.08);
 }
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink\/10 {
   background-color: rgba(250, 249, 246, 0.14);
@@ -308,6 +317,8 @@ form:invalid .dim-until-valid:hover {
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold.text-ink,
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold .text-ink,
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink,
+.portal-theme-scope[data-portal-theme='dark'] .bg-ink *,
+.portal-theme-scope[data-portal-theme='dark'] .bg-ink.text-gold,
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink.text-canvas,
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink.text-white,
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink .text-canvas,
