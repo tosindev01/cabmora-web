@@ -11,6 +11,11 @@ export { PORTRAIT_BIAS, focalStyle } from './focal';
  * be H.264 or ProRes and the extension says nothing about it; the server knows
  * what was uploaded.
  */
-export function isVideo(media: { content_type?: string | null }): boolean {
-  return Boolean(media.content_type?.startsWith('video/'));
+export function isVideo(media: {
+  content_type?: string | null;
+  filename?: string | null;
+}): boolean {
+  if (media.content_type?.toLowerCase().startsWith('video/')) return true;
+  if (media.filename && /\.(mp4|mov|webm|m4v|ogg)$/i.test(media.filename)) return true;
+  return false;
 }

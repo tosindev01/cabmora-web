@@ -665,9 +665,9 @@ export default function ClientPortalPage() {
                 <video
                   src={media.url ?? undefined}
                   preload="metadata"
-                  muted
                   playsInline
                   controls
+                  onClick={(e) => e.stopPropagation()}
                   className="w-full h-auto block bg-black"
                 />
               ) : (

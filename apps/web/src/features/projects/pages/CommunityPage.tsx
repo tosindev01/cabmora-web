@@ -25,6 +25,7 @@ import {
   Plus,
   ArrowRight,
   Clapperboard,
+  Upload,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
 import { PortalAvatar, PortalShell, PortalTopbar } from '@/shared/portal';
@@ -40,6 +41,7 @@ import {
 } from '@cabmora/api-client';
 import { INITIAL_COMMUNITY_FEED } from '@/shared/collaboration/studioWorkspaceStore';
 import { FacebookCreatorProfileView } from '../components/FacebookCreatorProfileView';
+import { formatRelativeTime, isVideoMediaUrl } from '@/shared/community/communityUtils';
 
 interface ActiveCreatorProfile {
   id: string;
@@ -173,6 +175,17 @@ export default function CommunityPage() {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [selectedCompletedId, setSelectedCompletedId] = useState<string>('');
   const [shareCaption, setShareCaption] = useState('');
+  const [shareAttachments, setShareAttachments] = useState<
+    { storage_ref: string; preview_url: string; media_type: 'image' | 'video'; filename: string }[]
+  >([]);
+  const [uploadingShareMedia, setUploadingShareMedia] = useState(false);
+  const shareFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [, setTimeTick] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setTimeTick((t) => t + 1), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Collaborate / Book Proposal Modal State
   const [collabTargetPost, setCollabTargetPost] = useState<CommunityPostDto | null>(null);
@@ -429,6 +442,29 @@ export default function CommunityPage() {
     await submitCommentForPost(postId, text);
   };
 
+  const handleUploadShareMedia = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingShareMedia(true);
+    try {
+      const uploaded: {
+        storage_ref: string;
+        preview_url: string;
+        media_type: 'image' | 'video';
+        filename: string;
+      }[] = [];
+      for (const file of Array.from(files).slice(0, 6)) {
+        const res = await collaborationApi.uploadCommunityMedia(file);
+        uploaded.push(res);
+      }
+      setShareAttachments((prev) => [...prev, ...uploaded]);
+      showToast(`Attached ${uploaded.length} media file${uploaded.length === 1 ? '' : 's'}.`);
+    } catch {
+      showToast('Could not upload media. Please check file type (JPG, PNG, WEBP, MP4, MOV).');
+    } finally {
+      setUploadingShareMedia(false);
+    }
+  };
+
   const handleShareCompletedJob = async (e: FormEvent) => {
     e.preventDefault();
     const proj =
@@ -449,10 +485,11 @@ export default function CommunityPage() {
         caption:
           shareCaption.trim() ||
           `Completed and delivered "${proj.title}"${proj.location ? ` in ${proj.location}` : ''}. Open to collaborating with creators and clients on upcoming shoots!`,
-        media_urls: [],
+        media_urls: shareAttachments.map((a) => a.storage_ref),
       });
       setFeed(updated);
       setShareCaption('');
+      setShareAttachments([]);
       setIsShareModalOpen(false);
       showToast(`Completed job "${proj.title}" published to Cabmora Community!`);
     } catch {
@@ -926,7 +963,7 @@ export default function CommunityPage() {
                                         <span>•</span>
                                       </>
                                     )}
-                                    <span>{post.created_at}</span>
+                                    <span>{formatRelativeTime(post.created_at_iso, post.created_at)}</span>
                                     {post.venue_distance_km > 0 && (
                                       <span className="hidden sm:inline text-gold/80">
                                         • {post.venue_distance_km} km away
@@ -960,23 +997,33 @@ export default function CommunityPage() {
                               </div>
                             </div>
 
-                            {/* Hero Media Frame or Clean Showcase Card when no cover image was attached */}
+                            {/* Hero Media Frame (Photo or Video) or Clean Showcase Card */}
                             {validMediaUrls.length > 0 ? (
                               <div className="relative rounded-2xl overflow-hidden border border-canvas/10 bg-forest-dark">
-                                <img
-                                  src={validMediaUrls[0]}
-                                  alt={post.project_title}
-                                  onError={() =>
-                                    setBrokenMediaUrls((prev) => ({
-                                      ...prev,
-                                      [validMediaUrls[0]!]: true,
-                                    }))
-                                  }
-                                  className="w-full h-64 sm:h-80 object-cover"
-                                />
+                                {isVideoMediaUrl(validMediaUrls[0]!) ? (
+                                  <video
+                                    src={validMediaUrls[0]}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    className="w-full max-h-[420px] bg-black block"
+                                  />
+                                ) : (
+                                  <img
+                                    src={validMediaUrls[0]}
+                                    alt={post.project_title}
+                                    onError={() =>
+                                      setBrokenMediaUrls((prev) => ({
+                                        ...prev,
+                                        [validMediaUrls[0]!]: true,
+                                      }))
+                                    }
+                                    className="w-full h-64 sm:h-80 object-cover"
+                                  />
+                                )}
 
-                                <div className="absolute top-3.5 right-3.5 px-3 py-1 rounded-full bg-forest-dark/85 backdrop-blur-md border border-canvas/15 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-lg">
-                                  {videoBadge ? (
+                                <div className="pointer-events-none absolute top-3.5 right-3.5 px-3 py-1 rounded-full bg-forest-dark/85 backdrop-blur-md border border-canvas/15 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-lg">
+                                  {videoBadge || isVideoMediaUrl(validMediaUrls[0]!) ? (
                                     <>
                                       <Play size={12} className="fill-white text-white" />
                                       <span>Video</span>
@@ -989,21 +1036,23 @@ export default function CommunityPage() {
                                   )}
                                 </div>
 
-                                <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-forest-dark/95 via-forest-dark/70 to-transparent flex flex-wrap items-end justify-between gap-2">
-                                  <div>
-                                    <div className="text-[10px] uppercase tracking-wider font-bold text-gold">
-                                      {post.project_type} • Client: {post.client_name}
+                                {!isVideoMediaUrl(validMediaUrls[0]!) && (
+                                  <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-forest-dark/95 via-forest-dark/70 to-transparent flex flex-wrap items-end justify-between gap-2">
+                                    <div>
+                                      <div className="text-[10px] uppercase tracking-wider font-bold text-gold">
+                                        {post.project_type} • Client: {post.client_name}
+                                      </div>
+                                      <div className="text-[13.5px] font-serif font-bold text-white">
+                                        {post.project_title}
+                                      </div>
                                     </div>
-                                    <div className="text-[13.5px] font-serif font-bold text-white">
-                                      {post.project_title}
-                                    </div>
+                                    {post.deliverables_summary && (
+                                      <span className="text-[11px] text-canvas/80 bg-forest/80 px-2.5 py-1 rounded-lg border border-canvas/10">
+                                        {post.deliverables_summary}
+                                      </span>
+                                    )}
                                   </div>
-                                  {post.deliverables_summary && (
-                                    <span className="text-[11px] text-canvas/80 bg-forest/80 px-2.5 py-1 rounded-lg border border-canvas/10">
-                                      {post.deliverables_summary}
-                                    </span>
-                                  )}
-                                </div>
+                                )}
                               </div>
                             ) : (
                               <div className="rounded-2xl border border-gold/25 bg-forest-dark/90 p-5 flex flex-wrap items-center justify-between gap-3">
@@ -1028,23 +1077,34 @@ export default function CommunityPage() {
                               </div>
                             )}
 
-                            {/* Secondary thumbnails if post has multiple images */}
+                            {/* Secondary thumbnails if post has multiple images or videos */}
                             {validMediaUrls.length > 1 && (
                               <div className="grid grid-cols-2 gap-2.5">
-                                {validMediaUrls.slice(1).map((url, idx) => (
-                                  <img
-                                    key={url}
-                                    src={url}
-                                    alt={`${post.project_title} frame ${idx + 2}`}
-                                    onError={() =>
-                                      setBrokenMediaUrls((prev) => ({
-                                        ...prev,
-                                        [url]: true,
-                                      }))
-                                    }
-                                    className="w-full h-36 object-cover rounded-xl border border-canvas/10"
-                                  />
-                                ))}
+                                {validMediaUrls.slice(1).map((url, idx) =>
+                                  isVideoMediaUrl(url) ? (
+                                    <video
+                                      key={url}
+                                      src={url}
+                                      controls
+                                      playsInline
+                                      preload="metadata"
+                                      className="w-full h-40 object-cover rounded-xl border border-canvas/10 bg-black"
+                                    />
+                                  ) : (
+                                    <img
+                                      key={url}
+                                      src={url}
+                                      alt={`${post.project_title} frame ${idx + 2}`}
+                                      onError={() =>
+                                        setBrokenMediaUrls((prev) => ({
+                                          ...prev,
+                                          [url]: true,
+                                        }))
+                                      }
+                                      className="w-full h-36 object-cover rounded-xl border border-canvas/10"
+                                    />
+                                  ),
+                                )}
                               </div>
                             )}
 
@@ -1142,7 +1202,7 @@ export default function CommunityPage() {
                                           </span>
                                         </div>
                                         <span className="text-[10.5px] text-canvas/45">
-                                          {cm.created_at}
+                                          {formatRelativeTime(cm.created_at_iso, cm.created_at)}
                                         </span>
                                       </div>
                                       <p className="text-[12.5px] text-canvas/80 mt-1">{cm.text}</p>
@@ -1366,7 +1426,7 @@ export default function CommunityPage() {
                               {fol.specialization}
                             </div>
                             <div className="text-[10.5px] text-gold mt-0.5">
-                              Followed {fol.followed_at}
+                              Followed {formatRelativeTime(fol.followed_at_iso, fol.followed_at)}
                               {fol.auto_followed_via_like ? ' • Auto-followed on first like' : ''}
                             </div>
                           </div>
@@ -1433,6 +1493,72 @@ export default function CommunityPage() {
                   />
                 </div>
 
+                {/* Attach Photos or Videos to Community Post */}
+                <div className="space-y-2">
+                  <label className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink/60">
+                    Attach Photos or Videos (Optional — auto-uses project gallery if empty)
+                  </label>
+                  <div
+                    onClick={() => shareFileInputRef.current?.click()}
+                    className="border-2 border-dashed border-ink/15 hover:border-gold rounded-xl p-4 text-center cursor-pointer transition-colors bg-canvas/50"
+                  >
+                    <Upload size={18} className="mx-auto text-gold-deep mb-1" />
+                    <div className="text-[12.5px] font-semibold text-ink">
+                      {uploadingShareMedia
+                        ? 'Uploading media…'
+                        : 'Click to attach images or videos (JPG, PNG, WEBP, MP4, MOV)'}
+                    </div>
+                    <input
+                      ref={shareFileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/*,video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleUploadShareMedia(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+
+                  {shareAttachments.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      {shareAttachments.map((att, idx) => (
+                        <div
+                          key={att.storage_ref}
+                          className="relative rounded-lg overflow-hidden border border-ink/15 bg-black/5 h-24"
+                        >
+                          {att.media_type === 'video' ? (
+                            <video
+                              src={att.preview_url}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="w-full h-full object-cover bg-black"
+                            />
+                          ) : (
+                            <img
+                              src={att.preview_url}
+                              alt={att.filename}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShareAttachments((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            aria-label="Remove attachment"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X size={11} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -1443,7 +1569,7 @@ export default function CommunityPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting || completedProjects.length === 0}
+                    disabled={submitting || uploadingShareMedia || completedProjects.length === 0}
                     className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Share2 size={14} />

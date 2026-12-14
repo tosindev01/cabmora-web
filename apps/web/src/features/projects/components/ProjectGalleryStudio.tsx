@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Monitor,
   Palette,
+  Play,
   Redo2,
   Send,
   Settings,
@@ -50,6 +51,7 @@ import {
   LOOK_AND_FEEL_PRESETS,
 } from '@/shared/gallery/galleryDesignPresets';
 import { GalleryCanvasPreview } from '@/shared/gallery/GalleryCanvasPreview';
+import { isVideo } from '@/shared/media';
 
 type GalleryStep = 'details' | 'media' | 'design' | 'setup' | 'share';
 
@@ -120,6 +122,7 @@ export function ProjectGalleryStudio({
   const [step, setStep] = useState<GalleryStep>('design');
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [playingVideoAsset, setPlayingVideoAsset] = useState<ProjectAssetDto | null>(null);
 
   const [design, setDesign] = useState<GalleryDesignUpdateDto>({
     ...DEFAULT_GALLERY_DESIGN,
@@ -1008,12 +1011,35 @@ export function ProjectGalleryStudio({
                         >
                           <div className="relative bg-ink/5 flex items-center justify-center min-h-[110px] max-h-[160px] overflow-hidden">
                             {asset.url ? (
-                              <img
-                                src={asset.url}
-                                alt={asset.filename}
-                                onError={refreshAssetUrls}
-                                className="w-full max-h-[160px] object-contain block"
-                              />
+                              isVideo(asset) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPlayingVideoAsset(asset)}
+                                  className="relative w-full h-[140px] bg-black flex items-center justify-center cursor-pointer group"
+                                  title={`Play ${asset.filename}`}
+                                >
+                                  <video
+                                    src={asset.url}
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                    onError={refreshAssetUrls}
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <span className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover:bg-black/20 transition-colors">
+                                    <span className="w-10 h-10 rounded-full bg-white/90 text-ink flex items-center justify-center shadow-lg">
+                                      <Play size={16} className="fill-ink ml-0.5" />
+                                    </span>
+                                  </span>
+                                </button>
+                              ) : (
+                                <img
+                                  src={asset.url}
+                                  alt={asset.filename}
+                                  onError={refreshAssetUrls}
+                                  className="w-full max-h-[160px] object-contain block"
+                                />
+                              )
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-[11px] text-ink/45">
                                 {asset.preview_pending ? 'Rendering…' : 'No preview'}
@@ -1780,6 +1806,28 @@ export function ProjectGalleryStudio({
               watermarkText={project.creator_name || 'CABMORA'}
               onMediaError={refreshAssetUrls}
               totalCommentsCount={comments.length}
+            />
+          </div>
+        </Modal>
+      )}
+
+      {/* Gallery Video Playback Modal */}
+      {playingVideoAsset && playingVideoAsset.url && (
+        <Modal
+          open
+          onOpenChange={(next) => !next && setPlayingVideoAsset(null)}
+          size="lg"
+          title={playingVideoAsset.filename}
+        >
+          <div className="bg-black rounded-xl overflow-hidden">
+            <video
+              key={playingVideoAsset.id}
+              src={playingVideoAsset.url}
+              controls
+              autoPlay
+              playsInline
+              onError={refreshAssetUrls}
+              className="w-full max-h-[75vh] bg-black block"
             />
           </div>
         </Modal>

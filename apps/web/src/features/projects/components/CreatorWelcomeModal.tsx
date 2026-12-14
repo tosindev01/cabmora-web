@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
   Bot,
   CalendarClock,
+  CheckCircle2,
   CheckSquare,
   CloudSun,
   FolderKanban,
@@ -15,13 +16,37 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
-import type { CreatorBriefingDto } from '@cabmora/api-client';
+import { collaborationApi, type CreatorBriefingDto } from '@cabmora/api-client';
 import { CreatorAiAssistantPanel } from '@/features/projects/components/CreatorAiAssistantPanel';
+
+const DISMISSED_BRIEF_MESSAGES_KEY = 'cabmora_brief_dismissed_message_ids_v1';
+
+function loadDismissedMessageIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_BRIEF_MESSAGES_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.filter((v): v is string => typeof v === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDismissedMessageIds(ids: Set<string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DISMISSED_BRIEF_MESSAGES_KEY, JSON.stringify(Array.from(ids).slice(-200)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface CreatorWelcomeModalProps {
   briefing: CreatorBriefingDto;
   open: boolean;
   onClose: () => void;
+  onMessageRead?: (projectId: string, messageId?: string) => void;
 }
 
 const KIND_STYLE: Record<string, { icon: typeof AlertCircle; badge: string; label: string }> = {
@@ -57,16 +82,72 @@ const KIND_STYLE: Record<string, { icon: typeof AlertCircle; badge: string; labe
   },
 };
 
-export function CreatorWelcomeModal({ briefing, open, onClose }: CreatorWelcomeModalProps) {
+export function CreatorWelcomeModal({
+  briefing,
+  open,
+  onClose,
+  onMessageRead,
+}: CreatorWelcomeModalProps) {
   const [showChat, setShowChat] = useState(false);
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadDismissedMessageIds());
+  const [viewedMessage, setViewedMessage] = useState<
+    NonNullable<CreatorBriefingDto['pending_messages']>[number] | null
+  >(null);
+
+  // Clear inline viewed message whenever modal closes so reopening starts fresh without seen messages.
+  useEffect(() => {
+    if (!open) {
+      setViewedMessage(null);
+      setDismissedIds(loadDismissedMessageIds());
+    }
+  }, [open]);
 
   if (!open) return null;
 
   const weather = briefing.next_project_weather ?? null;
   const newClients = briefing.new_clients ?? [];
   const pendingMessages = briefing.pending_messages ?? [];
-  const unreadMessages = pendingMessages.filter((m) => m.unread);
+  const unreadMessages = pendingMessages.filter((m) => m.unread && !dismissedIds.has(m.id));
   const primaryUrl = briefing.action_items[0]?.url ?? '/projects';
+
+  const handleOpenRecentMessage = (
+    msg: NonNullable<CreatorBriefingDto['pending_messages']>[number],
+  ) => {
+    // Display the clicked message now, and mark it read + dismissed so reopening the brief never shows it again.
+    setViewedMessage(msg);
+    const next = new Set(dismissedIds);
+    next.add(msg.id);
+    setDismissedIds(next);
+    saveDismissedMessageIds(next);
+    if (msg.project_id) {
+      void collaborationApi
+        .markThreadRead(msg.project_id)
+        .then(() => {
+          window.dispatchEvent(new Event('cabmora:messages-updated'));
+        })
+        .catch(() => undefined);
+    }
+    onMessageRead?.(msg.project_id, msg.id);
+  };
+
+  const handleActionItemClick = (item: CreatorBriefingDto['action_items'][number]) => {
+    if ((item.kind === 'comment' || item.url.startsWith('/messages')) && item.project_id) {
+      const next = new Set(dismissedIds);
+      for (const m of pendingMessages) {
+        if (m.project_id === item.project_id) next.add(m.id);
+      }
+      setDismissedIds(next);
+      saveDismissedMessageIds(next);
+      void collaborationApi
+        .markThreadRead(item.project_id)
+        .then(() => {
+          window.dispatchEvent(new Event('cabmora:messages-updated'));
+        })
+        .catch(() => undefined);
+      onMessageRead?.(item.project_id);
+    }
+    onClose();
+  };
 
   return (
     <Modal
@@ -194,6 +275,75 @@ export function CreatorWelcomeModal({ briefing, open, onClose }: CreatorWelcomeM
                 </div>
               )}
 
+              {viewedMessage && (
+                <div className="rounded-2xl bg-forest-light/85 border border-gold/45 p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                        <CheckCircle2 size={13} /> Message Opened &amp; Marked Read
+                      </div>
+                      <div className="text-[14px] font-semibold text-white mt-0.5">
+                        {viewedMessage.client_name} • {viewedMessage.project_title}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewedMessage(null)}
+                      aria-label="Close message preview"
+                      className="text-canvas/55 hover:text-white cursor-pointer p-1"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <p className="text-[13px] text-canvas/90 leading-relaxed whitespace-pre-wrap">
+                    {viewedMessage.preview}
+                  </p>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-canvas/55">{viewedMessage.received_at}</span>
+                    <Link
+                      to={`/messages?project=${encodeURIComponent(viewedMessage.project_id)}`}
+                      onClick={onClose}
+                      className="px-3 py-1.5 rounded-lg bg-gold text-ink text-[11.5px] font-semibold hover:bg-gold-dark inline-flex items-center gap-1"
+                    >
+                      <span>Reply in Messages</span>
+                      <ArrowRight size={12} />
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {unreadMessages.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] uppercase tracking-[0.16em] text-canvas/55 font-semibold">
+                    Recent Unread Messages ({unreadMessages.length})
+                  </div>
+                  {unreadMessages.slice(0, 5).map((msg) => (
+                    <button
+                      key={msg.id}
+                      type="button"
+                      onClick={() => handleOpenRecentMessage(msg)}
+                      className="w-full text-left flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-forest-dark/80 border border-sky-400/25 hover:border-gold/60 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="p-2 rounded-xl border shrink-0 bg-sky-500/15 text-sky-300 border-sky-500/30">
+                          <MessageSquare size={14} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-semibold text-white truncate">
+                            {msg.client_name} · {msg.project_title}
+                          </div>
+                          <div className="text-[12px] text-canvas/70 truncate">{msg.preview}</div>
+                          <div className="text-[10.5px] text-canvas/45 mt-0.5">
+                            {msg.received_at}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight size={15} className="text-gold shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {briefing.action_items.length > 0 ? (
                 <div className="space-y-2.5">
                   <div className="text-[11px] uppercase tracking-[0.16em] text-canvas/55 font-semibold">
@@ -206,7 +356,7 @@ export function CreatorWelcomeModal({ briefing, open, onClose }: CreatorWelcomeM
                       <Link
                         key={idx}
                         to={item.url}
-                        onClick={onClose}
+                        onClick={() => handleActionItemClick(item)}
                         className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-forest-dark/80 border border-canvas/10 hover:border-gold/50 transition-colors"
                       >
                         <div className="flex items-start gap-3 min-w-0">

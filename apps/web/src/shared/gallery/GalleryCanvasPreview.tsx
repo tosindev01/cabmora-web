@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Image as ImageIcon, MessageSquare, Play } from 'lucide-react';
+import { Heart, Image as ImageIcon, MessageSquare, Play, X } from 'lucide-react';
 import type { GalleryDesignDto } from '@cabmora/api-client';
 import {
   DEFAULT_GALLERY_DESIGN,
@@ -76,6 +76,7 @@ export function GalleryCanvasPreview({
 
   const [activeSceneId, setActiveSceneId] = useState<string>('all');
   const [burst, setBurst] = useState<{ id: string; key: number } | null>(null);
+  const [inlineVideo, setInlineVideo] = useState<PreviewPhotoItem | null>(null);
   const clickTimerRef = useRef<number | null>(null);
   const lastCardTapRef = useRef<{ id: string; time: number } | null>(null);
 
@@ -90,9 +91,19 @@ export function GalleryCanvasPreview({
   );
 
   const handlePhotoCardClick = (photo: PreviewPhotoItem) => {
+    const isVid = isVideoItem(photo);
+    // Videos are always playable on click even inside embedded previews when no external lightbox is bound.
+    if (isVid && !onSelectPhoto) {
+      setInlineVideo(photo);
+      return;
+    }
     if (!interactive) return;
     if (!canDoubleTapFavorite) {
-      onSelectPhoto?.(photo);
+      if (onSelectPhoto) {
+        onSelectPhoto(photo);
+      } else if (isVid) {
+        setInlineVideo(photo);
+      }
       return;
     }
 
@@ -118,7 +129,11 @@ export function GalleryCanvasPreview({
     clickTimerRef.current = window.setTimeout(() => {
       lastCardTapRef.current = null;
       clickTimerRef.current = null;
-      onSelectPhoto?.(photo);
+      if (onSelectPhoto) {
+        onSelectPhoto(photo);
+      } else if (isVid) {
+        setInlineVideo(photo);
+      }
     }, 260);
   };
 
@@ -431,20 +446,21 @@ export function GalleryCanvasPreview({
                       <button
                         type="button"
                         onClick={() => handlePhotoCardClick(photo)}
-                        className={`block w-full touch-manipulation ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
+                        className={`block w-full touch-manipulation ${interactive || isVid ? 'cursor-pointer' : 'cursor-default'}`}
                       >
                         {isVid ? (
-                          <div className="relative w-full">
+                          <div className="relative w-full bg-black min-h-[140px]">
                             <video
                               src={photo.url ?? ''}
                               preload="metadata"
                               muted
                               playsInline
+                              onError={onMediaError}
                               className="w-full h-auto block"
                             />
-                            <span className="absolute inset-0 flex items-center justify-center bg-noir/25">
-                              <span className="w-10 h-10 rounded-full bg-noir/70 text-white flex items-center justify-center">
-                                <Play size={16} className="fill-white ml-0.5" />
+                            <span className="absolute inset-0 flex items-center justify-center bg-noir/25 group-hover:bg-noir/10 transition-colors">
+                              <span className="w-11 h-11 rounded-full bg-noir/75 text-white flex items-center justify-center shadow-lg">
+                                <Play size={18} className="fill-white ml-0.5" />
                               </span>
                             </span>
                           </div>
@@ -524,6 +540,37 @@ export function GalleryCanvasPreview({
           ))
         )}
       </div>
+
+      {/* Built-in Video Player Lightbox when no external onSelectPhoto handler is wired */}
+      {inlineVideo && inlineVideo.url && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setInlineVideo(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setInlineVideo(null)}
+            aria-label="Close video player"
+            className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+          >
+            <X size={20} />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl rounded-2xl overflow-hidden bg-black shadow-2xl border border-white/15"
+          >
+            <video
+              key={inlineVideo.id}
+              src={inlineVideo.url}
+              controls
+              autoPlay
+              playsInline
+              onError={onMediaError}
+              className="w-full max-h-[82vh] bg-black block"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

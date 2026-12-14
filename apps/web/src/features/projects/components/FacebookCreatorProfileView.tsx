@@ -18,8 +18,10 @@ import {
   Layers,
   MapPin,
   MessageCircle,
+  Play,
   Send,
   Share2,
+  ShieldCheck,
   Smile,
   Sparkles,
   UserCheck,
@@ -31,6 +33,7 @@ import type {
   CommunityCreatorProfileDto,
   CommunityPostDto,
 } from '@cabmora/api-client';
+import { formatRelativeTime, isVideoMediaUrl } from '@/shared/community/communityUtils';
 
 type ProfileTab = 'posts' | 'about' | 'photos' | 'portfolio' | 'followers';
 
@@ -339,6 +342,15 @@ export function FacebookCreatorProfileView({
                   <h1 className="text-[24px] sm:text-[30px] font-bold text-ink leading-tight">
                     {displayName}
                   </h1>
+                  {profile.subscription_plan_name && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/20 border border-gold/50 text-ink text-[11.5px] font-bold">
+                      <ShieldCheck size={13} className="text-gold-deep" />
+                      <span>
+                        Cabmora Flow {profile.subscription_plan_name}
+                        {profile.subscription_status === 'trialing' ? ' (Trial)' : ''}
+                      </span>
+                    </span>
+                  )}
                   {profile.is_own_profile && (
                     <span className="px-2.5 py-0.5 rounded-full bg-forest/10 text-forest text-[11px] font-bold">
                       You
@@ -567,6 +579,18 @@ export function FacebookCreatorProfileView({
                     completed {profile.completed_jobs_count === 1 ? 'job' : 'jobs'} on Cabmora
                   </span>
                 </li>
+                {profile.subscription_plan_name && (
+                  <li className="flex items-start gap-3">
+                    <ShieldCheck size={17} className="text-gold-deep shrink-0 mt-0.5" />
+                    <span>
+                      Subscription:{' '}
+                      <strong className="text-ink">
+                        Cabmora Flow {profile.subscription_plan_name}
+                      </strong>
+                      {profile.subscription_status === 'trialing' ? ' (30-Day Trial)' : ''}
+                    </span>
+                  </li>
+                )}
                 {profile.joined_at && (
                   <li className="flex items-start gap-3">
                     <Calendar size={17} className="text-ink/50 shrink-0 mt-0.5" />
@@ -621,13 +645,28 @@ export function FacebookCreatorProfileView({
                       key={`${url}-${idx}`}
                       type="button"
                       onClick={() => openLightbox(profile.photos, idx)}
-                      className="aspect-square overflow-hidden bg-ink/5 group cursor-pointer"
+                      className="relative aspect-square overflow-hidden bg-ink/5 group cursor-pointer"
                     >
-                      <img
-                        src={url}
-                        alt={`${displayName} photo ${idx + 1}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                      />
+                      {isVideoMediaUrl(url) ? (
+                        <>
+                          <video
+                            src={url}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-cover bg-black"
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                            <Play size={20} className="fill-white text-white" />
+                          </span>
+                        </>
+                      ) : (
+                        <img
+                          src={url}
+                          alt={`${displayName} photo ${idx + 1}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -733,7 +772,7 @@ export function FacebookCreatorProfileView({
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 text-[12px] text-ink/55 flex-wrap">
-                            <span>{post.created_at}</span>
+                            <span>{formatRelativeTime(post.created_at_iso, post.created_at)}</span>
                             {post.location && (
                               <>
                                 <span>•</span>
@@ -782,7 +821,27 @@ export function FacebookCreatorProfileView({
                         {post.media_urls.slice(0, 4).map((url, idx) => {
                           const isThreeFirst = post.media_urls.length === 3 && idx === 0;
                           const extraCount = post.media_urls.length - 4;
-                          return (
+                          const isVid = isVideoMediaUrl(url);
+                          return isVid ? (
+                            <div
+                              key={`${post.id}-media-${idx}`}
+                              className={`relative overflow-hidden bg-black ${
+                                isThreeFirst
+                                  ? 'col-span-2 h-72'
+                                  : post.media_urls.length === 1
+                                    ? 'w-full max-h-[460px]'
+                                    : 'h-56'
+                              }`}
+                            >
+                              <video
+                                src={url}
+                                controls
+                                playsInline
+                                preload="metadata"
+                                className="w-full h-full object-contain bg-black"
+                              />
+                            </div>
+                          ) : (
                             <button
                               key={`${post.id}-media-${idx}`}
                               type="button"
@@ -916,7 +975,7 @@ export function FacebookCreatorProfileView({
                                   </p>
                                 </div>
                                 <div className="text-[11px] text-ink/45 pl-3 mt-0.5">
-                                  {cm.created_at}
+                                  {formatRelativeTime(cm.created_at_iso, cm.created_at)}
                                 </div>
                               </div>
                             </div>
@@ -1058,6 +1117,18 @@ export function FacebookCreatorProfileView({
                     </div>
                   </div>
                 )}
+                {profile.subscription_plan_name && (
+                  <div className="flex items-start gap-3">
+                    <ShieldCheck size={18} className="text-gold-deep shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-ink">
+                        Cabmora Flow {profile.subscription_plan_name}
+                        {profile.subscription_status === 'trialing' ? ' (30-Day Trial)' : ''}
+                      </div>
+                      <div className="text-[12px] text-ink/55">Current Subscription Plan</div>
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-start gap-3">
                   <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
                   <div>
@@ -1139,13 +1210,28 @@ export function FacebookCreatorProfileView({
                   key={`${url}-${idx}`}
                   type="button"
                   onClick={() => openLightbox(profile.photos, idx)}
-                  className="aspect-square rounded-xl overflow-hidden bg-ink/5 group cursor-pointer border border-ink/10"
+                  className="relative aspect-square rounded-xl overflow-hidden bg-ink/5 group cursor-pointer border border-ink/10"
                 >
-                  <img
-                    src={url}
-                    alt={`${displayName} gallery photo ${idx + 1}`}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                  />
+                  {isVideoMediaUrl(url) ? (
+                    <>
+                      <video
+                        src={url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover bg-black"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                        <Play size={22} className="fill-white text-white" />
+                      </span>
+                    </>
+                  ) : (
+                    <img
+                      src={url}
+                      alt={`${displayName} gallery photo ${idx + 1}`}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -1279,7 +1365,7 @@ export function FacebookCreatorProfileView({
                       {fol.specialization ? ` • ${fol.specialization}` : ''}
                     </div>
                     <div className="text-[11.5px] text-ink/45 mt-0.5">
-                      Followed {fol.followed_at}
+                      Followed {formatRelativeTime(fol.followed_at_iso, fol.followed_at)}
                     </div>
                   </div>
                 </div>
@@ -1333,12 +1419,23 @@ export function FacebookCreatorProfileView({
             </>
           )}
 
-          <img
-            src={lightboxPhotos[lightboxIndex]}
-            alt="Creator showcase photo"
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[86vh] max-w-[92vw] rounded-xl object-contain shadow-2xl"
-          />
+          {isVideoMediaUrl(lightboxPhotos[lightboxIndex] ?? '') ? (
+            <video
+              src={lightboxPhotos[lightboxIndex]}
+              controls
+              autoPlay
+              playsInline
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[86vh] max-w-[92vw] rounded-xl bg-black shadow-2xl"
+            />
+          ) : (
+            <img
+              src={lightboxPhotos[lightboxIndex]}
+              alt="Creator showcase photo"
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[86vh] max-w-[92vw] rounded-xl object-contain shadow-2xl"
+            />
+          )}
 
           {lightboxPhotos.length > 1 && (
             <div className="absolute bottom-5 px-3.5 py-1.5 rounded-full bg-black/60 text-white text-[12px] font-semibold">

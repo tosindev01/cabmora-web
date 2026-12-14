@@ -158,6 +158,7 @@ export interface CommunityCommentDto {
   author_avatar: string;
   text: string;
   created_at: string;
+  created_at_iso?: string | null;
 }
 
 export interface CommunityPostDto {
@@ -181,6 +182,14 @@ export interface CommunityPostDto {
   liked_by_me: boolean;
   comments: CommunityCommentDto[];
   created_at: string;
+  created_at_iso?: string | null;
+}
+
+export interface CommunityMediaUploadDto {
+  storage_ref: string;
+  preview_url: string;
+  media_type: 'image' | 'video';
+  filename: string;
 }
 
 export interface CommunityFollowerDto {
@@ -191,6 +200,7 @@ export interface CommunityFollowerDto {
   specialization: string;
   avatar: string;
   followed_at: string;
+  followed_at_iso?: string | null;
   auto_followed_via_like: boolean;
 }
 
@@ -262,6 +272,9 @@ export interface CommunityCreatorProfileDto {
   is_published: boolean;
   is_verified: boolean;
   joined_at: string;
+  subscription_plan_code?: string;
+  subscription_plan_name?: string;
+  subscription_status?: string;
   followers_count: number;
   completed_jobs_count: number;
   posts_count: number;
@@ -671,6 +684,15 @@ export function shareCompletedJobToCommunity(payload: {
   return apiFetch<CommunityFeedDto>('/community/posts/share-completed-job', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export function uploadCommunityMedia(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  return apiFetch<CommunityMediaUploadDto>('/community/media/upload', {
+    method: 'POST',
+    body: form,
   });
 }
 

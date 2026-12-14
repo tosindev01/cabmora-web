@@ -90,7 +90,10 @@ export default function DashboardPage() {
           >
             <button
               type="button"
-              onClick={() => setBriefOpen(true)}
+              onClick={() => {
+                setBriefOpen(true);
+                void loadLive();
+              }}
               className="px-3.5 py-2 rounded-lg border border-gold/40 bg-gold/10 text-ink text-[12px] font-semibold hover:bg-gold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles size={14} /> AI Brief
@@ -280,6 +283,19 @@ export default function DashboardPage() {
               briefing={briefing}
               open={briefOpen}
               onClose={() => setBriefOpen(false)}
+              onMessageRead={(projectId, messageId) => {
+                setBriefing((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        pending_messages: (prev.pending_messages ?? []).filter(
+                          (m) => m.id !== messageId && m.project_id !== projectId,
+                        ),
+                      }
+                    : prev,
+                );
+                void loadLive();
+              }}
             />
           )}
         </>
