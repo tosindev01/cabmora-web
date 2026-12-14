@@ -13,6 +13,7 @@ import AdminProjectDetailPage from '@/features/projects/pages/AdminProjectDetail
 import AdminProjectManagementPage from '@/features/projects/pages/AdminProjectManagementPage';
 import AdminReportingDashboardPage from '@/features/reporting/pages/AdminReportingDashboardPage';
 import AdminReviewModerationPage from '@/features/reviews/pages/AdminReviewModerationPage';
+import AdminSubscriptionsPage from '@/features/subscriptions/pages/AdminSubscriptionsPage';
 import AcceptInvitePage from '@/features/auth/pages/AcceptInvitePage';
 import AdminIssueInboxPage from '@/features/support/pages/AdminIssueInboxPage';
 import AdminTeamPage from '@/features/users/pages/AdminTeamPage';
@@ -43,6 +44,7 @@ const PROTECTED_ROUTES: { path: string; screen: ComponentType }[] = [
   { path: '/admin/reviews', screen: AdminReviewModerationPage },
   { path: '/admin/invoices/:id', screen: AdminInvoiceDetailPage },
   { path: '/admin/payments', screen: AdminPaymentManagementPage },
+  { path: '/admin/subscriptions', screen: AdminSubscriptionsPage },
   { path: '/admin/reports', screen: AdminReportingDashboardPage },
   { path: '/admin/issues', screen: AdminIssueInboxPage },
 ];

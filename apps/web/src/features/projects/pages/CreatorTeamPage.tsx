@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Check,
   ChevronLeft,
@@ -20,6 +21,7 @@ import {
   type ProjectTeamAssignmentDto,
 } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
+import { useSubscription } from '@/shared/subscription/useSubscription';
 import {
   getStudioTeamMembers,
   saveStudioTeamMembers,
@@ -89,6 +91,7 @@ function getInitials(member: Pick<StudioTeamMember, 'first_name' | 'last_name'>)
 }
 
 export default function CreatorTeamPage() {
+  const { subscription } = useSubscription();
   const [members, setMembers] = useState<StudioTeamMember[]>(() => getStudioTeamMembers());
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | TeamRole>('All');
@@ -344,6 +347,27 @@ export default function CreatorTeamPage() {
                     Cabmora staff. Everyone here can open client work — coordinators the shoots they
                     are on, administrators all of it.
                   </p>
+                  {subscription && (
+                    <div className="mt-2 inline-flex flex-wrap items-center gap-2 text-[12.5px] text-ink/75 bg-white border border-ink/10 rounded-full px-3.5 py-1">
+                      <span>
+                        Staff seats:{' '}
+                        <strong className="text-ink">
+                          {subscription.usage.staff_seats_used} /{' '}
+                          {subscription.usage.total_staff_seats}
+                        </strong>{' '}
+                        ({subscription.usage.included_staff_seats} included +{' '}
+                        {subscription.usage.extra_staff_seats} add-on · owner &amp; clients don&apos;t
+                        count)
+                      </span>
+                      <Link
+                        to="/billing?tab=subscription"
+                        className="text-gold-deep font-semibold hover:underline"
+                      >
+                        Add extra seats (£{(subscription.extra_seat_price_minor / 100).toFixed(2)}
+                        /mo)
+                      </Link>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3">

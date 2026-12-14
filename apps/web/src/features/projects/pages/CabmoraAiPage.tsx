@@ -26,6 +26,7 @@ import {
 } from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
+import { useSubscription } from '@/shared/subscription/useSubscription';
 import { AiMessageMarkdown } from '@/shared/collaboration/AiMessageMarkdown';
 import { AiGeneratedInvoiceCard } from '@/shared/collaboration/AiGeneratedInvoiceCard';
 
@@ -67,6 +68,8 @@ function bucketLabel(iso: string): 'Today' | 'Yesterday' | 'Previous 7 Days' | '
 
 export default function CabmoraAiPage() {
   const { user } = useAuth();
+  const { subscription, hasFeature } = useSubscription();
+  const aiLocked = Boolean(subscription && !hasFeature('ai_assistant'));
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -388,6 +391,22 @@ export default function CabmoraAiPage() {
 
           <main className="flex-1 min-h-0 p-4 sm:p-6 overflow-hidden flex flex-col">
             <div className="max-w-[1320px] w-full mx-auto flex-1 min-h-0 flex flex-col gap-4">
+              {aiLocked && (
+                <div className="shrink-0 bg-amber-50 border border-amber-300 rounded-xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-[13.5px] text-amber-950">
+                    <strong>AI Assistant requires Professional (£14.99/mo) or above.</strong> Your
+                    current Cabmora Flow {subscription?.plan_name} plan does not include AI
+                    Assistant access.
+                  </div>
+                  <Link
+                    to="/billing?tab=subscription"
+                    className="px-4 py-2 rounded-lg bg-forest text-white hover:bg-gold hover:text-ink text-[12px] font-bold uppercase tracking-wider shrink-0 transition-colors"
+                  >
+                    Upgrade Plan
+                  </Link>
+                </div>
+              )}
+
               {/* Compact Live Studio Pulse */}
               <div className="grid grid-cols-3 gap-3 shrink-0">
                 <Link

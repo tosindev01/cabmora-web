@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Folder, HardDrive, ShieldCheck } from 'lucide-react';
-import { ApiError, creatorProjectsApi, type Project } from '@cabmora/api-client';
+import {
+  ApiError,
+  creatorProjectsApi,
+  subscriptionsApi,
+  type CreatorSubscriptionDetailDto,
+  type Project,
+} from '@cabmora/api-client';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 
 export default function StoragePage() {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [sub, setSub] = useState<CreatorSubscriptionDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const page = await creatorProjectsApi.listProjects({ limit: 100, offset: 0 });
+      const [page, subData] = await Promise.all([
+        creatorProjectsApi.listProjects({ limit: 100, offset: 0 }),
+        subscriptionsApi.getMySubscription().catch(() => null),
+      ]);
       setProjects(page.items);
+      setSub(subData);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load storage usage.');
@@ -51,6 +62,38 @@ export default function StoragePage() {
                   className="bg-red-50 border border-red-200 text-red-800 px-5 py-3 rounded-xl text-[13.5px]"
                 >
                   {error}
+                </div>
+              )}
+
+              {sub && (
+                <div className="bg-white border border-ink/10 rounded-xl p-6 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
+                        Cabmora Flow {sub.effective_plan_name} Storage Allowance
+                      </div>
+                      <div className="font-serif text-[26px] text-ink mt-1 tabular-nums">
+                        {sub.usage.storage_gb_used.toFixed(2)} GB{' '}
+                        <span className="text-[15px] font-sans text-ink/55">
+                          of {sub.usage.storage_limit_gb} GB used ({sub.usage.storage_percent}%)
+                        </span>
+                      </div>
+                    </div>
+                    <Link
+                      to="/billing?tab=subscription"
+                      className="px-4 py-2 rounded-xl bg-forest text-white hover:bg-gold hover:text-ink text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors"
+                    >
+                      Manage Plan & Storage
+                    </Link>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-ink/10 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        sub.usage.storage_percent > 90 ? 'bg-red-500' : 'bg-forest'
+                      }`}
+                      style={{ width: `${Math.min(100, sub.usage.storage_percent)}%` }}
+                    />
+                  </div>
                 </div>
               )}
 

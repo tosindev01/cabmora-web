@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -22,6 +22,7 @@ import {
 } from '@cabmora/api-client';
 import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
+import { SubscriptionManagementPanel } from '../components/SubscriptionManagementPanel';
 
 function fmtMoney(minor: number, currency = 'GBP') {
   const sym = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
@@ -49,7 +50,11 @@ const SETTLEMENT_BADGE: Record<string, string> = {
 };
 
 export default function BillingPage() {
-  const [activeTab, setActiveTab] = useState<'invoices' | 'payments'>('invoices');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'subscription' | 'invoices' | 'payments'>(
+    initialTab === 'invoices' || initialTab === 'payments' ? initialTab : 'subscription',
+  );
   const [stats, setStats] = useState<BillingStats | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
@@ -273,32 +278,56 @@ export default function BillingPage() {
 
               {/* Tabs */}
               <div className="bg-white border border-ink/10 rounded-xl overflow-hidden">
-                <div className="border-b border-ink/10 px-6 flex items-center gap-6">
+                <div className="border-b border-ink/10 px-6 flex items-center gap-6 overflow-x-auto">
                   <button
                     type="button"
-                    onClick={() => setActiveTab('invoices')}
-                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors cursor-pointer ${
+                    onClick={() => {
+                      setActiveTab('subscription');
+                      setSearchParams({ tab: 'subscription' }, { replace: true });
+                    }}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                      activeTab === 'subscription'
+                        ? 'border-gold text-ink'
+                        : 'border-transparent text-ink/55 hover:text-ink'
+                    }`}
+                  >
+                    Cabmora Flow Subscription
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('invoices');
+                      setSearchParams({ tab: 'invoices' }, { replace: true });
+                    }}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                       activeTab === 'invoices'
                         ? 'border-gold text-ink'
                         : 'border-transparent text-ink/55 hover:text-ink'
                     }`}
                   >
-                    Invoices ({invoices.length})
+                    Client Invoices ({invoices.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('payments')}
-                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors cursor-pointer ${
+                    onClick={() => {
+                      setActiveTab('payments');
+                      setSearchParams({ tab: 'payments' }, { replace: true });
+                    }}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                       activeTab === 'payments'
                         ? 'border-gold text-ink'
                         : 'border-transparent text-ink/55 hover:text-ink'
                     }`}
                   >
-                    Payment History ({payments.length})
+                    Client Payment History ({payments.length})
                   </button>
                 </div>
 
-                {activeTab === 'invoices' ? (
+                {activeTab === 'subscription' ? (
+                  <div className="p-6 bg-canvas/40">
+                    <SubscriptionManagementPanel />
+                  </div>
+                ) : activeTab === 'invoices' ? (
                   invoices.length === 0 ? (
                     <div className="p-12 text-center space-y-3">
                       <FileText size={32} className="mx-auto text-ink/25" strokeWidth={1.3} />

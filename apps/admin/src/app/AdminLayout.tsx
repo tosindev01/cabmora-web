@@ -10,6 +10,7 @@ import {
   Clapperboard,
   CreditCard,
   BarChart3,
+  Layers,
   LogOut,
   LifeBuoy,
   Menu,
@@ -87,6 +88,7 @@ export default function AdminLayout() {
     },
     { label: 'Review Moderation', path: '/admin/reviews', icon: Star },
     { label: 'Payment Management', path: '/admin/payments', icon: CreditCard },
+    { label: 'Subscriptions', path: '/admin/subscriptions', icon: Layers },
     { label: 'Reporting Dashboard', path: '/admin/reports', icon: BarChart3 },
     // Administrators only — `canOpen` lets an admin through any path, and
     // this one is deliberately absent from SECTION_PERMISSION, so no

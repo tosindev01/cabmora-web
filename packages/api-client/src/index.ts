@@ -11,6 +11,7 @@ export * as creatorBillingApi from './creatorBilling';
 export * as creatorEnquiriesApi from './creatorEnquiries';
 export * as creatorProjectsApi from './creatorProjects';
 export * as creatorLandingApi from './creatorLanding';
+export * as subscriptionsApi from './subscriptions';
 export * as supportApi from './support';
 export * as notificationsApi from './notifications';
 export type {
@@ -97,6 +98,21 @@ export type {
   LandingThemePreset,
 } from './creatorLanding';
 export type { AdminIssue, Issue, IssueStatus } from './support';
+export type {
+  AdminSubscriberRowDto,
+  AdminSubscriptionsOverviewDto,
+  ChangePlanResponseDto,
+  CreatorSubscriptionDetailDto,
+  DowngradeBlockerDto,
+  PublicSubscriptionCatalogDto,
+  SubscriptionBillingEventDto,
+  SubscriptionFeatureMetaDto,
+  SubscriptionPlanCode,
+  SubscriptionPlanDto,
+  SubscriptionPromoSettingsDto,
+  SubscriptionStatus,
+  SubscriptionUsageDto,
+} from './subscriptions';
 export type {
   AppNotification,
   NotificationFeed,
