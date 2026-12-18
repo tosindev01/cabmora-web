@@ -34,6 +34,7 @@ import type {
   CommunityPostDto,
 } from '@cabmora/api-client';
 import { formatRelativeTime, isVideoMediaUrl } from '@/shared/community/communityUtils';
+import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 
 type ProfileTab = 'posts' | 'about' | 'photos' | 'portfolio' | 'followers';
 
@@ -342,14 +343,14 @@ export function FacebookCreatorProfileView({
                   <h1 className="text-[24px] sm:text-[30px] font-bold text-ink leading-tight">
                     {displayName}
                   </h1>
-                  {profile.subscription_plan_name && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/20 border border-gold/50 text-ink text-[11.5px] font-bold">
-                      <ShieldCheck size={13} className="text-gold-deep" />
-                      <span>
-                        Cabmora Flow {profile.subscription_plan_name}
-                        {profile.subscription_status === 'trialing' ? ' (Trial)' : ''}
-                      </span>
-                    </span>
+                  {(profile.subscription_plan_code || profile.subscription_plan_name) && (
+                    <SubscriptionPlanBadgeIcon
+                      planCode={profile.subscription_plan_code}
+                      planName={profile.subscription_plan_name}
+                      status={profile.subscription_status}
+                      variant="pill"
+                      size="md"
+                    />
                   )}
                   {profile.is_own_profile && (
                     <span className="px-2.5 py-0.5 rounded-full bg-forest/10 text-forest text-[11px] font-bold">
@@ -579,13 +580,20 @@ export function FacebookCreatorProfileView({
                     completed {profile.completed_jobs_count === 1 ? 'job' : 'jobs'} on Cabmora
                   </span>
                 </li>
-                {profile.subscription_plan_name && (
+                {(profile.subscription_plan_code || profile.subscription_plan_name) && (
                   <li className="flex items-start gap-3">
-                    <ShieldCheck size={17} className="text-gold-deep shrink-0 mt-0.5" />
+                    <SubscriptionPlanBadgeIcon
+                      planCode={profile.subscription_plan_code}
+                      planName={profile.subscription_plan_name}
+                      status={profile.subscription_status}
+                      variant="icon"
+                      size="sm"
+                      className="mt-0.5"
+                    />
                     <span>
                       Subscription:{' '}
                       <strong className="text-ink">
-                        Cabmora Flow {profile.subscription_plan_name}
+                        Cabmora Flow {profile.subscription_plan_name || profile.subscription_plan_code}
                       </strong>
                       {profile.subscription_status === 'trialing' ? ' (30-Day Trial)' : ''}
                     </span>

@@ -38,12 +38,15 @@ import CommunityPage from '@/features/projects/pages/CommunityPage';
 import ClientBookingsPage from '@/features/projects/pages/ClientBookingsPage';
 import ClientBookingDetailPage from '@/features/projects/pages/ClientBookingDetailPage';
 import CreatorTeamPage from '@/features/projects/pages/CreatorTeamPage';
+import ReportsPage from '@/features/projects/pages/ReportsPage';
 
 import GalleriesPage from '@/features/media/pages/GalleriesPage';
 import MediaUploadPage from '@/features/media/pages/MediaUploadPage';
 import StoragePage from '@/features/media/pages/StoragePage';
 
 import BillingPage from '@/features/billing/pages/BillingPage';
+import SubscriptionPage from '@/features/billing/pages/SubscriptionPage';
+import ReportedIssuesPage from '@/features/support/pages/ReportedIssuesPage';
 import MessagesPage from '@/features/messaging/pages/MessagesPage';
 import SettingsPage from '@/features/account/pages/SettingsPage';
 import ProfilePage from '@/features/account/pages/ProfilePage';
@@ -162,6 +165,7 @@ export default function AppRouter() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectDetailsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
           <Route path="/bookings" element={<ClientBookingsPage />} />
           <Route path="/bookings/:id" element={<ClientBookingDetailPage />} />
           <Route path="/community" element={<CommunityPage />} />
@@ -173,6 +177,8 @@ export default function AppRouter() {
           <Route path="/upload" element={<MediaUploadPage />} />
           <Route path="/storage" element={<StoragePage />} />
           <Route path="/billing" element={<BillingPage />} />
+          <Route path="/subscription" element={<SubscriptionPage />} />
+          <Route path="/reported-issues" element={<ReportedIssuesPage />} />
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
@@ -194,6 +200,7 @@ export default function AppRouter() {
           <Route path="/client/media" element={<ClientMediaPage />} />
           <Route path="/client/messages" element={<ClientMessagesPage />} />
           <Route path="/client/billing" element={<ClientBillingPage />} />
+          <Route path="/client/reported-issues" element={<ReportedIssuesPage />} />
           <Route path="/client/settings" element={<ClientSettingsPage />} />
         </Route>
 

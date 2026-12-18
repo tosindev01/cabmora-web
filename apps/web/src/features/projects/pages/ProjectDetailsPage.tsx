@@ -4,12 +4,15 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
+  Car,
   CheckCircle2,
   Clock,
   CloudSun,
   CreditCard,
+  ExternalLink,
   Folder,
   Images,
+  Loader2,
   Lock,
   Mail,
   MapPin,
@@ -28,6 +31,7 @@ import {
   collaborationApi,
   creatorBillingApi,
   creatorProjectsApi,
+  type DistanceCalculateResponseDto,
   type ProjectCallDto,
   type ProjectCommentDto,
   type ProjectDetail,
@@ -137,6 +141,37 @@ export default function ProjectDetailsPage() {
   const [logistics, setLogistics] = useState<ProjectLogisticsDto | null>(null);
   const [tick, setTick] = useState(0);
 
+  // Manual Driving Distance & Location Calculator
+  const [calcOrigin, setCalcOrigin] = useState('');
+  const [calcDestination, setCalcDestination] = useState('');
+  const [calcLoading, setCalcLoading] = useState(false);
+  const [calcError, setCalcError] = useState<string | null>(null);
+  const [calcResult, setCalcResult] = useState<DistanceCalculateResponseDto | null>(null);
+
+  const handleCalculateDistance = async (e: FormEvent) => {
+    e.preventDefault();
+    const origin = calcOrigin.trim();
+    const destination = calcDestination.trim();
+    if (!origin || !destination) {
+      setCalcError('Please enter both your current location and the shoot venue location.');
+      return;
+    }
+    setCalcLoading(true);
+    setCalcError(null);
+    try {
+      const res = await collaborationApi.calculateDrivingDistance(origin, destination);
+      setCalcResult(res);
+    } catch (err) {
+      setCalcError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not calculate the driving distance between those locations.',
+      );
+    } finally {
+      setCalcLoading(false);
+    }
+  };
+
   useEffect(() => {
     const timer = window.setInterval(() => setTick((t) => t + 1), 1000);
     return () => window.clearInterval(timer);
@@ -169,6 +204,8 @@ export default function ProjectDetailsPage() {
       setTick(0);
       setTitle(detail.title);
       setLocation(detail.location || '');
+      setCalcOrigin((prev) => prev || logDto?.studio_base || '');
+      setCalcDestination((prev) => prev || detail.location || '');
       setEventDate(detail.event_date ? detail.event_date.slice(0, 10) : '');
       setDeadline(detail.deadline ? detail.deadline.slice(0, 10) : '');
       setPriceMajor(detail.price_minor != null ? String(detail.price_minor / 100) : '');
@@ -701,6 +738,138 @@ export default function ProjectDetailsPage() {
                         </button>
                       </div>
                     </form>
+                  )}
+
+                  {/* Manual Driving Distance & Location Calculator (Overview Tab — Creator Only) */}
+                  {activeTab === 'overview' && (
+                    <section className="mt-6 bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="text-[11px] uppercase tracking-[0.16em] text-gold-deep font-semibold flex items-center gap-1.5">
+                            <Car size={14} />
+                            <span>Journey Planner</span>
+                          </div>
+                          <h3 className="font-serif text-[20px] text-ink mt-0.5">
+                            Distance &amp; Location Calculator
+                          </h3>
+                          <p className="text-[12.5px] text-ink/60">
+                            Enter your current location and the shoot venue to calculate actual
+                            driving distance and estimated travel time.
+                          </p>
+                        </div>
+                        {calcResult?.google_maps_url && (
+                          <a
+                            href={calcResult.google_maps_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ink/15 hover:border-gold text-[12px] font-semibold text-ink transition-colors"
+                          >
+                            <Navigation size={13} className="text-gold-deep" />
+                            <span>Open in Google Maps</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </div>
+
+                      <form
+                        onSubmit={(e) => void handleCalculateDistance(e)}
+                        className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end"
+                      >
+                        <div className="md:col-span-5">
+                          <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                            Your Current Location
+                          </label>
+                          <input
+                            type="text"
+                            value={calcOrigin}
+                            onChange={(e) => setCalcOrigin(e.target.value)}
+                            placeholder="e.g. Manchester M1, UK or your studio postcode"
+                            className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+                          />
+                        </div>
+
+                        <div className="md:col-span-5">
+                          <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                            Shoot Venue Location
+                          </label>
+                          <input
+                            type="text"
+                            value={calcDestination}
+                            onChange={(e) => setCalcDestination(e.target.value)}
+                            placeholder="e.g. Birmingham Botanical Gardens, UK"
+                            className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <button
+                            type="submit"
+                            disabled={calcLoading || !calcOrigin.trim() || !calcDestination.trim()}
+                            className="w-full py-2.5 px-4 rounded-lg bg-forest text-white hover:bg-gold hover:text-ink text-[12.5px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            {calcLoading ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Navigation size={14} />
+                            )}
+                            <span>{calcLoading ? 'Routing…' : 'Calculate'}</span>
+                          </button>
+                        </div>
+                      </form>
+
+                      {calcError && (
+                        <div
+                          role="alert"
+                          className="px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 text-[12.5px]"
+                        >
+                          {calcError}
+                        </div>
+                      )}
+
+                      {calcResult && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
+                          <div className="p-4 rounded-xl bg-canvas border border-ink/10 space-y-1">
+                            <div className="text-[11px] uppercase tracking-[0.12em] text-ink/55 font-semibold">
+                              Driving Distance
+                            </div>
+                            <div className="font-serif text-[26px] text-ink tabular-nums leading-tight">
+                              {calcResult.distance_km.toLocaleString('en-GB')} km
+                            </div>
+                            <div className="text-[12px] text-ink/60">
+                              {calcResult.distance_miles.toLocaleString('en-GB')} miles (
+                              {calcResult.route_type === 'driving'
+                                ? 'Actual road route'
+                                : 'Estimated road route'}
+                              )
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-xl bg-canvas border border-ink/10 space-y-1">
+                            <div className="text-[11px] uppercase tracking-[0.12em] text-ink/55 font-semibold">
+                              Estimated Drive Time
+                            </div>
+                            <div className="font-serif text-[26px] text-ink tabular-nums leading-tight">
+                              {calcResult.duration_text}
+                            </div>
+                            <div className="text-[12px] text-ink/60">
+                              One-way journey ({calcResult.duration_minutes} min)
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-xl bg-canvas border border-ink/10 space-y-1">
+                            <div className="text-[11px] uppercase tracking-[0.12em] text-ink/55 font-semibold">
+                              Matched Locations
+                            </div>
+                            <div className="text-[12px] text-ink/80 truncate" title={calcResult.origin_resolved}>
+                              <strong>From:</strong> {calcResult.origin_resolved}
+                            </div>
+                            <div className="text-[12px] text-ink/80 truncate" title={calcResult.destination_resolved}>
+                              <strong>To:</strong> {calcResult.destination_resolved}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </section>
                   )}
 
                   {/* Tab 3: Team & Status Assignment */}

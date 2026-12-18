@@ -472,11 +472,10 @@ export default function MessagesPage() {
                                   </div>
                                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
                                   {callLink && (
-                                    <a
-                                      href={callLink.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark transition-colors"
+                                    <button
+                                      type="button"
+                                      onClick={() => setCallMode(callLink.mode)}
+                                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer"
                                     >
                                       {callLink.mode === 'video' ? (
                                         <Video size={13} />
@@ -486,7 +485,7 @@ export default function MessagesPage() {
                                       <span>
                                         Join {callLink.mode === 'video' ? 'Video' : 'Audio'} Call
                                       </span>
-                                    </a>
+                                    </button>
                                   )}
                                   <div
                                     className={`text-[10.5px] mt-1.5 flex items-center justify-end gap-1 ${
@@ -537,6 +536,7 @@ export default function MessagesPage() {
               projectId={activeThread.project_id}
               projectTitle={activeThread.project_title}
               participantName={activeThread.client_name}
+              localDisplayName={user?.full_name || user?.email || 'Creator'}
               onEndCall={(duration) => void handleEndCall(duration)}
             />
           )}

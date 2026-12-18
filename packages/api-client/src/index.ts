@@ -11,6 +11,7 @@ export * as creatorBillingApi from './creatorBilling';
 export * as creatorEnquiriesApi from './creatorEnquiries';
 export * as creatorProjectsApi from './creatorProjects';
 export * as creatorLandingApi from './creatorLanding';
+export * as reportsApi from './reports';
 export * as subscriptionsApi from './subscriptions';
 export * as supportApi from './support';
 export * as notificationsApi from './notifications';
@@ -35,6 +36,7 @@ export type {
   CreatorReferralSummaryDto,
   DirectMessageItemDto,
   DirectMessageThreadDto,
+  DistanceCalculateResponseDto,
   MessageAutoReplySettingDto,
   GalleryColorPalette,
   GalleryCoverStyle,
@@ -97,6 +99,14 @@ export type {
   LandingTestimonial,
   LandingThemePreset,
 } from './creatorLanding';
+export type {
+  CreatorExpenseDto,
+  CreatorReportDto,
+  DailyActivityGroupDto,
+  DailyActivityItemDto,
+  ReportPeriod,
+  ReportProjectRowDto,
+} from './reports';
 export type { AdminIssue, Issue, IssueStatus } from './support';
 export type {
   AdminSubscriberRowDto,
@@ -105,6 +115,7 @@ export type {
   CreatorSubscriptionDetailDto,
   DowngradeBlockerDto,
   PublicSubscriptionCatalogDto,
+  SubscriptionBillingCycle,
   SubscriptionBillingEventDto,
   SubscriptionFeatureMetaDto,
   SubscriptionPlanCode,

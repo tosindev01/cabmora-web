@@ -21,6 +21,8 @@ import {
   Bell,
   BookOpen,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Smile,
   Plus,
   ArrowRight,
@@ -42,6 +44,7 @@ import {
 import { INITIAL_COMMUNITY_FEED } from '@/shared/collaboration/studioWorkspaceStore';
 import { FacebookCreatorProfileView } from '../components/FacebookCreatorProfileView';
 import { formatRelativeTime, isVideoMediaUrl } from '@/shared/community/communityUtils';
+import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 
 interface ActiveCreatorProfile {
   id: string;
@@ -182,10 +185,52 @@ export default function CommunityPage() {
   const shareFileInputRef = useRef<HTMLInputElement | null>(null);
   const [, setTimeTick] = useState(0);
 
+  // Full-screen Community Wall Picture Preview Lightbox (click, arrows, keyboard & touch swipe)
+  const [wallLightbox, setWallLightbox] = useState<{
+    urls: string[];
+    index: number;
+    title: string;
+    creatorName: string;
+  } | null>(null);
+  const lightboxTouchStartX = useRef<number | null>(null);
+
   useEffect(() => {
     const id = window.setInterval(() => setTimeTick((t) => t + 1), 30000);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!wallLightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setWallLightbox(null);
+      } else if (e.key === 'ArrowRight') {
+        setWallLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null,
+        );
+      } else if (e.key === 'ArrowLeft') {
+        setWallLightbox((prev) =>
+          prev
+            ? { ...prev, index: (prev.index - 1 + prev.urls.length) % prev.urls.length }
+            : null,
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [wallLightbox]);
+
+  const openWallPictureLightbox = (
+    urls: string[],
+    clickedUrl: string,
+    title: string,
+    creatorName: string,
+  ) => {
+    const imageUrls = urls.filter((u) => !isVideoMediaUrl(u));
+    if (imageUrls.length === 0) return;
+    const idx = Math.max(0, imageUrls.indexOf(clickedUrl));
+    setWallLightbox({ urls: imageUrls, index: idx, title, creatorName });
+  };
 
   // Collaborate / Book Proposal Modal State
   const [collabTargetPost, setCollabTargetPost] = useState<CommunityPostDto | null>(null);
@@ -940,6 +985,15 @@ export default function CommunityPage() {
                                     >
                                       <Check size={11} strokeWidth={3} />
                                     </span>
+                                    {(post.creator_subscription_plan_code ||
+                                      post.creator_subscription_plan_name) && (
+                                      <SubscriptionPlanBadgeIcon
+                                        planCode={post.creator_subscription_plan_code}
+                                        planName={post.creator_subscription_plan_name}
+                                        variant="icon"
+                                        size="sm"
+                                      />
+                                    )}
                                     <span className="px-2 py-0.5 rounded-full bg-forest-light text-gold text-[10px] font-bold uppercase tracking-wider border border-gold/25">
                                       ✓ Completed Job
                                     </span>
@@ -1012,13 +1066,21 @@ export default function CommunityPage() {
                                   <img
                                     src={validMediaUrls[0]}
                                     alt={post.project_title}
+                                    onClick={() =>
+                                      openWallPictureLightbox(
+                                        validMediaUrls,
+                                        validMediaUrls[0]!,
+                                        post.project_title,
+                                        post.creator_name,
+                                      )
+                                    }
                                     onError={() =>
                                       setBrokenMediaUrls((prev) => ({
                                         ...prev,
                                         [validMediaUrls[0]!]: true,
                                       }))
                                     }
-                                    className="w-full h-64 sm:h-80 object-cover"
+                                    className="w-full h-64 sm:h-80 object-cover cursor-zoom-in transition-transform duration-300 hover:scale-[1.01]"
                                   />
                                 )}
 
@@ -1095,13 +1157,21 @@ export default function CommunityPage() {
                                       key={url}
                                       src={url}
                                       alt={`${post.project_title} frame ${idx + 2}`}
+                                      onClick={() =>
+                                        openWallPictureLightbox(
+                                          validMediaUrls,
+                                          url,
+                                          post.project_title,
+                                          post.creator_name,
+                                        )
+                                      }
                                       onError={() =>
                                         setBrokenMediaUrls((prev) => ({
                                           ...prev,
                                           [url]: true,
                                         }))
                                       }
-                                      className="w-full h-36 object-cover rounded-xl border border-canvas/10"
+                                      className="w-full h-36 object-cover rounded-xl border border-canvas/10 cursor-zoom-in transition-transform duration-200 hover:scale-[1.02]"
                                     />
                                   ),
                                 )}
@@ -1758,6 +1828,136 @@ export default function CommunityPage() {
                 )}
               </div>
             </Modal>
+          )}
+
+          {/* Community Wall Full-Screen Picture Preview Lightbox */}
+          {wallLightbox && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Picture preview for ${wallLightbox.title}`}
+              onClick={() => setWallLightbox(null)}
+              onTouchStart={(e) => {
+                lightboxTouchStartX.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const startX = lightboxTouchStartX.current;
+                const endX = e.changedTouches[0]?.clientX ?? null;
+                lightboxTouchStartX.current = null;
+                if (startX === null || endX === null || wallLightbox.urls.length <= 1) return;
+                const delta = endX - startX;
+                if (delta < -40) {
+                  setWallLightbox((prev) =>
+                    prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null,
+                  );
+                } else if (delta > 40) {
+                  setWallLightbox((prev) =>
+                    prev
+                      ? { ...prev, index: (prev.index - 1 + prev.urls.length) % prev.urls.length }
+                      : null,
+                  );
+                }
+              }}
+              className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 select-none"
+            >
+              {/* Lightbox Header */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-5xl flex items-center justify-between gap-4 text-white"
+              >
+                <div className="min-w-0">
+                  <div className="text-[14px] font-semibold truncate">{wallLightbox.title}</div>
+                  <div className="text-[12px] text-white/65">
+                    {wallLightbox.creatorName} • Photo {wallLightbox.index + 1} of{' '}
+                    {wallLightbox.urls.length}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWallLightbox(null)}
+                  aria-label="Close picture preview"
+                  className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Lightbox Main Image & Prev/Next Arrows */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative flex-1 w-full max-w-5xl flex items-center justify-center my-4 min-h-0"
+              >
+                {wallLightbox.urls.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Previous picture"
+                    onClick={() =>
+                      setWallLightbox((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index: (prev.index - 1 + prev.urls.length) % prev.urls.length,
+                            }
+                          : null,
+                      )
+                    }
+                    className="absolute left-1 sm:left-3 z-10 w-11 h-11 rounded-full bg-black/60 hover:bg-black/85 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft size={24} />
+                  </button>
+                )}
+
+                <img
+                  src={wallLightbox.urls[wallLightbox.index]}
+                  alt={`${wallLightbox.title} (${wallLightbox.index + 1})`}
+                  className="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl"
+                />
+
+                {wallLightbox.urls.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Next picture"
+                    onClick={() =>
+                      setWallLightbox((prev) =>
+                        prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null,
+                      )
+                    }
+                    className="absolute right-1 sm:right-3 z-10 w-11 h-11 rounded-full bg-black/60 hover:bg-black/85 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight size={24} />
+                  </button>
+                )}
+              </div>
+
+              {/* Thumbnail Strip for Quick Jump */}
+              {wallLightbox.urls.length > 1 ? (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center gap-2 overflow-x-auto max-w-full pb-1"
+                >
+                  {wallLightbox.urls.map((u, idx) => (
+                    <button
+                      key={`${u}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        setWallLightbox((prev) => (prev ? { ...prev, index: idx } : null))
+                      }
+                      className={`w-14 h-10 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
+                        idx === wallLightbox.index
+                          ? 'border-gold scale-105 opacity-100'
+                          : 'border-transparent opacity-55 hover:opacity-90'
+                      }`}
+                    >
+                      <img src={u} alt="" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[11.5px] text-white/50">
+                  Press Esc or click outside to close
+                </div>
+              )}
+            </div>
           )}
         </>
       )}

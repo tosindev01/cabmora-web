@@ -198,7 +198,7 @@ export function getCreatorReferralSummary(firstName?: string | null): CreatorRef
   const bonusStorage = entries.reduce((sum, r) => sum + r.bonus_storage_gb, 0);
   return {
     referral_code: code,
-    referral_link: `https://cabmora.com/flow/apply?ref=${code}`,
+    referral_link: `${typeof window !== 'undefined' ? window.location.origin : 'https://cabmoramedia.com'}/flow/apply?ref=${code}`,
     tier: entries.length >= 3 ? 'Gold Studio Ambassador' : 'Studio Ambassador',
     next_tier: 'Platinum Partner (0% Platform Fee)',
     tier_progress_percent: Math.min(100, entries.length * 20),

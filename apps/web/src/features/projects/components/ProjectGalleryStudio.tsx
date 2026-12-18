@@ -172,6 +172,69 @@ export function ProjectGalleryStudio({
   const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  // Direct Share Selected Gallery Media to Community Wall
+  const [selectedCommunityIds, setSelectedCommunityIds] = useState<string[]>([]);
+  const [communityShareModalOpen, setCommunityShareModalOpen] = useState(false);
+  const [communityShareCaption, setCommunityShareCaption] = useState('');
+  const [publishingToCommunity, setPublishingToCommunity] = useState(false);
+
+  const toggleSelectForCommunity = (assetId: string) => {
+    setSelectedCommunityIds((prev) =>
+      prev.includes(assetId) ? prev.filter((id) => id !== assetId) : [...prev, assetId],
+    );
+  };
+
+  const openCommunityShareModal = () => {
+    if (selectedCommunityIds.length === 0) return;
+    setCommunityShareCaption((prev) =>
+      prev.trim()
+        ? prev
+        : `Sharing selected highlights from "${project.title}"${project.location ? ` in ${project.location}` : ''}.`,
+    );
+    setCommunityShareModalOpen(true);
+  };
+
+  const handlePublishSelectedToCommunity = async (e: FormEvent) => {
+    e.preventDefault();
+    if (selectedCommunityIds.length === 0 || publishingToCommunity) return;
+    setPublishingToCommunity(true);
+    setError(null);
+    try {
+      const selectedAssets = assets.filter((a) => selectedCommunityIds.includes(a.id));
+      const videoCount = selectedAssets.filter((a) => isVideo(a)).length;
+      const photoCount = selectedAssets.length - videoCount;
+      const summaryParts: string[] = [];
+      if (photoCount > 0) summaryParts.push(`${photoCount} Photo${photoCount === 1 ? '' : 's'}`);
+      if (videoCount > 0) summaryParts.push(`${videoCount} Video${videoCount === 1 ? '' : 's'}`);
+      await collaborationApi.shareCompletedJobToCommunity({
+        project_id: project.id,
+        project_title: project.title,
+        project_type: project.event_type || 'Editorial',
+        client_name: project.customer_name || 'Studio Client',
+        location: project.location || '',
+        deliverables_summary: `${summaryParts.join(' & ')} • Selected from Gallery`,
+        caption:
+          communityShareCaption.trim() ||
+          `Sharing ${selectedAssets.length} selected highlight${selectedAssets.length === 1 ? '' : 's'} from "${project.title}".`,
+        asset_ids: selectedCommunityIds,
+      });
+      setCommunityShareModalOpen(false);
+      setSelectedCommunityIds([]);
+      setCommunityShareCaption('');
+      notify(
+        `Shared ${selectedAssets.length} selected gallery item${selectedAssets.length === 1 ? '' : 's'} directly to the Community Wall!`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not share selected media to the Community Wall.',
+      );
+    } finally {
+      setPublishingToCommunity(false);
+    }
+  };
+
   const notify = (msg: string) => {
     if (onNotify) onNotify(msg);
   };
@@ -970,27 +1033,73 @@ export function ProjectGalleryStudio({
 
               {/* Uploaded Photos List */}
               <div className="space-y-2 pt-2 border-t border-ink/10">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[12px] font-semibold text-ink uppercase tracking-wider">
                     Uploaded Media ({filteredAssets.length})
                   </span>
-                  {unreleasedCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void collaborationApi
-                          .releaseProjectAssets(project.id, null, true)
-                          .then(() => {
-                            void loadGalleryData();
-                            notify('All photos released to client.');
-                          })
-                      }
-                      className="text-[11.5px] text-gold-deep font-semibold hover:underline cursor-pointer"
-                    >
-                      Release all ({unreleasedCount})
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2.5">
+                    {filteredAssets.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedCommunityIds.length === filteredAssets.length) {
+                            setSelectedCommunityIds([]);
+                          } else {
+                            setSelectedCommunityIds(filteredAssets.map((a) => a.id));
+                          }
+                        }}
+                        className="text-[11.5px] text-ink/65 hover:text-ink font-medium cursor-pointer"
+                      >
+                        {selectedCommunityIds.length === filteredAssets.length
+                          ? 'Clear selection'
+                          : 'Select all'}
+                      </button>
+                    )}
+                    {unreleasedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void collaborationApi
+                            .releaseProjectAssets(project.id, null, true)
+                            .then(() => {
+                              void loadGalleryData();
+                              notify('All photos released to client.');
+                            })
+                        }
+                        className="text-[11.5px] text-gold-deep font-semibold hover:underline cursor-pointer"
+                      >
+                        Release all ({unreleasedCount})
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {/* Direct Share Selected Media to Community Action Bar */}
+                {selectedCommunityIds.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-forest text-canvas flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                    <span className="text-[12px] font-medium">
+                      <strong className="text-gold">{selectedCommunityIds.length}</strong>{' '}
+                      {selectedCommunityIds.length === 1 ? 'item' : 'items'} selected
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCommunityIds([])}
+                        className="text-[11px] text-canvas/70 hover:text-canvas cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openCommunityShareModal}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[11.5px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer"
+                      >
+                        <Share2 size={12} />
+                        <span>Share to Community</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {loadingData ? (
                   <div className="py-6 text-center text-[12.5px] text-ink/50">Loading media…</div>
@@ -1002,11 +1111,16 @@ export function ProjectGalleryStudio({
                   <div className="grid grid-cols-2 gap-2.5">
                     {filteredAssets.map((asset) => {
                       const isCover = design.cover_asset_id === asset.id;
+                      const isSelectedForCommunity = selectedCommunityIds.includes(asset.id);
                       return (
                         <div
                           key={asset.id}
-                          className={`rounded-lg border overflow-hidden bg-canvas ${
-                            isCover ? 'border-gold ring-1 ring-gold' : 'border-ink/10'
+                          className={`rounded-lg border overflow-hidden bg-canvas transition-all ${
+                            isSelectedForCommunity
+                              ? 'border-forest ring-2 ring-forest/60'
+                              : isCover
+                                ? 'border-gold ring-1 ring-gold'
+                                : 'border-ink/10'
                           }`}
                         >
                           <div className="relative bg-ink/5 flex items-center justify-center min-h-[110px] max-h-[160px] overflow-hidden">
@@ -1045,8 +1159,24 @@ export function ProjectGalleryStudio({
                                 {asset.preview_pending ? 'Rendering…' : 'No preview'}
                               </div>
                             )}
+                            <button
+                              type="button"
+                              aria-label={
+                                isSelectedForCommunity
+                                  ? `Deselect ${asset.filename} from community share`
+                                  : `Select ${asset.filename} to share to community`
+                              }
+                              onClick={() => toggleSelectForCommunity(asset.id)}
+                              className={`absolute top-1.5 left-1.5 z-10 w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer shadow-sm ${
+                                isSelectedForCommunity
+                                  ? 'bg-forest border-gold text-gold'
+                                  : 'bg-white/90 border-ink/25 text-transparent hover:border-gold'
+                              }`}
+                            >
+                              <Check size={13} strokeWidth={3} />
+                            </button>
                             {isCover && (
-                              <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-gold text-ink text-[9.5px] font-bold uppercase">
+                              <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-gold text-ink text-[9.5px] font-bold uppercase">
                                 Cover
                               </span>
                             )}
@@ -1830,6 +1960,104 @@ export function ProjectGalleryStudio({
               className="w-full max-h-[75vh] bg-black block"
             />
           </div>
+        </Modal>
+      )}
+      {/* Share Selected Gallery Media Directly to Community Wall Modal */}
+      {communityShareModalOpen && (
+        <Modal
+          open
+          onOpenChange={(next) => !next && setCommunityShareModalOpen(false)}
+          size="md"
+          title="Share Selected Media to Community Wall"
+        >
+          <form onSubmit={(e) => void handlePublishSelectedToCommunity(e)} className="space-y-4">
+            <p className="text-[13px] text-ink/70">
+              Only the <strong>{selectedCommunityIds.length}</strong> selected{' '}
+              {selectedCommunityIds.length === 1 ? 'item' : 'items'} from{' '}
+              <strong>{project.title}</strong> will be published to the Cabmora Community Wall
+              (your full gallery remains private).
+            </p>
+
+            {/* Preview Grid of Selected Items */}
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-2 rounded-xl bg-canvas border border-ink/10">
+              {assets
+                .filter((a) => selectedCommunityIds.includes(a.id))
+                .map((asset) => (
+                  <div
+                    key={asset.id}
+                    className="relative rounded-lg overflow-hidden border border-ink/10 bg-ink/5 aspect-square"
+                  >
+                    {asset.url ? (
+                      isVideo(asset) ? (
+                        <div className="w-full h-full bg-black relative flex items-center justify-center">
+                          <video
+                            src={asset.url}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-cover opacity-80"
+                          />
+                          <Play size={16} className="absolute text-white fill-white" />
+                        </div>
+                      ) : (
+                        <img
+                          src={asset.url}
+                          alt={asset.filename}
+                          className="w-full h-full object-cover"
+                        />
+                      )
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${asset.filename}`}
+                      onClick={() => toggleSelectForCommunity(asset.id)}
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-[11px] flex items-center justify-center hover:bg-red-600 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+            </div>
+
+            <div>
+              <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-semibold mb-1.5">
+                Community Post Caption
+              </label>
+              <textarea
+                rows={3}
+                value={communityShareCaption}
+                onChange={(e) => setCommunityShareCaption(e.target.value)}
+                placeholder="Tell the community about these frames, lighting setup, or shoot story…"
+                className="w-full bg-canvas border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-ink/10">
+              <button
+                type="button"
+                onClick={() => setCommunityShareModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-ink/15 text-[13px] font-medium text-ink/75 hover:text-ink cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={publishingToCommunity || selectedCommunityIds.length === 0}
+                className="px-5 py-2 rounded-xl bg-forest text-white hover:bg-gold hover:text-ink text-[13px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {publishingToCommunity ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Share2 size={14} />
+                )}
+                <span>
+                  {publishingToCommunity
+                    ? 'Publishing…'
+                    : `Publish ${selectedCommunityIds.length} Item${selectedCommunityIds.length === 1 ? '' : 's'}`}
+                </span>
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>

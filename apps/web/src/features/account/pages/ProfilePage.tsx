@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useCallback, ChangeEvent, FormEvent } from
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '@/shared/auth';
+import { useSubscription } from '@/shared/subscription/useSubscription';
+import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 import { AvatarField } from '@/shared/account/components/AvatarField';
 import {
   User,
@@ -89,6 +91,7 @@ export default function ProfilePage() {
      control the settings page uses, and `avatar_url` expires in about
      fifteen minutes so it is read fresh rather than cached. */
   const { user, refresh } = useAuth();
+  const { subscription } = useSubscription();
   const avatarUrl = user?.avatar_url ?? '';
   const [coverUrl, setCoverUrl] = useState<string>(
     'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1600&h=600&fit=crop',
@@ -111,8 +114,8 @@ export default function ProfilePage() {
 
   // Contact Details State
   const [contact, setContact] = useState<ContactDetails>({
-    primaryEmail: 'sarah@cabmora.com',
-    secondaryEmail: 'studio.inquiries@cabmora.com',
+    primaryEmail: 'hello@cabmoramedia.com',
+    secondaryEmail: 'hello@cabmoramedia.com',
     phone: '+1 (555) 382-9012',
     allowSmsAlerts: true,
     address: '450 Fashion Avenue, Suite 1200',
@@ -432,7 +435,7 @@ export default function ProfilePage() {
                     </div>
 
                     <div className="space-y-1 mb-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-serif text-[24px] sm:text-[28px] font-bold text-white leading-none">
                           {business.studioName}
                         </h2>
@@ -440,6 +443,13 @@ export default function ProfilePage() {
                           size={20}
                           className="text-gold"
                           aria-label="Verified Creator Account"
+                        />
+                        <SubscriptionPlanBadgeIcon
+                          planCode={subscription?.effective_plan_code || subscription?.plan_code}
+                          planName={subscription?.effective_plan_name || subscription?.plan_name}
+                          status={subscription?.status}
+                          variant="pill"
+                          size="sm"
                         />
                       </div>
 

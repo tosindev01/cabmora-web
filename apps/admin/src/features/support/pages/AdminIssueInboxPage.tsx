@@ -1,30 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, CircleDot, Clock, LifeBuoy } from 'lucide-react';
+import { CheckCircle2, CircleDot, Clock, LifeBuoy, XCircle } from 'lucide-react';
 
 import { ApiError, supportApi, type AdminIssue, type IssueStatus } from '@cabmora/api-client';
 
 type Filter = IssueStatus | 'all';
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'open', label: 'Open' },
-  { id: 'in_progress', label: 'In progress' },
+  { id: 'open', label: 'Pending' },
+  { id: 'in_progress', label: 'Under Review' },
   { id: 'resolved', label: 'Resolved' },
+  { id: 'closed', label: 'Closed' },
   { id: 'all', label: 'Everything' },
 ];
 
 const STATUS: Record<IssueStatus, { label: string; pill: string; icon: typeof CircleDot }> = {
-  open: { label: 'Open', pill: 'bg-amber-50 text-amber-900', icon: CircleDot },
-  in_progress: { label: 'In progress', pill: 'bg-blue-50 text-blue-900', icon: Clock },
+  open: { label: 'Pending', pill: 'bg-amber-50 text-amber-900', icon: CircleDot },
+  in_progress: { label: 'Under Review', pill: 'bg-blue-50 text-blue-900', icon: Clock },
   resolved: { label: 'Resolved', pill: 'bg-emerald-50 text-emerald-800', icon: CheckCircle2 },
+  closed: { label: 'Closed', pill: 'bg-ink/8 text-ink/70', icon: XCircle },
 };
 
 /** What a reader can do next, given where the report is. */
 const NEXT: Record<IssueStatus, IssueStatus[]> = {
-  open: ['in_progress', 'resolved'],
-  in_progress: ['resolved', 'open'],
-  // Resolved is not final: something reported fixed and still broken has to be
-  // able to come back, which is why the entity allows it too.
-  resolved: ['open'],
+  open: ['in_progress', 'resolved', 'closed'],
+  in_progress: ['resolved', 'closed', 'open'],
+  resolved: ['closed', 'open'],
+  closed: ['open'],
 };
 
 function when(iso: string): string {
@@ -125,9 +126,23 @@ export default function AdminIssueInboxPage() {
             return (
               <article key={issue.id} className="bg-white border border-ink/8 p-5">
                 <div className="flex items-start justify-between gap-4 mb-3">
-                  <h2 className="font-serif text-[18px] text-ink leading-snug">
-                    {issue.summary}
-                  </h2>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {issue.reference_number && (
+                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-ink/8 text-ink">
+                          {issue.reference_number}
+                        </span>
+                      )}
+                      {issue.category && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-gold/15 text-ink/80">
+                          {issue.category}
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="font-serif text-[18px] text-ink leading-snug">
+                      {issue.summary}
+                    </h2>
+                  </div>
                   <span
                     className={`shrink-0 inline-flex items-center gap-1.5 text-[10px] tracking-[0.12em] uppercase font-semibold px-2.5 py-1 rounded ${badge.pill}`}
                   >

@@ -3,10 +3,12 @@ import { buildQuery } from './pagination';
 
 /** Reporting a problem with the platform, and the console inbox that receives it. */
 
-export type IssueStatus = 'open' | 'in_progress' | 'resolved';
+export type IssueStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 
 export interface Issue {
   id: string;
+  reference_number: string;
+  category: string;
   summary: string;
   detail: string;
   page_path: string | null;
@@ -25,6 +27,7 @@ export interface AdminIssue extends Issue {
 export function reportIssue(input: {
   summary: string;
   detail: string;
+  category?: string;
   page_path?: string;
 }) {
   return apiFetch<Issue>('/issues', { method: 'POST', body: JSON.stringify(input) });

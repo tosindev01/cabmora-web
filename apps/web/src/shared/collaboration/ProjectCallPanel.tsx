@@ -5,14 +5,15 @@ import {
   Clock,
   Check,
   X,
+  Phone,
   PhoneCall,
-  ExternalLink,
   CheckCircle2,
   XCircle,
   RefreshCw,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
 import type { ProjectCallDto } from '@cabmora/api-client';
+import { DirectCallModal, type DirectCallMode } from './DirectCallModal';
 
 interface ProjectCallPanelProps {
   calls: ProjectCallDto[];
@@ -57,7 +58,10 @@ export function ProjectCallPanel({
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const [activeVideoCall, setActiveVideoCall] = useState<ProjectCallDto | null>(null);
+  const [activeCall, setActiveCall] = useState<{
+    call: ProjectCallDto;
+    mode: DirectCallMode;
+  } | null>(null);
 
   const handleSubmitRequest = async (e: FormEvent) => {
     e.preventDefault();
@@ -181,19 +185,26 @@ export function ProjectCallPanel({
                     </button>
                   )}
 
-                  {c.status === 'accepted' && c.meeting_url && (
+                  {c.status === 'accepted' && (
                     <>
                       <button
                         type="button"
-                        onClick={() => setActiveVideoCall(c)}
-                        className="px-4 py-2 rounded-xl bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark flex items-center gap-1.5 shadow-sm"
+                        onClick={() => setActiveCall({ call: c, mode: 'audio' })}
+                        className="px-3.5 py-2 rounded-xl border border-gold/50 bg-gold/15 text-ink text-[12px] font-semibold hover:bg-gold flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Phone size={13} /> Audio Call
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveCall({ call: c, mode: 'video' })}
+                        className="px-4 py-2 rounded-xl bg-gold text-ink text-[12px] font-semibold hover:bg-gold-dark flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
                       >
                         <Video size={14} /> Join Video Call
                       </button>
                       <button
                         type="button"
                         onClick={() => void onRespondCall(c.id, 'complete')}
-                        className="px-3 py-2 rounded-xl border border-ink/15 text-ink/70 text-[12px] hover:border-gold flex items-center gap-1"
+                        className="px-3 py-2 rounded-xl border border-ink/15 text-ink/70 text-[12px] hover:border-gold flex items-center gap-1 cursor-pointer"
                         title="Mark call completed"
                       >
                         <CheckCircle2 size={14} /> Done
@@ -313,59 +324,20 @@ export function ProjectCallPanel({
         </Modal>
       )}
 
-      {/* Embedded Live Video Call Room Modal */}
-      {activeVideoCall && activeVideoCall.meeting_url && (
-        <Modal
+      {/* Built-in Peer-to-Peer WebRTC Audio/Video Call Modal (replaces Jitsi) */}
+      {activeCall && (
+        <DirectCallModal
           open
-          onOpenChange={(next) => {
-            if (!next) setActiveVideoCall(null);
-          }}
-          layout="fullscreen"
-          tone="dark"
-          chrome="none"
-          title={activeVideoCall.title}
-        >
-          <div className="w-full h-full flex flex-col bg-noir text-canvas">
-            <div className="px-6 py-3.5 bg-panel-900 border-b border-canvas/10 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <div>
-                  <div className="font-serif text-[16px] font-bold text-white">
-                    {activeVideoCall.title}
-                  </div>
-                  <div className="text-[11px] text-canvas/60">
-                    {activeVideoCall.project_title} • {activeVideoCall.duration_minutes} mins
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <a
-                  href={activeVideoCall.meeting_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg border border-canvas/15 text-[12px] text-gold hover:bg-canvas/5 flex items-center gap-1.5"
-                >
-                  <span>Open in New Tab</span>
-                  <ExternalLink size={13} />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setActiveVideoCall(null)}
-                  className="px-4 py-1.5 rounded-lg bg-rose-600 text-white text-[12px] font-semibold hover:bg-rose-700"
-                >
-                  Leave Call
-                </button>
-              </div>
-            </div>
-
-            <iframe
-              src={`${activeVideoCall.meeting_url}#config.prejoinPageEnabled=false`}
-              allow="camera; microphone; fullscreen; display-capture; autoplay"
-              className="w-full flex-1 border-0 bg-noir"
-              title={activeVideoCall.title}
-            />
-          </div>
-        </Modal>
+          mode={activeCall.mode}
+          projectId={`call-${activeCall.call.id}`}
+          projectTitle={activeCall.call.title || activeCall.call.project_title}
+          participantName={
+            currentUserId && activeCall.call.requester_id === currentUserId
+              ? activeCall.call.recipient_name
+              : activeCall.call.requester_name
+          }
+          onEndCall={() => setActiveCall(null)}
+        />
       )}
     </div>
   );

@@ -17,6 +17,7 @@ import {
 import {
   subscriptionsApi,
   type PublicSubscriptionCatalogDto,
+  type SubscriptionBillingCycle,
   type SubscriptionPlanDto,
 } from '@cabmora/api-client';
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
@@ -24,6 +25,7 @@ import { CrossEcosystemBanner } from '@/shared/site';
 
 const FALLBACK_CATALOG: PublicSubscriptionCatalogDto = {
   billing_cycle: 'monthly',
+  yearly_discount_percent: 20,
   currency: 'GBP',
   promo: {
     trial_enabled: true,
@@ -71,6 +73,8 @@ const FALLBACK_CATALOG: PublicSubscriptionCatalogDto = {
       name: 'Starter',
       tagline: 'Essential tools for solo creatives launching their Cabmora Flow studio.',
       monthly_price_minor: 999,
+      yearly_price_minor: 9590,
+      yearly_discount_percent: 20,
       currency: 'GBP',
       storage_gb: 10,
       included_staff_seats: 1,
@@ -110,6 +114,8 @@ const FALLBACK_CATALOG: PublicSubscriptionCatalogDto = {
       name: 'Professional',
       tagline: 'AI assistant, customisable studio website, calls, and screenshot prevention.',
       monthly_price_minor: 1499,
+      yearly_price_minor: 14390,
+      yearly_discount_percent: 20,
       currency: 'GBP',
       storage_gb: 50,
       included_staff_seats: 2,
@@ -149,6 +155,8 @@ const FALLBACK_CATALOG: PublicSubscriptionCatalogDto = {
       name: 'Business',
       tagline: 'Advanced gallery security, analytics, staff permissions, and custom workflows.',
       monthly_price_minor: 1999,
+      yearly_price_minor: 19190,
+      yearly_discount_percent: 20,
       currency: 'GBP',
       storage_gb: 200,
       included_staff_seats: 5,
@@ -188,6 +196,8 @@ const FALLBACK_CATALOG: PublicSubscriptionCatalogDto = {
       name: 'Studio',
       tagline: 'Maximum 500GB vault, 10 included staff seats, advanced administration & priority support.',
       monthly_price_minor: 2499,
+      yearly_price_minor: 23990,
+      yearly_discount_percent: 20,
       currency: 'GBP',
       storage_gb: 500,
       included_staff_seats: 10,
@@ -277,6 +287,7 @@ export default function FlowPricingPage() {
   }, []);
 
   const isLight = themeMode === 'light';
+  const [billingCycle, setBillingCycle] = useState<SubscriptionBillingCycle>('monthly');
   const { plans, feature_catalog, promo } = catalog;
 
   return (
@@ -379,7 +390,7 @@ export default function FlowPricingPage() {
             }}
           >
             <Sparkles size={14} className="text-gold" />
-            <span>Monthly Subscriptions · GBP (£)</span>
+            <span>Monthly &amp; Yearly Subscriptions · GBP (£)</span>
           </div>
 
           <h1
@@ -399,8 +410,48 @@ export default function FlowPricingPage() {
             }`}
           >
             Manage clients, bookings, payments, projects, communication, and creative delivery from
-            one consistent Cabmora Flow experience. Simple monthly GBP billing — no annual lock-in.
+            one consistent Cabmora Flow experience. Flexible monthly billing or save{' '}
+            {catalog.yearly_discount_percent || 20}% with yearly plans.
           </p>
+
+          {/* Monthly / Yearly Switcher */}
+          <div className="mt-7 flex justify-center">
+            <div
+              className={`inline-flex p-1 rounded-full border ${
+                isLight ? 'bg-white border-gray-200' : 'bg-white/5 border-white/15'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={`px-5 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+                  billingCycle === 'monthly'
+                    ? 'bg-gold text-ink shadow-xs'
+                    : isLight
+                      ? 'text-gray-600 hover:text-gray-950'
+                      : 'text-white/75 hover:text-white'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={`px-5 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                  billingCycle === 'yearly'
+                    ? 'bg-gold text-ink shadow-xs'
+                    : isLight
+                      ? 'text-gray-600 hover:text-gray-950'
+                      : 'text-white/75 hover:text-white'
+                }`}
+              >
+                <span>Yearly</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10.5px] font-bold">
+                  Save {catalog.yearly_discount_percent || 20}%
+                </span>
+              </button>
+            </div>
+          </div>
 
           {/* Trial & Founding Members Launch Banner */}
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 flex-wrap">
@@ -513,21 +564,50 @@ export default function FlowPricingPage() {
 
                   {/* Price */}
                   <div className="mt-6 pb-5 border-b border-current/10">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-serif text-[40px] font-bold tabular-nums leading-none">
-                        {fmtGbp(plan.monthly_price_minor)}
-                      </span>
-                      <span className="text-[13px] opacity-70">/ month</span>
-                    </div>
-                    {foundingMinor !== null && (
-                      <div
-                        className={`mt-2 text-[12px] font-semibold ${
-                          isPopular ? 'text-gold' : isLight ? 'text-emerald-700' : 'text-gold'
-                        }`}
-                      >
-                        Founding Members: {fmtGbp(foundingMinor)}/mo for first{' '}
-                        {promo.founding_duration_months} months
-                      </div>
+                    {billingCycle === 'yearly' ? (
+                      <>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-serif text-[38px] font-bold tabular-nums leading-none">
+                            {fmtGbp(
+                              plan.yearly_price_minor ||
+                                Math.round(plan.monthly_price_minor * 12 * 0.8),
+                            )}
+                          </span>
+                          <span className="text-[13px] opacity-70">/ year</span>
+                        </div>
+                        <div
+                          className={`mt-2 text-[12px] font-semibold ${
+                            isPopular ? 'text-gold' : isLight ? 'text-emerald-700' : 'text-gold'
+                          }`}
+                        >
+                          {fmtGbp(
+                            Math.round(
+                              (plan.yearly_price_minor ||
+                                Math.round(plan.monthly_price_minor * 12 * 0.8)) / 12,
+                            ),
+                          )}
+                          /mo equivalent · Save {catalog.yearly_discount_percent || 20}% annually
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-serif text-[40px] font-bold tabular-nums leading-none">
+                            {fmtGbp(plan.monthly_price_minor)}
+                          </span>
+                          <span className="text-[13px] opacity-70">/ month</span>
+                        </div>
+                        {foundingMinor !== null && (
+                          <div
+                            className={`mt-2 text-[12px] font-semibold ${
+                              isPopular ? 'text-gold' : isLight ? 'text-emerald-700' : 'text-gold'
+                            }`}
+                          >
+                            Founding Members: {fmtGbp(foundingMinor)}/mo for first{' '}
+                            {promo.founding_duration_months} months
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 

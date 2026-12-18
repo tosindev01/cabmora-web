@@ -22,9 +22,11 @@ import {
   subscriptionsApi,
   type CreatorSubscriptionDetailDto,
   type DowngradeBlockerDto,
+  type SubscriptionBillingCycle,
   type SubscriptionPlanCode,
 } from '@cabmora/api-client';
 import { Modal } from '@cabmora/ui';
+import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 
 function fmtGbp(minor: number): string {
   return `£${(minor / 100).toLocaleString('en-GB', {
@@ -51,6 +53,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 export function SubscriptionManagementPanel() {
   const [sub, setSub] = useState<CreatorSubscriptionDetailDto | null>(null);
+  const [selectedCycle, setSelectedCycle] = useState<SubscriptionBillingCycle>('monthly');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +77,9 @@ export function SubscriptionManagementPanel() {
     try {
       const data = await subscriptionsApi.getMySubscription();
       setSub(data);
+      if (data.billing_cycle === 'yearly' || data.billing_cycle === 'monthly') {
+        setSelectedCycle(data.billing_cycle);
+      }
       if (data.payment_method_brand) setCardBrand(data.payment_method_brand);
       if (data.payment_method_last4) setCardLast4(data.payment_method_last4);
       setError(null);
@@ -97,6 +103,7 @@ export function SubscriptionManagementPanel() {
     try {
       const res = await subscriptionsApi.changeMyPlan({
         plan_code: planCode,
+        billing_cycle: selectedCycle,
         auto_purchase_extra_seats: autoPurchaseExtraSeats,
         apply_founding_offer: true,
       });
@@ -283,11 +290,21 @@ export function SubscriptionManagementPanel() {
         </div>
       )}
 
-      {/* Active Subscription Summary Card */}
+      {/* Section 1: Current Active Subscription Summary Card */}
       <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+        <div className="text-[11px] uppercase tracking-[0.16em] text-ink/50 font-semibold">
+          Current Subscription
+        </div>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-ink/10">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
+              <SubscriptionPlanBadgeIcon
+                planCode={sub.plan_code}
+                planName={sub.plan_name}
+                status={sub.status}
+                variant="icon"
+                size="md"
+              />
               <h2 className="font-serif text-[24px] text-ink">
                 Cabmora Flow {sub.plan_name}
               </h2>
@@ -297,6 +314,9 @@ export function SubscriptionManagementPanel() {
                 }`}
               >
                 {sub.status.replace('_', ' ')}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-canvas border border-ink/15 text-ink/75 text-[11px] font-semibold uppercase tracking-wider">
+                {sub.billing_cycle === 'yearly' ? 'Yearly Billing (20% Off)' : 'Monthly Billing'}
               </span>
               {sub.founding_member && sub.founding_months_remaining > 0 && (
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold">
@@ -311,7 +331,7 @@ export function SubscriptionManagementPanel() {
               )}
             </div>
             <p className="text-[13px] text-ink/60">
-              Monthly recurring GBP subscription • Next renewal:{' '}
+              {sub.billing_cycle === 'yearly' ? 'Annual' : 'Monthly'} recurring GBP subscription • Next renewal:{' '}
               <strong className="text-ink">{fmtDate(sub.current_period_end)}</strong>
               {sub.payment_method_last4 ? (
                 <>
@@ -496,66 +516,137 @@ export function SubscriptionManagementPanel() {
         </div>
       </div>
 
-      {/* Monthly GBP Plan Switcher */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
+      {/* Section 2: Available Subscription Plans (Monthly & Yearly with 20% Off) */}
+      <div className="bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-ink/10">
           <div>
-            <h3 className="font-serif text-[22px] text-ink">Choose Your Monthly GBP Plan</h3>
+            <div className="text-[11px] uppercase tracking-[0.16em] text-ink/50 font-semibold">
+              Available Subscription Plans
+            </div>
+            <h3 className="font-serif text-[22px] text-ink mt-0.5">
+              Choose Monthly or Yearly GBP Billing
+            </h3>
             <p className="text-[13px] text-ink/60">
-              Upgrade or downgrade anytime. Client accounts never count toward paid staff seats.
+              Upgrade, downgrade, or switch billing cycles anytime. Client accounts never count
+              toward paid staff seats.
             </p>
+          </div>
+
+          <div className="inline-flex p-1 rounded-xl bg-canvas border border-ink/15 self-start sm:self-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setSelectedCycle('monthly')}
+              className={`px-4 py-2 rounded-lg text-[12.5px] font-semibold transition-all cursor-pointer ${
+                selectedCycle === 'monthly'
+                  ? 'bg-ink text-canvas shadow-xs'
+                  : 'text-ink/65 hover:text-ink'
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCycle('yearly')}
+              className={`px-4 py-2 rounded-lg text-[12.5px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                selectedCycle === 'yearly'
+                  ? 'bg-ink text-canvas shadow-xs'
+                  : 'text-ink/65 hover:text-ink'
+              }`}
+            >
+              <span>Yearly</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-gold text-ink text-[10px] font-bold">
+                Save {sub.yearly_discount_percent || 20}%
+              </span>
+            </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {sub.plans.map((plan) => {
-            const isCurrent = sub.plan_code === plan.code && sub.status === 'active';
+            const isExactCurrent =
+              sub.plan_code === plan.code &&
+              sub.status === 'active' &&
+              sub.billing_cycle === selectedCycle;
+            const isCurrentTierDifferentCycle =
+              sub.plan_code === plan.code &&
+              sub.status === 'active' &&
+              sub.billing_cycle !== selectedCycle;
             const isTrialEffective =
               sub.status === 'trialing' && sub.effective_plan_code === plan.code;
             const isUpgrade = plan.monthly_price_minor > sub.monthly_base_minor;
+            const yearlyMinor =
+              plan.yearly_price_minor || Math.round(plan.monthly_price_minor * 12 * 0.8);
+            const yearlyMonthlyEquiv = Math.round(yearlyMinor / 12);
+            const yearlySavings = plan.monthly_price_minor * 12 - yearlyMinor;
 
             return (
               <div
                 key={plan.code}
                 className={`rounded-2xl p-5 border flex flex-col justify-between transition-all ${
-                  isCurrent
+                  isExactCurrent
                     ? 'bg-forest text-white border-gold shadow-lg'
-                    : 'bg-white text-ink border-ink/10 hover:border-gold/60'
+                    : 'bg-canvas/50 text-ink border-ink/10 hover:border-gold/60'
                 }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-serif text-[21px] font-semibold">{plan.name}</h4>
-                    {isCurrent && (
+                    <div className="flex items-center gap-2">
+                      <SubscriptionPlanBadgeIcon
+                        planCode={plan.code}
+                        planName={plan.name}
+                        variant="icon"
+                        size="sm"
+                      />
+                      <h4 className="font-serif text-[21px] font-semibold">{plan.name}</h4>
+                    </div>
+                    {isExactCurrent && (
                       <span className="px-2 py-0.5 rounded-full bg-gold text-ink text-[10px] font-bold uppercase">
                         Current
                       </span>
                     )}
-                    {isTrialEffective && !isCurrent && (
+                    {isTrialEffective && !isExactCurrent && (
                       <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold uppercase">
                         Trial Access
                       </span>
                     )}
                   </div>
 
-                  <div>
-                    <span className="font-serif text-[32px] font-bold tabular-nums">
-                      {fmtGbp(plan.monthly_price_minor)}
-                    </span>
-                    <span className="text-[12.5px] opacity-65"> / month</span>
-                  </div>
+                  {selectedCycle === 'yearly' ? (
+                    <div>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="font-serif text-[30px] font-bold tabular-nums">
+                          {fmtGbp(yearlyMinor)}
+                        </span>
+                        <span className="text-[12.5px] opacity-65"> / year</span>
+                      </div>
+                      <div
+                        className={`text-[11.5px] font-semibold mt-0.5 ${
+                          isExactCurrent ? 'text-gold' : 'text-emerald-700'
+                        }`}
+                      >
+                        {fmtGbp(yearlyMonthlyEquiv)}/mo equiv · Save {fmtGbp(yearlySavings)}/yr
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="font-serif text-[32px] font-bold tabular-nums">
+                        {fmtGbp(plan.monthly_price_minor)}
+                      </span>
+                      <span className="text-[12.5px] opacity-65"> / month</span>
+                    </div>
+                  )}
 
-                  <p className={`text-[12.5px] leading-relaxed ${isCurrent ? 'text-white/80' : 'text-ink/65'}`}>
+                  <p className={`text-[12.5px] leading-relaxed ${isExactCurrent ? 'text-white/80' : 'text-ink/65'}`}>
                     {plan.tagline}
                   </p>
 
                   <div className="pt-2 border-t border-current/10 space-y-1.5 text-[12.5px]">
                     <div className="flex items-center gap-2 font-medium">
-                      <Check size={14} className={isCurrent ? 'text-gold' : 'text-emerald-600'} />
+                      <Check size={14} className={isExactCurrent ? 'text-gold' : 'text-emerald-600'} />
                       <span>{plan.storage_gb}GB storage vault</span>
                     </div>
                     <div className="flex items-center gap-2 font-medium">
-                      <Check size={14} className={isCurrent ? 'text-gold' : 'text-emerald-600'} />
+                      <Check size={14} className={isExactCurrent ? 'text-gold' : 'text-emerald-600'} />
                       <span>{plan.included_staff_seats} additional staff seat(s) (+ owner)</span>
                     </div>
                     <div className="text-[11.5px] opacity-65 pl-5">
@@ -563,19 +654,19 @@ export function SubscriptionManagementPanel() {
                     </div>
                     {plan.features.ai_assistant && (
                       <div className="flex items-center gap-2">
-                        <Check size={14} className={isCurrent ? 'text-gold' : 'text-emerald-600'} />
+                        <Check size={14} className={isExactCurrent ? 'text-gold' : 'text-emerald-600'} />
                         <span>AI assistant, website & calls</span>
                       </div>
                     )}
                     {plan.features.advanced_gallery_security && (
                       <div className="flex items-center gap-2">
-                        <Check size={14} className={isCurrent ? 'text-gold' : 'text-emerald-600'} />
+                        <Check size={14} className={isExactCurrent ? 'text-gold' : 'text-emerald-600'} />
                         <span>Advanced gallery security & analytics</span>
                       </div>
                     )}
                     {plan.features.priority_support && (
                       <div className="flex items-center gap-2">
-                        <Check size={14} className={isCurrent ? 'text-gold' : 'text-emerald-600'} />
+                        <Check size={14} className={isExactCurrent ? 'text-gold' : 'text-emerald-600'} />
                         <span>Advanced admin & priority support</span>
                       </div>
                     )}
@@ -584,21 +675,23 @@ export function SubscriptionManagementPanel() {
 
                 <button
                   type="button"
-                  disabled={busy || isCurrent}
+                  disabled={busy || isExactCurrent}
                   onClick={() => void handleSelectPlan(plan.code)}
                   className={`mt-5 w-full py-2.5 px-4 rounded-xl text-[12px] uppercase tracking-[0.12em] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
-                    isCurrent
+                    isExactCurrent
                       ? 'bg-gold/25 text-gold cursor-default'
                       : 'bg-forest text-white hover:bg-gold hover:text-ink'
                   }`}
                 >
-                  {isCurrent
+                  {isExactCurrent
                     ? 'Active Plan'
-                    : sub.status === 'trialing'
-                      ? `Activate ${plan.name}`
-                      : isUpgrade
-                        ? `Upgrade to ${plan.name}`
-                        : `Downgrade to ${plan.name}`}
+                    : isCurrentTierDifferentCycle
+                      ? `Switch to ${selectedCycle === 'yearly' ? 'Yearly' : 'Monthly'}`
+                      : sub.status === 'trialing'
+                        ? `Activate ${plan.name}`
+                        : isUpgrade
+                          ? `Upgrade to ${plan.name}`
+                          : `Downgrade to ${plan.name}`}
                 </button>
               </div>
             );

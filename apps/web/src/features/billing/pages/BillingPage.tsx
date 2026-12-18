@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
   CreditCard,
   FileText,
   Plus,
   Send,
+  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import {
@@ -22,6 +24,8 @@ import {
 } from '@cabmora/api-client';
 import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
+import { useSubscription } from '@/shared/subscription/useSubscription';
+import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 import { SubscriptionManagementPanel } from '../components/SubscriptionManagementPanel';
 
 function fmtMoney(minor: number, currency = 'GBP') {
@@ -50,10 +54,15 @@ const SETTLEMENT_BADGE: Record<string, string> = {
 };
 
 export default function BillingPage() {
+  const { subscription } = useSubscription();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<'subscription' | 'invoices' | 'payments'>(
-    initialTab === 'invoices' || initialTab === 'payments' ? initialTab : 'subscription',
+    initialTab === 'subscription'
+      ? 'subscription'
+      : initialTab === 'payments'
+        ? 'payments'
+        : 'invoices',
   );
   const [stats, setStats] = useState<BillingStats | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -231,6 +240,40 @@ export default function BillingPage() {
                 </div>
               )}
 
+              {/* Dedicated Subscription Section Banner */}
+              <div className="bg-forest text-canvas border border-gold/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <SubscriptionPlanBadgeIcon
+                    planCode={subscription?.plan_code || 'starter'}
+                    planName={subscription?.plan_name || 'Starter'}
+                    status={subscription?.status}
+                    variant="icon"
+                    size="lg"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-gold font-bold">
+                      Cabmora Flow Subscription
+                    </div>
+                    <div className="font-serif text-[20px] text-white truncate">
+                      Active Plan: Cabmora Flow {subscription?.plan_name || 'Starter'} (
+                      {subscription?.billing_cycle === 'yearly' ? 'Yearly · 20% Off' : 'Monthly'})
+                    </div>
+                    <p className="text-[12.5px] text-canvas/75">
+                      Subscriptions &amp; monthly/yearly upgrade plans now have their own dedicated
+                      section separate from client invoicing.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/subscription"
+                  className="px-4 py-2.5 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[12.5px] font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-auto"
+                >
+                  <ShieldCheck size={15} />
+                  <span>Manage Subscription</span>
+                  <ArrowUpRight size={14} />
+                </Link>
+              </div>
+
               {/* Live Postgres KPI Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-white border border-ink/10 rounded-xl p-6">
@@ -282,20 +325,6 @@ export default function BillingPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab('subscription');
-                      setSearchParams({ tab: 'subscription' }, { replace: true });
-                    }}
-                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                      activeTab === 'subscription'
-                        ? 'border-gold text-ink'
-                        : 'border-transparent text-ink/55 hover:text-ink'
-                    }`}
-                  >
-                    Cabmora Flow Subscription
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
                       setActiveTab('invoices');
                       setSearchParams({ tab: 'invoices' }, { replace: true });
                     }}
@@ -320,6 +349,20 @@ export default function BillingPage() {
                     }`}
                   >
                     Client Payment History ({payments.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('subscription');
+                      setSearchParams({ tab: 'subscription' }, { replace: true });
+                    }}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                      activeTab === 'subscription'
+                        ? 'border-gold text-ink'
+                        : 'border-transparent text-ink/55 hover:text-ink'
+                    }`}
+                  >
+                    Subscription Plans
                   </button>
                 </div>
 

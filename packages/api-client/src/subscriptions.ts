@@ -2,6 +2,7 @@ import { apiFetch } from './client';
 
 export type SubscriptionPlanCode = 'starter' | 'professional' | 'business' | 'studio';
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled';
+export type SubscriptionBillingCycle = 'monthly' | 'yearly';
 
 export interface SubscriptionFeatureMetaDto {
   key: string;
@@ -14,6 +15,8 @@ export interface SubscriptionPlanDto {
   name: string;
   tagline: string;
   monthly_price_minor: number;
+  yearly_price_minor: number;
+  yearly_discount_percent: number;
   currency: string;
   storage_gb: number;
   included_staff_seats: number;
@@ -38,7 +41,8 @@ export interface SubscriptionPromoSettingsDto {
 }
 
 export interface PublicSubscriptionCatalogDto {
-  billing_cycle: 'monthly';
+  billing_cycle: SubscriptionBillingCycle;
+  yearly_discount_percent: number;
   currency: string;
   plans: SubscriptionPlanDto[];
   feature_catalog: SubscriptionFeatureMetaDto[];
@@ -89,7 +93,8 @@ export interface CreatorSubscriptionDetailDto {
   effective_plan_code: SubscriptionPlanCode;
   effective_plan_name: string;
   status: SubscriptionStatus;
-  billing_cycle: 'monthly';
+  billing_cycle: SubscriptionBillingCycle;
+  yearly_discount_percent: number;
   currency: string;
   monthly_base_minor: number;
   extra_staff_seats: number;
@@ -182,6 +187,7 @@ export function getMySubscription() {
 
 export function changeMyPlan(payload: {
   plan_code: SubscriptionPlanCode;
+  billing_cycle?: SubscriptionBillingCycle;
   auto_purchase_extra_seats?: boolean;
   apply_founding_offer?: boolean;
 }) {

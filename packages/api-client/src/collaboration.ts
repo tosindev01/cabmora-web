@@ -176,6 +176,8 @@ export interface CommunityPostDto {
   creator_handle: string;
   creator_specialization: string;
   creator_avatar: string;
+  creator_subscription_plan_code?: string;
+  creator_subscription_plan_name?: string;
   caption: string;
   media_urls: string[];
   likes_count: number;
@@ -680,6 +682,7 @@ export function shareCompletedJobToCommunity(payload: {
   deliverables_summary?: string;
   caption: string;
   media_urls?: string[];
+  asset_ids?: string[];
 }) {
   return apiFetch<CommunityFeedDto>('/community/posts/share-completed-job', {
     method: 'POST',
@@ -1194,4 +1197,24 @@ export function revokeProjectShare(projectId: string, shareId: string) {
     `/projects/${encodeURIComponent(projectId)}/shares/${encodeURIComponent(shareId)}`,
     { method: 'DELETE' },
   );
+}
+
+export interface DistanceCalculateResponseDto {
+  origin: string;
+  destination: string;
+  origin_resolved: string;
+  destination_resolved: string;
+  distance_km: number;
+  distance_miles: number;
+  duration_minutes: number;
+  duration_text: string;
+  route_type: 'driving' | 'estimated_driving';
+  google_maps_url: string;
+}
+
+export function calculateDrivingDistance(origin: string, destination: string) {
+  return apiFetch<DistanceCalculateResponseDto>('/projects/calculate-distance', {
+    method: 'POST',
+    body: JSON.stringify({ origin, destination }),
+  });
 }

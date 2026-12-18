@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   CalendarCheck,
   CreditCard,
   ExternalLink,
@@ -7,8 +8,10 @@ import {
   HardDrive,
   ImageIcon,
   LayoutDashboard,
+  LifeBuoy,
   MessageSquare,
   Settings,
+  ShieldCheck,
   Sparkles,
   User,
   UserCheck,
@@ -31,14 +34,17 @@ export interface PortalNavItem {
 export const PORTAL_NAV: PortalNavItem[] = [
   { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
   { label: 'Projects', to: '/projects', icon: Folder },
+  { label: 'Reports', to: '/reports', icon: BarChart3 },
   { label: 'AI Assistants', to: '/ai', icon: Sparkles },
   { label: 'Client Bookings', to: '/bookings', icon: CalendarCheck },
   { label: 'Community', to: '/community', icon: Users },
   { label: 'Team Management', to: '/team', icon: UserCheck },
   { label: 'Messages', to: '/messages', icon: MessageSquare },
   { label: 'Billing', to: '/billing', icon: CreditCard },
+  { label: 'Subscription', to: '/subscription', icon: ShieldCheck },
   { label: 'Storage Vault', to: '/storage', icon: HardDrive },
   { label: 'Referrals', to: '/referrals', icon: Gift },
+  { label: 'Reported Issues', to: '/reported-issues', icon: LifeBuoy },
   { label: 'Creator Profile', to: '/profile', icon: User },
 ];
 
@@ -46,8 +52,7 @@ export const PORTAL_NAV: PortalNavItem[] = [
  * The customer portal sidebar.
  *
  * Not the creator list with entries removed: a client has no Storage Vault, no
- * Media Library of their own and no Creator Profile, and greying those out
- * advertises features that are not theirs.
+ * Reports, no Creator Subscription, no Media Library of their own and no Creator Profile.
  */
 export const CLIENT_NAV: PortalNavItem[] = [
   { label: 'Dashboard', to: '/client/dashboard', icon: LayoutDashboard },
@@ -56,6 +61,7 @@ export const CLIENT_NAV: PortalNavItem[] = [
   { label: 'Media', to: '/client/media', icon: ImageIcon },
   { label: 'Messages', to: '/client/messages', icon: MessageSquare },
   { label: 'Billing', to: '/client/billing', icon: CreditCard },
+  { label: 'Reported Issues', to: '/client/reported-issues', icon: LifeBuoy },
   { label: 'Settings', to: '/client/settings', icon: Settings },
 ];
 
