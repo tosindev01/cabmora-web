@@ -83,7 +83,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   {
     title: 'Contact',
     links: [
-      { label: 'hello@cabmoramedia.com', to: 'mailto:hello@cabmoramedia.com' },
+      { label: 'cabmoramedia@gmail.com', to: 'mailto:cabmoramedia@gmail.com' },
       { label: '+44 77 8010 5876', to: 'tel:+447780105876' },
       // Not a link: it is where we are, not somewhere to go.
       { label: 'Manchester, United Kingdom', to: null },

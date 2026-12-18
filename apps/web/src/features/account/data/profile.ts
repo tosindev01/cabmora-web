@@ -514,8 +514,8 @@ export const DEFAULT_STUDIO_PROFILE: CreatorStudioProfileDto = {
     'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1600&h=600&fit=crop',
   avatar_url:
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
-  primary_email: 'hello@cabmoramedia.com',
-  secondary_email: 'hello@cabmoramedia.com',
+  primary_email: 'cabmoramedia@gmail.com',
+  secondary_email: 'cabmoramedia@gmail.com',
   phone: '+1 (555) 382-9012',
   allow_sms_alerts: true,
   address: '450 Fashion Avenue, Suite 1200',

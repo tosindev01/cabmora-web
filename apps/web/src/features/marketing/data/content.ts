@@ -392,7 +392,7 @@ export const TESTIMONIALS: Testimonial[] = [
 ];
 
 export const CONTACT_DETAILS: ContactDetail[] = [
-  { label: 'Email', value: 'hello@cabmoramedia.com' },
+  { label: 'Email', value: 'cabmoramedia@gmail.com' },
   { label: 'Phone', value: '+44 77 8010 5876' },
   { label: 'Based in', value: 'Manchester, United Kingdom' },
 ];

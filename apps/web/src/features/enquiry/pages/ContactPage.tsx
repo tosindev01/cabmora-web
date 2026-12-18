@@ -72,10 +72,10 @@ export default function ContactPage() {
                           Email Us
                         </div>
                         <a
-                          href="mailto:hello@cabmoramedia.com"
+                          href="mailto:cabmoramedia@gmail.com"
                           className="text-canvas/70 hover:text-canvas transition-colors duration-300 text-[17px]"
                         >
-                          hello@cabmoramedia.com
+                          cabmoramedia@gmail.com
                         </a>
                       </div>
                     </div>

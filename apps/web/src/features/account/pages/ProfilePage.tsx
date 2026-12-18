@@ -114,8 +114,8 @@ export default function ProfilePage() {
 
   // Contact Details State
   const [contact, setContact] = useState<ContactDetails>({
-    primaryEmail: 'hello@cabmoramedia.com',
-    secondaryEmail: 'hello@cabmoramedia.com',
+    primaryEmail: 'cabmoramedia@gmail.com',
+    secondaryEmail: 'cabmoramedia@gmail.com',
     phone: '+1 (555) 382-9012',
     allowSmsAlerts: true,
     address: '450 Fashion Avenue, Suite 1200',

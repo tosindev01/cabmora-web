@@ -166,7 +166,7 @@ const organisation = {
   url: site.origin,
   logo: `${site.origin}/portfolio/work/img-2856.jpg`,
   image: `${site.origin}/portfolio/work/img-2856.jpg`,
-  email: 'hello@cabmoramedia.com',
+  email: 'cabmoramedia@gmail.com',
   telephone: '+44 77 8010 5876',
   address: {
     '@type': 'PostalAddress',

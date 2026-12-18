@@ -29,10 +29,10 @@ export default function TermsPage() {
           Cabmora Media, a photography and videography studio at Bartle House, Oxford Court,
           Manchester, M2 3WQ. Reach us at{' '}
           <a
-            href="mailto:hello@cabmoramedia.com"
+            href="mailto:cabmoramedia@gmail.com"
             className="text-gold hover:text-ink border-b border-gold/30"
           >
-            hello@cabmoramedia.com
+            cabmoramedia@gmail.com
           </a>
           .
         </p>

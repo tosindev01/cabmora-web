@@ -36,10 +36,10 @@ export default function PrivacyPage() {
         <p>
           For anything in this policy, write to{' '}
           <a
-            href="mailto:hello@cabmoramedia.com"
+            href="mailto:cabmoramedia@gmail.com"
             className="text-gold hover:text-ink border-b border-gold/30"
           >
-            hello@cabmoramedia.com
+            cabmoramedia@gmail.com
           </a>
           .
         </p>
@@ -187,10 +187,10 @@ export default function PrivacyPage() {
         <p>
           Write to{' '}
           <a
-            href="mailto:hello@cabmoramedia.com"
+            href="mailto:cabmoramedia@gmail.com"
             className="text-gold hover:text-ink border-b border-gold/30"
           >
-            hello@cabmoramedia.com
+            cabmoramedia@gmail.com
           </a>{' '}
           and we will respond within a month. If you are unhappy with how we have handled it, you
           can complain to the Information Commissioner&rsquo;s Office at{' '}

@@ -843,7 +843,7 @@ export default function SettingsPage() {
                         <input
                           type="email"
                           className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
-                          defaultValue="hello@cabmoramedia.com"
+                          defaultValue="cabmoramedia@gmail.com"
                         />
                       </div>
                       <div className="flex items-center justify-between pt-2">
