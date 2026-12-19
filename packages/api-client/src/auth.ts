@@ -1,5 +1,12 @@
 import { apiFetch } from './client';
 import type { AccountType, TokenResponse, User } from './types';
+import type { SubscriptionBillingCycle, SubscriptionPlanCode } from './subscriptions';
+
+export interface RegisterOptions {
+  plan_code?: SubscriptionPlanCode;
+  billing_cycle?: SubscriptionBillingCycle;
+  studio_name?: string;
+}
 
 /**
  * The auth endpoints, shared by both frontends.
@@ -15,6 +22,7 @@ export function register(
   lastName: string,
   password: string,
   accountType: AccountType = 'customer',
+  options?: RegisterOptions,
 ) {
   // No confirm-password field: the API has nothing to compare it against, so
   // the match is checked in the form before this is ever called.
@@ -26,6 +34,9 @@ export function register(
       last_name: lastName,
       password,
       account_type: accountType,
+      ...(options?.plan_code ? { plan_code: options.plan_code } : {}),
+      ...(options?.billing_cycle ? { billing_cycle: options.billing_cycle } : {}),
+      ...(options?.studio_name ? { studio_name: options.studio_name } : {}),
     }),
   });
 }

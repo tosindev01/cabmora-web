@@ -1,27 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Camera, Eye, EyeOff, Globe, Lock, Mail, User } from 'lucide-react';
+import { ArrowRight, Building2, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
+import type { SubscriptionBillingCycle, SubscriptionPlanCode } from '@cabmora/api-client';
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
 
 import { useSignupForm } from '@/features/auth/hooks/useSignupForm';
 
 /**
- * Creator-signup screen.
- *
- * Two caveats worth knowing before this is treated as a creator onboarding:
- *
- * 1. `RegisterUser` defaults every account to `UserRole.CUSTOMER` and
- *    `RegisterRequest` has no `role` field, so this creates a customer. That is
- *    deliberate for now — a public endpoint that lets the caller pick its own
- *    role is how you get self-service admins. Promotion to creator is an admin
- *    action until a real application flow exists.
- * 2. `website` and `specialty` are collected because the design asks for them,
- *    but the API has nowhere to put them yet, so they are not sent. They stay
- *    in the markup so the fields do not have to be re-added later.
+ * Self-service subscription-based creator signup screen (/signup/creator).
+ * Creators choose their Cabmora Flow plan (with 30-day free trial) and enter
+ * their fresh dashboard immediately — no manual admin approval required.
  */
 export function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [mismatch, setMismatch] = useState(false);
+  const [planCode, setPlanCode] = useState<SubscriptionPlanCode>('professional');
+  const [billingCycle, setBillingCycle] = useState<SubscriptionBillingCycle>('monthly');
   const { state, submit } = useSignupForm();
 
   const submitting = state.status === 'submitting';
@@ -31,9 +25,6 @@ export function SignupScreen() {
     const form = new FormData(e.currentTarget);
     const password = String(form.get('password'));
 
-    // Checked here and never sent. A confirm field catches a typo, which is a
-    // browser-side problem — the API has nothing to compare it against, and
-    // sending it would only put the secret on the wire twice.
     if (password !== String(form.get('confirm_password'))) {
       setMismatch(true);
       return;
@@ -46,6 +37,11 @@ export function SignupScreen() {
       String(form.get('last_name')),
       password,
       'creator',
+      {
+        plan_code: planCode,
+        billing_cycle: billingCycle,
+        studio_name: String(form.get('studio_name') || '').trim() || undefined,
+      },
     );
   }
 
@@ -106,9 +102,9 @@ export function SignupScreen() {
               Join as a Creator
             </h1>
             <p className="text-canvas/50 text-[15px] font-light leading-[1.6]">
-              Elevate your studio. Deliver beautiful, high-speed, white-labeled client galleries
-              under your own brand name. Applications are reviewed by our team before your studio
-              goes live.
+              Start your 30-day free trial immediately — no admin approval wait and no credit card
+              required. Choose your Cabmora Flow subscription plan and enter your fresh studio
+              dashboard right away.
             </p>
           </div>
 
@@ -202,63 +198,79 @@ export function SignupScreen() {
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <label
+                htmlFor="signup-studio-name"
+                className="text-[10.5px] tracking-[0.15em] uppercase text-canvas/60 font-medium block"
+              >
+                Studio Name
+              </label>
+              <div className="relative group">
+                <Building2
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-canvas/40 group-focus-within:text-gold transition-colors duration-300"
+                  size={18}
+                  strokeWidth={1.5}
+                />
+                <input
+                  id="signup-studio-name"
+                  name="studio_name"
+                  type="text"
+                  maxLength={160}
+                  className="w-full bg-canvas/8 border border-canvas/25 text-canvas px-12 py-3.5 text-[14.5px] outline-none focus:border-gold focus:bg-canvas/12 focus:ring-1 focus:ring-gold/30 transition-all duration-300 placeholder:text-canvas/25 font-light"
+                  placeholder="e.g. Studio Lumiere"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="signup-website"
+                  htmlFor="signup-plan"
                   className="text-[10.5px] tracking-[0.15em] uppercase text-canvas/60 font-medium block"
                 >
-                  Portfolio / Website
+                  Subscription Plan (30-Day Trial)
                 </label>
-                <div className="relative group">
-                  <Globe
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-canvas/40 group-focus-within:text-gold transition-colors duration-300"
-                    size={18}
-                    strokeWidth={1.5}
-                  />
-                  <input
-                    id="signup-website"
-                    name="website"
-                    type="url"
-                    className="w-full bg-canvas/8 border border-canvas/25 text-canvas px-12 py-3.5 text-[14.5px] outline-none focus:border-gold focus:bg-canvas/12 focus:ring-1 focus:ring-gold/30 transition-all duration-300 placeholder:text-canvas/25 font-light"
-                    placeholder="https://example.com"
-                  />
-                </div>
+                <select
+                  id="signup-plan"
+                  value={planCode}
+                  onChange={(e) => setPlanCode(e.target.value as SubscriptionPlanCode)}
+                  className="w-full bg-canvas/8 border border-canvas/25 text-canvas px-4 py-3.5 text-[14px] outline-none focus:border-gold focus:bg-canvas/12 focus:ring-1 focus:ring-gold/30 transition-all duration-300 font-light"
+                >
+                  <option value="starter" className="bg-panel">
+                    Starter — £9.99/mo (10GB)
+                  </option>
+                  <option value="professional" className="bg-panel">
+                    Professional — £14.99/mo (50GB)
+                  </option>
+                  <option value="business" className="bg-panel">
+                    Business — £19.99/mo (200GB)
+                  </option>
+                  <option value="studio" className="bg-panel">
+                    Studio — £24.99/mo (500GB)
+                  </option>
+                </select>
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  htmlFor="signup-specialty"
+                  htmlFor="signup-cycle"
                   className="text-[10.5px] tracking-[0.15em] uppercase text-canvas/60 font-medium block"
                 >
-                  Primary Specialty
+                  Billing Cycle
                 </label>
-                <div className="relative group">
-                  <Camera
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-canvas/40 group-focus-within:text-gold transition-colors duration-300"
-                    size={18}
-                    strokeWidth={1.5}
-                  />
-                  <select
-                    id="signup-specialty"
-                    name="specialty"
-                    defaultValue="wedding"
-                    className="w-full bg-canvas/8 border border-canvas/25 text-canvas pl-12 pr-4 py-3.5 text-[14.5px] outline-none focus:border-gold focus:bg-canvas/12 focus:ring-1 focus:ring-gold/30 transition-all duration-300 font-light appearance-none"
-                  >
-                    <option value="wedding" className="bg-panel">
-                      Wedding &amp; Couples
-                    </option>
-                    <option value="portrait" className="bg-panel">
-                      Portraits &amp; Fashion
-                    </option>
-                    <option value="commercial" className="bg-panel">
-                      Commercial &amp; Brands
-                    </option>
-                    <option value="landscape" className="bg-panel">
-                      Landscape &amp; Fine Art
-                    </option>
-                  </select>
-                </div>
+                <select
+                  id="signup-cycle"
+                  value={billingCycle}
+                  onChange={(e) => setBillingCycle(e.target.value as SubscriptionBillingCycle)}
+                  className="w-full bg-canvas/8 border border-canvas/25 text-canvas px-4 py-3.5 text-[14px] outline-none focus:border-gold focus:bg-canvas/12 focus:ring-1 focus:ring-gold/30 transition-all duration-300 font-light"
+                >
+                  <option value="monthly" className="bg-panel">
+                    Monthly Billing
+                  </option>
+                  <option value="yearly" className="bg-panel">
+                    Yearly Billing (Save 20%)
+                  </option>
+                </select>
               </div>
             </div>
 

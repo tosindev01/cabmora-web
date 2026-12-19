@@ -5,6 +5,7 @@ export type { Page, QueryValue } from './pagination';
 // Namespaced: consumers name their own `login`/`logout` callbacks, and a bare
 // named export would collide with them.
 export * as authApi from './auth';
+export type { RegisterOptions } from './auth';
 export * as accountApi from './account';
 export * as collaborationApi from './collaboration';
 export * as creatorBillingApi from './creatorBilling';

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { AccountType } from '@cabmora/api-client';
+import type { AccountType, RegisterOptions } from '@cabmora/api-client';
 
 import { useAuth } from '@/shared/auth';
 import { toErrorState, type SubmitState } from '@/features/auth/hooks/useSubmitState';
@@ -11,7 +11,7 @@ import { homePathForRole } from '@/shared/auth';
  * Registration, then straight into the portal.
  *
  * `register` signs in immediately afterwards, so the session cookie is set by
- * the time this resolves — there is no separate "now log in" step.
+ * the time this resolves — there is no separate "now log in" step or admin queue.
  */
 export function useSignupForm() {
   const { register } = useAuth();
@@ -25,10 +25,11 @@ export function useSignupForm() {
       lastName: string,
       password: string,
       accountType: AccountType = 'customer',
+      options?: RegisterOptions,
     ) => {
       setState({ status: 'submitting' });
       try {
-        const user = await register(email, firstName, lastName, password, accountType);
+        const user = await register(email, firstName, lastName, password, accountType, options);
         navigate(homePathForRole(user.role), { replace: true });
       } catch (err) {
         setState(toErrorState(err));

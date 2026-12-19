@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { authApi, type AccountType, type User } from '@cabmora/api-client';
+import { authApi, type AccountType, type RegisterOptions, type User } from '@cabmora/api-client';
 
 interface AuthContextValue {
   user: User | null;
@@ -12,6 +12,7 @@ interface AuthContextValue {
     lastName: string,
     password: string,
     accountType?: AccountType,
+    options?: RegisterOptions,
   ) => Promise<User>;
   logout: () => Promise<void>;
   /** Re-read the session — for flows that set the cookie outside `login`. */
@@ -99,9 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       lastName: string,
       password: string,
       accountType: AccountType = 'customer',
+      options?: RegisterOptions,
     ) => {
-      await authApi.register(email, firstName, lastName, password, accountType);
+      await authApi.register(email, firstName, lastName, password, accountType, options);
       const result = await authApi.login(email, password);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
+        window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
+      }
       setUser(result.user);
       return result.user;
     },
