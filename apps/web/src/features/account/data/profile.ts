@@ -498,52 +498,57 @@ export const DEFAULT_PORTFOLIO_ITEMS: CreatorPortfolioItemDto[] = [
 ];
 
 export const DEFAULT_STUDIO_PROFILE: CreatorStudioProfileDto = {
-  slug: 'sarah-cabmora',
-  is_published: true,
-  studio_name: 'Cabmora Creative Studios',
-  legal_name: 'Cabmora Visual Arts LLC',
-  specialization: 'Editorial & Fine Art Commercial Photography',
-  categories: ['Editorial Photography', '4K Video Reels', 'Wedding Proofing', 'Drone Aerials'],
-  bio: 'Passionate visual artist specializing in high-fashion editorial spreads, commercial branding campaigns, and atmospheric cinematic storytelling across London & New York.',
-  experience_years: 8,
-  team_size: '2 - 5 Creatives',
-  currency: 'USD ($)',
-  day_rate: 2500,
-  tax_id: 'US-94820193-TX',
-  cover_url:
-    'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1600&h=600&fit=crop',
-  avatar_url:
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
-  primary_email: 'cabmoramedia@gmail.com',
-  secondary_email: 'cabmoramedia@gmail.com',
-  phone: '+1 (555) 382-9012',
+  slug: '',
+  is_published: false,
+  studio_name: '',
+  legal_name: '',
+  specialization: '',
+  categories: [],
+  bio: '',
+  experience_years: 0,
+  team_size: 'Solo Creator',
+  currency: 'GBP (£)',
+  day_rate: 0,
+  tax_id: '',
+  cover_url: '',
+  avatar_url: '',
+  primary_email: '',
+  secondary_email: '',
+  phone: '',
   allow_sms_alerts: true,
-  address: '450 Fashion Avenue, Suite 1200',
-  city: 'New York, NY 10001',
-  country: 'United States',
-  timezone: 'UTC-05:00 (Eastern Time)',
+  address: '',
+  city: '',
+  country: '',
+  timezone: 'UTC+00:00 (London / GMT)',
   socials: {
-    instagram: '@sarah.cabmora',
-    behance: 'behance.net/sarahcabmora',
-    vimeo: 'vimeo.com/cabmorastudios',
-    youtube: 'youtube.com/@cabmoravisuals',
-    linkedin: 'linkedin.com/in/sarah-cabmora',
-    twitter: '@cabmorastudio',
-    website: 'https://cabmorastudios.com',
+    instagram: '',
+    behance: '',
+    vimeo: '',
+    youtube: '',
+    linkedin: '',
+    twitter: '',
+    website: '',
   },
   landing_config: DEFAULT_LANDING_CONFIG,
-  portfolio_items: DEFAULT_PORTFOLIO_ITEMS,
+  portfolio_items: [],
 };
 
 export const DEFAULT_BOOKING_REQUESTS: CreatorBookingRequestDto[] = [];
 
-const LOCAL_PROFILE_STORAGE_KEY = 'cabmora_creator_studio_profile_live_v1';
+const LOCAL_PROFILE_STORAGE_PREFIX = 'cabmora_creator_studio_profile_v2_';
 const LOCAL_BOOKINGS_STORAGE_KEY = 'cabmora_creator_studio_bookings_live_v1';
 
-function readLocalProfile(): CreatorStudioProfileDto | null {
+function getProfileStorageKey(userId?: string | null): string | null {
+  if (!userId) return null;
+  return `${LOCAL_PROFILE_STORAGE_PREFIX}${userId}`;
+}
+
+function readLocalProfile(userId?: string | null): CreatorStudioProfileDto | null {
   if (typeof window === 'undefined') return null;
+  const key = getProfileStorageKey(userId);
+  if (!key) return null;
   try {
-    const raw = window.localStorage.getItem(LOCAL_PROFILE_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CreatorStudioProfileDto;
     return {
@@ -557,20 +562,19 @@ function readLocalProfile(): CreatorStudioProfileDto | null {
           ...(parsed.landing_config?.sections_visibility ?? {}),
         },
       },
-      portfolio_items:
-        Array.isArray(parsed.portfolio_items) && parsed.portfolio_items.length > 0
-          ? parsed.portfolio_items
-          : DEFAULT_PORTFOLIO_ITEMS,
+      portfolio_items: Array.isArray(parsed.portfolio_items) ? parsed.portfolio_items : [],
     };
   } catch {
     return null;
   }
 }
 
-function writeLocalProfile(profile: CreatorStudioProfileDto): void {
+function writeLocalProfile(profile: CreatorStudioProfileDto, userId?: string | null): void {
   if (typeof window === 'undefined') return;
+  const key = getProfileStorageKey(userId);
+  if (!key) return;
   try {
-    window.localStorage.setItem(LOCAL_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    window.localStorage.setItem(key, JSON.stringify(profile));
   } catch {
     // Ignore storage quota errors
   }
@@ -597,28 +601,31 @@ function writeLocalBookings(bookings: CreatorBookingRequestDto[]): void {
   }
 }
 
-export async function loadCreatorStudioProfile(): Promise<{
+export async function loadCreatorStudioProfile(userId?: string | null): Promise<{
   profile: CreatorStudioProfileDto;
   source: 'api' | 'local';
 }> {
   try {
     const remote = await creatorLandingApi.getMyCreatorProfile();
-    writeLocalProfile(remote);
+    writeLocalProfile(remote, userId);
     return { profile: remote, source: 'api' };
   } catch {
-    const cached = readLocalProfile() ?? DEFAULT_STUDIO_PROFILE;
+    const cached = readLocalProfile(userId) ?? DEFAULT_STUDIO_PROFILE;
     return { profile: cached, source: 'local' };
   }
 }
 
-export async function saveCreatorStudioProfile(profile: CreatorStudioProfileDto): Promise<{
+export async function saveCreatorStudioProfile(
+  profile: CreatorStudioProfileDto,
+  userId?: string | null,
+): Promise<{
   profile: CreatorStudioProfileDto;
   syncedWithApi: boolean;
 }> {
-  writeLocalProfile(profile);
+  writeLocalProfile(profile, userId);
   try {
     const saved = await creatorLandingApi.updateMyCreatorProfile(profile);
-    writeLocalProfile(saved);
+    writeLocalProfile(saved, userId);
     return { profile: saved, syncedWithApi: true };
   } catch {
     return { profile, syncedWithApi: false };

@@ -53,7 +53,6 @@ import {
   ContactDetails,
   SocialLinks,
   DEFAULT_LANDING_CONFIG,
-  DEFAULT_PORTFOLIO_ITEMS,
   DEFAULT_STUDIO_PROFILE,
   loadCreatorStudioProfile,
   saveCreatorStudioProfile,
@@ -93,46 +92,44 @@ export default function ProfilePage() {
   const { user, refresh } = useAuth();
   const { subscription } = useSubscription();
   const avatarUrl = user?.avatar_url ?? '';
-  const [coverUrl, setCoverUrl] = useState<string>(
-    'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=1600&h=600&fit=crop',
-  );
+  const [coverUrl, setCoverUrl] = useState<string>('');
 
-  // Business Details State
+  // Business Details State — starts completely clean for brand-new creators
   const [business, setBusiness] = useState<BusinessDetails>({
-    studioName: 'Cabmora Creative Studios',
-    legalName: 'Cabmora Visual Arts LLC',
-    handle: 'sarah-cabmora',
-    specialization: 'Editorial & Fine Art Commercial Photography',
-    categories: ['Editorial Photography', '4K Video Reels', 'Wedding Proofing', 'Drone Aerials'],
-    bio: 'Passionate visual artist specializing in high-fashion editorial spreads, commercial branding campaigns, and atmospheric cinematic storytelling across London & New York.',
-    experienceYears: 8,
-    teamSize: '2 - 5 Creatives',
-    currency: 'USD ($)',
-    dayRate: 2500,
-    taxId: 'US-94820193-TX',
+    studioName: user?.full_name || '',
+    legalName: '',
+    handle: '',
+    specialization: '',
+    categories: [],
+    bio: '',
+    experienceYears: 0,
+    teamSize: 'Solo Creator',
+    currency: 'GBP (£)',
+    dayRate: 0,
+    taxId: '',
   });
 
   // Contact Details State
   const [contact, setContact] = useState<ContactDetails>({
-    primaryEmail: 'cabmoramedia@gmail.com',
-    secondaryEmail: 'cabmoramedia@gmail.com',
-    phone: '+1 (555) 382-9012',
+    primaryEmail: user?.email || '',
+    secondaryEmail: '',
+    phone: user?.phone || '',
     allowSmsAlerts: true,
-    address: '450 Fashion Avenue, Suite 1200',
-    city: 'New York, NY 10001',
-    country: 'United States',
-    timezone: 'UTC-05:00 (Eastern Time)',
+    address: '',
+    city: '',
+    country: '',
+    timezone: 'UTC+00:00 (London / GMT)',
   });
 
   // Social Links State
   const [socials, setSocials] = useState<SocialLinks>({
-    instagram: '@sarah.cabmora',
-    behance: 'behance.net/sarahcabmora',
-    vimeo: 'vimeo.com/cabmorastudios',
-    youtube: 'youtube.com/@cabmoravisuals',
-    linkedin: 'linkedin.com/in/sarah-cabmora',
-    twitter: '@cabmorastudio',
-    website: 'https://cabmorastudios.com',
+    instagram: '',
+    behance: '',
+    vimeo: '',
+    youtube: '',
+    linkedin: '',
+    twitter: '',
+    website: '',
   });
 
   // Security Settings State
@@ -149,10 +146,9 @@ export default function ProfilePage() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Advanced Landing Page & Portfolio State
-  const [isPublished, setIsPublished] = useState(true);
+  const [isPublished, setIsPublished] = useState(false);
   const [landingConfig, setLandingConfig] = useState<LandingConfigDto>(DEFAULT_LANDING_CONFIG);
-  const [portfolioItems, setPortfolioItems] =
-    useState<CreatorPortfolioItemDto[]>(DEFAULT_PORTFOLIO_ITEMS);
+  const [portfolioItems, setPortfolioItems] = useState<CreatorPortfolioItemDto[]>([]);
   const [bookings, setBookings] = useState<CreatorEnquiry[]>([]);
 
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -168,33 +164,32 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true;
-    loadCreatorStudioProfile().then(({ profile }) => {
+    loadCreatorStudioProfile(user?.id).then(({ profile }) => {
       if (!active) return;
-      setIsPublished(profile.is_published);
-      setCoverUrl(profile.cover_url || DEFAULT_STUDIO_PROFILE.cover_url);
+      setIsPublished(Boolean(profile.is_published));
+      setCoverUrl(profile.cover_url || '');
       setBusiness({
-        studioName: profile.studio_name || DEFAULT_STUDIO_PROFILE.studio_name,
-        legalName: profile.legal_name || DEFAULT_STUDIO_PROFILE.legal_name,
-        handle: profile.slug || DEFAULT_STUDIO_PROFILE.slug,
-        specialization: profile.specialization || DEFAULT_STUDIO_PROFILE.specialization,
-        categories:
-          profile.categories?.length > 0 ? profile.categories : DEFAULT_STUDIO_PROFILE.categories,
-        bio: profile.bio || DEFAULT_STUDIO_PROFILE.bio,
-        experienceYears: profile.experience_years ?? DEFAULT_STUDIO_PROFILE.experience_years,
-        teamSize: profile.team_size || DEFAULT_STUDIO_PROFILE.team_size,
-        currency: profile.currency || DEFAULT_STUDIO_PROFILE.currency,
-        dayRate: profile.day_rate ?? DEFAULT_STUDIO_PROFILE.day_rate,
-        taxId: profile.tax_id || DEFAULT_STUDIO_PROFILE.tax_id,
+        studioName: profile.studio_name || user?.full_name || '',
+        legalName: profile.legal_name || '',
+        handle: profile.slug || '',
+        specialization: profile.specialization || '',
+        categories: Array.isArray(profile.categories) ? profile.categories : [],
+        bio: profile.bio || '',
+        experienceYears: profile.experience_years ?? 0,
+        teamSize: profile.team_size || 'Solo Creator',
+        currency: profile.currency || 'GBP (£)',
+        dayRate: profile.day_rate ?? 0,
+        taxId: profile.tax_id || '',
       });
       setContact({
-        primaryEmail: profile.primary_email || DEFAULT_STUDIO_PROFILE.primary_email,
-        secondaryEmail: profile.secondary_email || DEFAULT_STUDIO_PROFILE.secondary_email,
-        phone: profile.phone || DEFAULT_STUDIO_PROFILE.phone,
+        primaryEmail: profile.primary_email || user?.email || '',
+        secondaryEmail: profile.secondary_email || '',
+        phone: profile.phone || user?.phone || '',
         allowSmsAlerts: profile.allow_sms_alerts ?? true,
-        address: profile.address || DEFAULT_STUDIO_PROFILE.address,
-        city: profile.city || DEFAULT_STUDIO_PROFILE.city,
-        country: profile.country || DEFAULT_STUDIO_PROFILE.country,
-        timezone: profile.timezone || DEFAULT_STUDIO_PROFILE.timezone,
+        address: profile.address || '',
+        city: profile.city || '',
+        country: profile.country || '',
+        timezone: profile.timezone || 'UTC+00:00 (London / GMT)',
       });
       setSocials({
         ...DEFAULT_STUDIO_PROFILE.socials,
@@ -208,9 +203,7 @@ export default function ProfilePage() {
           ...(profile.landing_config?.sections_visibility ?? {}),
         },
       });
-      setPortfolioItems(
-        profile.portfolio_items?.length > 0 ? profile.portfolio_items : DEFAULT_PORTFOLIO_ITEMS,
-      );
+      setPortfolioItems(Array.isArray(profile.portfolio_items) ? profile.portfolio_items : []);
     });
 
     void refreshEnquiries();
@@ -231,10 +224,16 @@ export default function ProfilePage() {
       active = false;
       window.removeEventListener(STUDIO_WORKSPACE_EVENT, handleCommunitySync);
     };
-  }, [refreshEnquiries]);
+  }, [refreshEnquiries, user?.id, user?.full_name, user?.email, user?.phone]);
 
   const buildStudioPayload = (): CreatorStudioProfileDto => ({
-    slug: business.handle || 'sarah-cabmora',
+    slug:
+      business.handle ||
+      (user?.full_name || 'creator')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') ||
+      'creator',
     is_published: isPublished,
     studio_name: business.studioName,
     legal_name: business.legalName,
@@ -293,7 +292,7 @@ export default function ProfilePage() {
     if (e) e.preventDefault();
     setIsSavingProfile(true);
     try {
-      const { syncedWithApi } = await saveCreatorStudioProfile(buildStudioPayload());
+      const { syncedWithApi } = await saveCreatorStudioProfile(buildStudioPayload(), user?.id);
       setHasUnsavedChanges(false);
       triggerToast(
         syncedWithApi
@@ -402,12 +401,14 @@ export default function ProfilePage() {
             {/* Cover Photo & Studio Avatar Hero */}
             <div className="relative bg-panel-900 border-b border-canvas/5">
               {/* Banner Image */}
-              <div className="h-48 sm:h-64 w-full relative overflow-hidden group">
-                <img
-                  src={coverUrl}
-                  alt="Studio Cover"
-                  className="w-full h-full object-cover brightness-75 group-hover:scale-105 transition-transform duration-700"
-                />
+              <div className="h-48 sm:h-64 w-full relative overflow-hidden group bg-gradient-to-br from-forest via-forest-dark to-noir">
+                {coverUrl && (
+                  <img
+                    src={coverUrl}
+                    alt="Studio Cover"
+                    className="w-full h-full object-cover brightness-75 group-hover:scale-105 transition-transform duration-700"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-panel-900 via-transparent to-black/30" />
 
                 <button

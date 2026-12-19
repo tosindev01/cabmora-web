@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
 import { PortalShell, PortalTopbar } from '@/shared/portal';
+import { useAuth } from '@/shared/auth';
 import {
   PRESET_LOGOS,
   SAMPLE_MEDIA,
@@ -26,6 +27,7 @@ import {
 } from '@/features/account/data';
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'watermark' | 'account' | 'branding'>('watermark');
 
   // Watermark State
@@ -825,7 +827,7 @@ export default function SettingsPage() {
                       </Link>
                     </div>
 
-                    <div className="space-y-4">
+                    <div key={user?.id ?? 'account-form'} className="space-y-4">
                       <div>
                         <label className="block text-[12px] text-canvas/60 mb-2">
                           Display Name
@@ -833,7 +835,8 @@ export default function SettingsPage() {
                         <input
                           type="text"
                           className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
-                          defaultValue="Sarah Cabmora"
+                          defaultValue={user?.full_name || ''}
+                          placeholder="Your studio or display name"
                         />
                       </div>
                       <div>
@@ -843,7 +846,8 @@ export default function SettingsPage() {
                         <input
                           type="email"
                           className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
-                          defaultValue="cabmoramedia@gmail.com"
+                          defaultValue={user?.email || ''}
+                          placeholder="you@studio.com"
                         />
                       </div>
                       <div className="flex items-center justify-between pt-2">
