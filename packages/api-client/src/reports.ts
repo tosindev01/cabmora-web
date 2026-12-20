@@ -43,6 +43,41 @@ export interface DailyActivityGroupDto {
   items: DailyActivityItemDto[];
 }
 
+export interface CashFlowBucketDto {
+  label: string;
+  inflow_minor: number;
+  outflow_minor: number;
+  net_minor: number;
+}
+
+export interface CashFlowEntryDto {
+  id: string;
+  date: string;
+  timestamp_iso: string;
+  direction: 'in' | 'out';
+  category: string;
+  title: string;
+  reference: string;
+  amount_minor: number;
+  running_balance_minor: number;
+}
+
+export interface ReportInvoiceRowDto {
+  id: string;
+  number: string;
+  project_id: string;
+  project_title: string;
+  client_name: string;
+  status: string;
+  settlement: string;
+  total_minor: number;
+  paid_minor: number;
+  balance_due_minor: number;
+  currency: string;
+  due_at?: string | null;
+  created_at: string;
+}
+
 export interface CreatorReportDto {
   period: ReportPeriod;
   period_label: string;
@@ -61,6 +96,9 @@ export interface CreatorReportDto {
   net_profit_minor: number;
   outstanding_minor: number;
   expenses: CreatorExpenseDto[];
+  cash_flow_series: CashFlowBucketDto[];
+  cash_flow_entries: CashFlowEntryDto[];
+  invoices: ReportInvoiceRowDto[];
   completed_activities_count: number;
   ongoing_activities_count: number;
   daily_activities: DailyActivityGroupDto[];
