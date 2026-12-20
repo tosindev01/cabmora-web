@@ -10,6 +10,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
+import { collaborationApi } from '@cabmora/api-client';
 
 export type DirectCallMode = 'audio' | 'video';
 
@@ -175,6 +176,16 @@ export function DirectCallModal({
           localVideoRef.current.srcObject = stream;
         }
 
+        let activeIceServers = ICE_SERVERS;
+        try {
+          const iceRes = await collaborationApi.getCallIceServers();
+          if (Array.isArray(iceRes.ice_servers) && iceRes.ice_servers.length > 0) {
+            activeIceServers = iceRes.ice_servers;
+          }
+        } catch {
+          // Keep default public STUN servers
+        }
+
         const createPeerConnection = (ws: WebSocket, targetPeerId?: string) => {
           if (pcRef.current) {
             try {
@@ -183,7 +194,7 @@ export function DirectCallModal({
               // ignore
             }
           }
-          const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+          const pc = new RTCPeerConnection({ iceServers: activeIceServers });
           pcRef.current = pc;
 
           for (const track of stream.getTracks()) {

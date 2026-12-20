@@ -137,6 +137,19 @@ export interface ChangePlanResponseDto {
   subscription: CreatorSubscriptionDetailDto;
 }
 
+export interface SubscriptionCheckoutResponseDto {
+  mode: 'stripe' | 'direct';
+  checkout_url?: string | null;
+  session_id?: string | null;
+  message: string;
+  downgrade_blockers: DowngradeBlockerDto[];
+  subscription?: CreatorSubscriptionDetailDto | null;
+}
+
+export interface BillingPortalResponseDto {
+  url: string;
+}
+
 export interface AdminSubscriberRowDto {
   subscription_id: string;
   user_id: string;
@@ -194,6 +207,24 @@ export function changeMyPlan(payload: {
   return apiFetch<ChangePlanResponseDto>('/subscriptions/me/change-plan', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export function createSubscriptionCheckout(payload: {
+  plan_code: SubscriptionPlanCode;
+  billing_cycle?: SubscriptionBillingCycle;
+  auto_purchase_extra_seats?: boolean;
+  apply_founding_offer?: boolean;
+}) {
+  return apiFetch<SubscriptionCheckoutResponseDto>('/subscriptions/me/checkout', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createBillingPortal() {
+  return apiFetch<BillingPortalResponseDto>('/subscriptions/me/billing-portal', {
+    method: 'POST',
   });
 }
 

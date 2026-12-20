@@ -8,6 +8,7 @@ import {
   EyeOff,
   FolderPlus,
   Grid,
+  Heart,
   Image as ImageIcon,
   LayoutTemplate,
   Link as LinkIcon,
@@ -143,6 +144,7 @@ export function ProjectGalleryStudio({
   const [assets, setAssets] = useState<ProjectAssetDto[]>([]);
   const [folders, setFolders] = useState<ProjectFolderDto[]>([]);
   const [shares, setShares] = useState<ProjectShareDto[]>([]);
+  const [favoriteCounts, setFavoriteCounts] = useState<Record<string, number>>({});
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -241,12 +243,13 @@ export function ProjectGalleryStudio({
 
   const loadGalleryData = useCallback(async () => {
     try {
-      const [designDto, settingsDto, assetRows, folderRows, shareRows] = await Promise.all([
+      const [designDto, settingsDto, assetRows, folderRows, shareRows, favRes] = await Promise.all([
         collaborationApi.getProjectGalleryDesign(project.id).catch(() => null),
         collaborationApi.getProjectSettings(project.id).catch(() => null),
         collaborationApi.listProjectAssets(project.id).catch(() => []),
         collaborationApi.listProjectFolders(project.id).catch(() => []),
         collaborationApi.listProjectShares(project.id).catch(() => []),
+        collaborationApi.listProjectFavorites(project.id).catch(() => null),
       ]);
       if (designDto) {
         const { project_id: _pid, ...rest } = designDto as GalleryDesignDto;
@@ -259,6 +262,9 @@ export function ProjectGalleryStudio({
       setAssets(assetRows);
       setFolders(folderRows);
       setShares(shareRows);
+      if (favRes?.favorite_counts) {
+        setFavoriteCounts(favRes.favorite_counts);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load gallery data.');
@@ -1178,6 +1184,15 @@ export function ProjectGalleryStudio({
                             {isCover && (
                               <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-gold text-ink text-[9.5px] font-bold uppercase">
                                 Cover
+                              </span>
+                            )}
+                            {(favoriteCounts[asset.id] ?? 0) > 0 && (
+                              <span
+                                title="Client favorited this frame"
+                                className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9.5px] font-bold shadow-sm"
+                              >
+                                <Heart size={9} className="fill-white" />
+                                <span>{favoriteCounts[asset.id]}</span>
                               </span>
                             )}
                             <span

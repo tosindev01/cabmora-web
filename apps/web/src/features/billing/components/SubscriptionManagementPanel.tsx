@@ -92,6 +92,15 @@ export function SubscriptionManagementPanel() {
 
   useEffect(() => {
     void loadSubscription();
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const statusParam = params.get('checkout');
+      if (statusParam === 'success') {
+        showToast('Stripe payment received — your Cabmora Flow subscription is now active!');
+      } else if (statusParam === 'cancelled') {
+        showToast('Checkout was cancelled — your existing subscription remains unchanged.');
+      }
+    }
   }, [loadSubscription]);
 
   const handleSelectPlan = async (
@@ -101,14 +110,20 @@ export function SubscriptionManagementPanel() {
     setBusy(true);
     setError(null);
     try {
-      const res = await subscriptionsApi.changeMyPlan({
+      const res = await subscriptionsApi.createSubscriptionCheckout({
         plan_code: planCode,
         billing_cycle: selectedCycle,
         auto_purchase_extra_seats: autoPurchaseExtraSeats,
         apply_founding_offer: true,
       });
-      setSub(res.subscription);
-      if (!res.changed && res.downgrade_blockers.length > 0) {
+      if (res.mode === 'stripe' && res.checkout_url) {
+        window.location.assign(res.checkout_url);
+        return;
+      }
+      if (res.subscription) {
+        setSub(res.subscription);
+      }
+      if (res.downgrade_blockers.length > 0) {
         setDowngradeTarget(planCode);
         setDowngradeBlockers(res.downgrade_blockers);
       } else {
@@ -118,6 +133,24 @@ export function SubscriptionManagementPanel() {
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not switch subscription plan.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenStripePortal = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await subscriptionsApi.createBillingPortal();
+      if (res.url) {
+        window.location.assign(res.url);
+        return;
+      }
+      setCardModalOpen(true);
+    } catch {
+      // Fallback to in-app card updater when Stripe keys are not yet configured
+      setCardModalOpen(true);
     } finally {
       setBusy(false);
     }
@@ -364,11 +397,12 @@ export function SubscriptionManagementPanel() {
 
             <button
               type="button"
-              onClick={() => setCardModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl border border-ink/15 hover:border-gold text-[12.5px] font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
+              disabled={busy}
+              onClick={() => void handleOpenStripePortal()}
+              className="px-3.5 py-2 rounded-xl border border-ink/15 hover:border-gold text-[12.5px] font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <CreditCard size={14} />
-              <span>{sub.payment_method_last4 ? 'Update Card' : 'Add Card'}</span>
+              <span>{sub.payment_method_last4 ? 'Manage Card' : 'Add Card'}</span>
             </button>
 
             {sub.cancel_at_period_end || sub.status === 'canceled' ? (

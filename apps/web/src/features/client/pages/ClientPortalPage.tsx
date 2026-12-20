@@ -192,6 +192,21 @@ export default function ClientPortalPage() {
   const favToastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (!id) return;
+    let active = true;
+    collaborationApi
+      .listProjectFavorites(id)
+      .then((res) => {
+        if (!active) return;
+        setFavorites(new Set(res.my_favorite_asset_ids ?? []));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(`cabmora_client_favorites_${id}`, JSON.stringify([...favorites]));
     } catch {
@@ -206,23 +221,43 @@ export default function ClientPortalPage() {
     };
   }, []);
 
-  const toggleFavorite = useCallback((assetId: string) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(assetId)) next.delete(assetId);
-      else next.add(assetId);
-      return next;
-    });
-  }, []);
+  const toggleFavorite = useCallback(
+    (assetId: string) => {
+      setFavorites((prev) => {
+        const next = new Set(prev);
+        if (next.has(assetId)) next.delete(assetId);
+        else next.add(assetId);
+        return next;
+      });
+      if (id) {
+        void collaborationApi
+          .toggleProjectFavorite(id, assetId)
+          .then((res) => setFavorites(new Set(res.my_favorite_asset_ids ?? [])))
+          .catch(() => undefined);
+      }
+    },
+    [id],
+  );
 
-  const addFavorite = useCallback((assetId: string) => {
-    setFavorites((prev) => {
-      if (prev.has(assetId)) return prev;
-      const next = new Set(prev);
-      next.add(assetId);
-      return next;
-    });
-  }, []);
+  const addFavorite = useCallback(
+    (assetId: string) => {
+      let needsSync = false;
+      setFavorites((prev) => {
+        if (prev.has(assetId)) return prev;
+        needsSync = true;
+        const next = new Set(prev);
+        next.add(assetId);
+        return next;
+      });
+      if (id && needsSync) {
+        void collaborationApi
+          .toggleProjectFavorite(id, assetId)
+          .then((res) => setFavorites(new Set(res.my_favorite_asset_ids ?? [])))
+          .catch(() => undefined);
+      }
+    },
+    [id],
+  );
 
   const triggerLightboxFavorite = useCallback(
     (assetId: string) => {

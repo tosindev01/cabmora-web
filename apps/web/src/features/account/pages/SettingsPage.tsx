@@ -1,4 +1,4 @@
-import { useState, useRef, ChangeEvent } from 'react';
+import { useEffect, useState, useRef, ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
@@ -16,6 +16,7 @@ import {
   Zap,
   CheckCircle2,
 } from 'lucide-react';
+import { accountApi, ApiError, collaborationApi } from '@cabmora/api-client';
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
 import { PortalShell, PortalTopbar } from '@/shared/portal';
 import { useAuth } from '@/shared/auth';
@@ -27,10 +28,15 @@ import {
 } from '@/features/account/data';
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [activeTab, setActiveTab] = useState<'watermark' | 'account' | 'branding'>('watermark');
 
-  // Watermark State
+  // Account Profile Form State (synced to PostgreSQL via accountApi.updateProfile)
+  const [firstName, setFirstName] = useState(user?.first_name || '');
+  const [lastName, setLastName] = useState(user?.last_name || '');
+  const [savingAccount, setSavingAccount] = useState(false);
+
+  // Watermark State (synced to PostgreSQL via collaborationApi.getWatermarkSettings)
   const [config, setConfig] = useState<WatermarkConfig>({
     type: 'image',
     imageUrl: LogoWhite,
@@ -48,6 +54,29 @@ export default function SettingsPage() {
     applyToWebExports: true,
     removeOnPaidDownload: true,
   });
+  const [savingWatermark, setSavingWatermark] = useState(false);
+
+  useEffect(() => {
+    setFirstName(user?.first_name || '');
+    setLastName(user?.last_name || '');
+  }, [user?.first_name, user?.last_name]);
+
+  useEffect(() => {
+    let active = true;
+    collaborationApi
+      .getWatermarkSettings()
+      .then((res) => {
+        if (!active || !res.config || Object.keys(res.config).length === 0) return;
+        setConfig((prev) => ({
+          ...prev,
+          ...(res.config as Partial<WatermarkConfig>),
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [selectedSample, setSelectedSample] = useState(SAMPLE_MEDIA[0]);
   const [isSaved, setIsSaved] = useState(false);
@@ -79,10 +108,37 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSaveSettings = () => {
-    setIsSaved(true);
-    triggerToast('Watermark protection rules & layout updated across all client galleries!');
-    setTimeout(() => setIsSaved(false), 2500);
+  const handleSaveSettings = async () => {
+    setSavingWatermark(true);
+    try {
+      await collaborationApi.updateWatermarkSettings(config as unknown as Record<string, unknown>);
+      setIsSaved(true);
+      triggerToast('Watermark protection rules & layout saved to your account!');
+      setTimeout(() => setIsSaved(false), 2500);
+    } catch (err) {
+      triggerToast(err instanceof ApiError ? err.message : 'Could not save watermark settings.');
+    } finally {
+      setSavingWatermark(false);
+    }
+  };
+
+  const handleSaveAccountDetails = async () => {
+    const cleanFirst = firstName.trim();
+    const cleanLast = lastName.trim();
+    if (!cleanFirst || !cleanLast) {
+      triggerToast('Please enter both your first name and last name.');
+      return;
+    }
+    setSavingAccount(true);
+    try {
+      await accountApi.updateProfile({ first_name: cleanFirst, last_name: cleanLast });
+      await refresh();
+      triggerToast('Account details saved to PostgreSQL!');
+    } catch (err) {
+      triggerToast(err instanceof ApiError ? err.message : 'Could not update account details.');
+    } finally {
+      setSavingAccount(false);
+    }
   };
 
   const handleResetDefaults = () => {
@@ -201,11 +257,13 @@ export default function SettingsPage() {
                 Reset Defaults
               </button>
               <button
-                onClick={handleSaveSettings}
-                className="bg-gold text-ink px-5 py-2.5 rounded-xl text-[12px] font-semibold hover:bg-gold-dark transition-colors flex items-center gap-2 shadow-lg"
+                type="button"
+                disabled={savingWatermark}
+                onClick={() => void handleSaveSettings()}
+                className="bg-gold text-ink px-5 py-2.5 rounded-xl text-[12px] font-semibold hover:bg-gold-dark transition-colors flex items-center gap-2 shadow-lg disabled:opacity-60 cursor-pointer"
               >
                 <Save size={16} />
-                {isSaved ? 'Settings Saved!' : 'Save Protection Rules'}
+                {savingWatermark ? 'Saving…' : isSaved ? 'Settings Saved!' : 'Save Protection Rules'}
               </button>
             </PortalTopbar>
 
@@ -827,35 +885,52 @@ export default function SettingsPage() {
                       </Link>
                     </div>
 
-                    <div key={user?.id ?? 'account-form'} className="space-y-4">
-                      <div>
-                        <label className="block text-[12px] text-canvas/60 mb-2">
-                          Display Name
-                        </label>
-                        <input
-                          type="text"
-                          className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
-                          defaultValue={user?.full_name || ''}
-                          placeholder="Your studio or display name"
-                        />
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[12px] text-canvas/60 mb-2">
+                            First Name
+                          </label>
+                          <input
+                            type="text"
+                            className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                            placeholder="First name"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[12px] text-canvas/60 mb-2">
+                            Last Name
+                          </label>
+                          <input
+                            type="text"
+                            className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
+                            value={lastName}
+                            onChange={(e) => setLastName(e.target.value)}
+                            placeholder="Last name"
+                          />
+                        </div>
                       </div>
                       <div>
                         <label className="block text-[12px] text-canvas/60 mb-2">
-                          Email Address
+                          Account Email Address
                         </label>
                         <input
                           type="email"
-                          className="w-full bg-panel-800 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-white outline-none focus:border-gold transition-colors"
-                          defaultValue={user?.email || ''}
-                          placeholder="you@studio.com"
+                          readOnly
+                          className="w-full bg-panel-800/60 border border-canvas/10 rounded-xl px-4 py-3 text-[14px] text-canvas/65 outline-none cursor-not-allowed"
+                          value={user?.email || ''}
                         />
                       </div>
                       <div className="flex items-center justify-between pt-2">
                         <button
-                          onClick={() => triggerToast('Account details updated successfully!')}
-                          className="bg-gold text-ink px-6 py-3 rounded-xl text-[13px] font-semibold hover:bg-gold-dark transition-colors"
+                          type="button"
+                          disabled={savingAccount}
+                          onClick={() => void handleSaveAccountDetails()}
+                          className="bg-gold text-ink px-6 py-3 rounded-xl text-[13px] font-semibold hover:bg-gold-dark transition-colors disabled:opacity-60 cursor-pointer"
                         >
-                          Save Changes
+                          {savingAccount ? 'Saving…' : 'Save Changes'}
                         </button>
                         <Link
                           to="/profile"

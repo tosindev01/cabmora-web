@@ -80,7 +80,7 @@ export default function StoragePage() {
                       </div>
                     </div>
                     <Link
-                      to="/billing?tab=subscription"
+                      to="/subscription"
                       className="px-4 py-2 rounded-xl bg-forest text-white hover:bg-gold hover:text-ink text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors"
                     >
                       Manage Plan & Storage

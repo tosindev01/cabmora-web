@@ -1218,3 +1218,68 @@ export function calculateDrivingDistance(origin: string, destination: string) {
     body: JSON.stringify({ origin, destination }),
   });
 }
+
+export interface WatermarkSettingsApiDto {
+  config: Record<string, unknown>;
+  updated_at?: string | null;
+}
+
+export function getWatermarkSettings() {
+  return apiFetch<WatermarkSettingsApiDto>('/creators/me/watermark-settings');
+}
+
+export function updateWatermarkSettings(config: Record<string, unknown>) {
+  return apiFetch<WatermarkSettingsApiDto>('/creators/me/watermark-settings', {
+    method: 'PUT',
+    body: JSON.stringify({ config }),
+  });
+}
+
+export interface GalleryFavoritesDto {
+  my_favorite_asset_ids: string[];
+  favorite_counts: Record<string, number>;
+  total_favorites?: number;
+  asset_id?: string;
+  favorited?: boolean;
+}
+
+export function listProjectFavorites(projectId: string) {
+  return apiFetch<GalleryFavoritesDto>(
+    `/projects/${encodeURIComponent(projectId)}/favorites`,
+  );
+}
+
+export function toggleProjectFavorite(projectId: string, assetId: string) {
+  return apiFetch<GalleryFavoritesDto>(
+    `/projects/${encodeURIComponent(projectId)}/favorites/${encodeURIComponent(assetId)}/toggle`,
+    { method: 'POST' },
+  );
+}
+
+export function listSharedGalleryFavorites(token: string, guestKey = '') {
+  const qs = guestKey ? `?guest_key=${encodeURIComponent(guestKey)}` : '';
+  return apiFetch<GalleryFavoritesDto>(
+    `/shared/${encodeURIComponent(token)}/favorites${qs}`,
+  );
+}
+
+export function toggleSharedGalleryFavorite(
+  token: string,
+  assetId: string,
+  guestKey = '',
+  guestName = '',
+) {
+  return apiFetch<GalleryFavoritesDto>(
+    `/shared/${encodeURIComponent(token)}/favorites/${encodeURIComponent(assetId)}/toggle`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ guest_key: guestKey, guest_name: guestName }),
+    },
+  );
+}
+
+export function getCallIceServers() {
+  return apiFetch<{ ice_servers: RTCIceServer[]; turn_configured: boolean }>(
+    '/calls/ice-servers',
+  );
+}

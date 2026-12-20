@@ -21,7 +21,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { ApiError, type GalleryDesignDto } from '@cabmora/api-client';
+import { ApiError, collaborationApi, type GalleryDesignDto } from '@cabmora/api-client';
 import { SwipeArea, VideoStage, useArrowSteps } from '@cabmora/ui';
 import { useKeyboardInset } from '@/features/client/hooks/useKeyboardInset';
 import { ClientScreenSecurityShield } from '@/shared/collaboration/ClientScreenSecurityShield';
@@ -99,6 +99,33 @@ export default function SharedGalleryPage() {
   const lastBurstAtRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const keyboardInset = useKeyboardInset();
+
+  const [guestKey] = useState<string>(() => {
+    try {
+      const k = window.localStorage.getItem('cabmora_gallery_guest_key');
+      if (k) return k;
+      const generated = `g-${Math.random().toString(36).slice(2, 12)}`;
+      window.localStorage.setItem('cabmora_gallery_guest_key', generated);
+      return generated;
+    } catch {
+      return 'g-anon';
+    }
+  });
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    collaborationApi
+      .listSharedGalleryFavorites(token, guestKey)
+      .then((res) => {
+        if (!active) return;
+        setFavorites(new Set(res.my_favorite_asset_ids ?? []));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [token, guestKey]);
 
   useEffect(() => {
     try {
@@ -216,23 +243,43 @@ export default function SharedGalleryPage() {
     [photographs, commentCountsByAsset],
   );
 
-  const toggleFavorite = useCallback((photoId: string) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(photoId)) next.delete(photoId);
-      else next.add(photoId);
-      return next;
-    });
-  }, []);
+  const toggleFavorite = useCallback(
+    (photoId: string) => {
+      setFavorites((prev) => {
+        const next = new Set(prev);
+        if (next.has(photoId)) next.delete(photoId);
+        else next.add(photoId);
+        return next;
+      });
+      if (token) {
+        void collaborationApi
+          .toggleSharedGalleryFavorite(token, photoId, guestKey, guestName || 'Gallery Guest')
+          .then((res) => setFavorites(new Set(res.my_favorite_asset_ids ?? [])))
+          .catch(() => undefined);
+      }
+    },
+    [token, guestKey, guestName],
+  );
 
-  const addFavorite = useCallback((photoId: string) => {
-    setFavorites((prev) => {
-      if (prev.has(photoId)) return prev;
-      const next = new Set(prev);
-      next.add(photoId);
-      return next;
-    });
-  }, []);
+  const addFavorite = useCallback(
+    (photoId: string) => {
+      let needsSync = false;
+      setFavorites((prev) => {
+        if (prev.has(photoId)) return prev;
+        needsSync = true;
+        const next = new Set(prev);
+        next.add(photoId);
+        return next;
+      });
+      if (token && needsSync) {
+        void collaborationApi
+          .toggleSharedGalleryFavorite(token, photoId, guestKey, guestName || 'Gallery Guest')
+          .then((res) => setFavorites(new Set(res.my_favorite_asset_ids ?? [])))
+          .catch(() => undefined);
+      }
+    },
+    [token, guestKey, guestName],
+  );
 
   const triggerLightboxFavoriteBurst = useCallback(
     (photoId: string) => {

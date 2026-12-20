@@ -50,6 +50,7 @@ export default function AdminIssueInboxPage() {
   const [issues, setIssues] = useState<AdminIssue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [resolutionDrafts, setResolutionDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setError(null);
@@ -67,7 +68,8 @@ export default function AdminIssueInboxPage() {
   async function move(issue: AdminIssue, status: IssueStatus) {
     setBusy(issue.id);
     try {
-      await supportApi.updateIssue(issue.id, status);
+      const draft = (resolutionDrafts[issue.id] ?? issue.resolution ?? '').trim();
+      await supportApi.updateIssue(issue.id, status, draft || undefined);
       await load();
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'That could not be updated.');
@@ -178,9 +180,24 @@ export default function AdminIssueInboxPage() {
 
                 {issue.resolution && (
                   <p className="text-[13px] text-emerald-800 bg-emerald-50 px-4 py-3 mb-4">
-                    {issue.resolution}
+                    <strong>Current Support Reply:</strong> {issue.resolution}
                   </p>
                 )}
+
+                <div className="mb-4">
+                  <label className="block text-[10.5px] uppercase tracking-[0.12em] text-ink/55 font-semibold mb-1.5">
+                    Resolution / Support Reply (Visible to Reporter)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={resolutionDrafts[issue.id] ?? issue.resolution ?? ''}
+                    onChange={(e) =>
+                      setResolutionDrafts((prev) => ({ ...prev, [issue.id]: e.target.value }))
+                    }
+                    placeholder="Write an update or resolution note before changing status…"
+                    className="w-full bg-canvas border border-ink/15 px-3.5 py-2 text-[13px] text-ink outline-none focus:border-gold"
+                  />
+                </div>
 
                 <div className="flex flex-wrap gap-2">
                   {NEXT[issue.status].map((target) => (

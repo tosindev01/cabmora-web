@@ -129,57 +129,74 @@ export default function FlowHomePage() {
     image: string;
   } | null>(null);
   const [balanceVisible, setBalanceVisible] = useState(true);
-  const [homeBillingCycle, setHomeBillingCycle] = useState<'monthly' | 'annual'>('annual');
+  const [homeBillingCycle, setHomeBillingCycle] = useState<'monthly' | 'annual'>('monthly');
 
   const homePlans = [
     {
       id: 'starter',
-      name: 'Starter Studio',
+      name: 'Starter',
       badge: 'Solo Creators',
-      monthlyPrice: 24,
-      annualPrice: 19,
-      storage: '500 GB Master Vault',
-      description: 'Ideal for solo wedding photographers and boutique film creators.',
+      monthlyPrice: '9.99',
+      annualPrice: '95.90',
+      storage: '10 GB Secure Media Vault',
+      description: 'Essential tools for solo creatives launching their Cabmora Flow studio.',
       features: [
-        'Up to 5 active client projects',
-        'Lossless 4K cinema video streaming',
-        'PIN-protected client proofing galleries',
-        'Lossless original RAW & master downloads',
-        'Personal onboarding support',
+        'Business dashboard, clients, bookings & projects',
+        'Payment management & invoice generation',
+        'Client messaging & Cabmora Community',
+        'Client photo galleries with watermark protection',
+        '1 additional staff seat (+ owner)',
       ],
       popular: false,
     },
     {
-      id: 'pro',
-      name: 'Pro Studio',
-      badge: 'Most Beloved by Studios',
-      monthlyPrice: 59,
-      annualPrice: 49,
-      storage: '2.5 TB Active + 10 TB Archive',
-      description: 'Engineered for active destination cinematographers and editorial studios.',
+      id: 'professional',
+      name: 'Professional',
+      badge: 'Most Popular',
+      monthlyPrice: '14.99',
+      annualPrice: '143.90',
+      storage: '50 GB Secure Media Vault',
+      description: 'AI assistant, customisable studio website, calls, and screenshot prevention.',
       features: [
-        'Unlimited active client projects',
-        'White-label delivery under your custom domain',
-        'Digital wedding contracts & e-signatures',
-        'Scheduled milestone deposits (Stripe)',
-        'Cinema-grade 4K 10-bit streaming pipeline',
+        'Everything in Starter',
+        'Claude AI assistant & voice-to-text',
+        'Customisable studio website & booking integration',
+        'Built-in voice & video calls + screenshot prevention',
+        '2 additional staff seats (+ owner)',
       ],
       popular: true,
     },
     {
-      id: 'agency',
-      name: 'Studio Collective',
-      badge: 'Production Houses',
-      monthlyPrice: 119,
-      annualPrice: 99,
-      storage: '10 TB Active + 50 TB Archive',
-      description: 'Ample storage and collaboration for multi-camera production crews.',
+      id: 'business',
+      name: 'Business',
+      badge: 'Growing Studios',
+      monthlyPrice: '19.99',
+      annualPrice: '191.90',
+      storage: '200 GB Secure Media Vault',
+      description: 'Advanced gallery security, analytics, staff permissions, and custom workflows.',
       features: [
-        'Everything in Pro Studio',
-        'Unlimited team seats & second shooters',
-        'Multi-camera original footage archiving',
-        'Dedicated high-speed delivery bandwidth',
-        'Direct concierge creator phone support',
+        'Everything in Professional',
+        'Advanced gallery security & proofing controls',
+        'Business analytics & weekly/monthly/yearly reports',
+        'Advanced staff permissions & custom workflows',
+        '5 additional staff seats (+ owner)',
+      ],
+      popular: false,
+    },
+    {
+      id: 'studio',
+      name: 'Studio',
+      badge: 'Production Houses',
+      monthlyPrice: '24.99',
+      annualPrice: '239.90',
+      storage: '500 GB Secure Media Vault',
+      description: 'Maximum 500GB vault, 10 included staff seats, advanced admin & priority support.',
+      features: [
+        'Everything in Business',
+        '500 GB high-speed secure media vault',
+        '10 additional staff seats (+ owner)',
+        'Advanced studio administration controls',
+        'Priority Cabmora Flow support',
       ],
       popular: false,
     },
@@ -420,7 +437,7 @@ export default function FlowHomePage() {
 
             {/* Micro reassurance */}
             <div className="pt-1 sm:pt-2 flex flex-wrap items-center gap-3 sm:gap-4 text-[13px] sm:text-[14px] text-gray-600 font-light">
-              <span>✓ 14-day free trial</span>
+              <span>✓ 30-day free trial</span>
               <span>✓ No credit card required</span>
               <span>✓ Your custom domain</span>
             </div>
@@ -1138,7 +1155,7 @@ export default function FlowHomePage() {
               Honest studio plans built to support your craft.
             </h2>
             <p className="text-sm sm:text-base text-gray-600 font-light leading-relaxed">
-              Every plan includes a 14-day fully-featured trial. No storage lock-ins, zero hidden
+              Every plan includes a 30-day fully-featured trial. No storage lock-ins, zero hidden
               fees, and no credit card required to begin.
             </p>
 
@@ -1170,8 +1187,8 @@ export default function FlowHomePage() {
             </div>
           </div>
 
-          {/* 3 Tier Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12 items-stretch">
+          {/* 4 Tier Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-12 items-stretch">
             {homePlans.map((plan) => {
               const price = homeBillingCycle === 'annual' ? plan.annualPrice : plan.monthlyPrice;
               return (
@@ -1213,7 +1230,7 @@ export default function FlowHomePage() {
                         £{price}
                       </span>
                       <span className="text-[14.5px] text-gray-500 uppercase tracking-wider">
-                        / month {homeBillingCycle === 'annual' && '(billed annually)'}
+                        {homeBillingCycle === 'annual' ? '/ year (20% off)' : '/ month'}
                       </span>
                     </div>
 
@@ -1237,17 +1254,17 @@ export default function FlowHomePage() {
 
                   <div>
                     <Link
-                      to={`/flow/apply?plan=${plan.id}`}
+                      to={`/flow/apply?plan=${plan.id}&cycle=${homeBillingCycle === 'annual' ? 'yearly' : 'monthly'}`}
                       className={`w-full py-4 text-center text-[13.5px] tracking-[0.16em] uppercase font-semibold transition-all duration-300 block shadow-sm ${
                         plan.popular
                           ? 'bg-gold text-ink hover:bg-flow-navy hover:text-white'
                           : 'bg-gray-100 text-gray-900 hover:bg-gold hover:text-ink border border-gray-300/80'
                       }`}
                     >
-                      Get started
+                      Start 30-day free trial
                     </Link>
                     <p className="text-center text-[13.5px] text-gray-500 mt-2.5 font-light">
-                      14-day free trial • Cancel anytime
+                      30-day free trial • Cancel anytime
                     </p>
                   </div>
                 </div>
