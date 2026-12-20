@@ -176,9 +176,22 @@ export function ProjectGalleryStudio({
 
   // Direct Share Selected Gallery Media to Community Wall
   const [selectedCommunityIds, setSelectedCommunityIds] = useState<string[]>([]);
+  const [brokenAssetIds, setBrokenAssetIds] = useState<Record<string, boolean>>({});
   const [communityShareModalOpen, setCommunityShareModalOpen] = useState(false);
   const [communityShareCaption, setCommunityShareCaption] = useState('');
   const [publishingToCommunity, setPublishingToCommunity] = useState(false);
+
+  // Reset selection & broken state whenever switching projects
+  useEffect(() => {
+    setSelectedCommunityIds([]);
+    setBrokenAssetIds({});
+  }, [project.id]);
+
+  // Keep selection strictly pruned to assets that currently exist in this project
+  const validSelectedIds = useMemo(() => {
+    const existingIds = new Set(assets.map((a) => a.id));
+    return selectedCommunityIds.filter((id) => existingIds.has(id));
+  }, [assets, selectedCommunityIds]);
 
   const toggleSelectForCommunity = (assetId: string) => {
     setSelectedCommunityIds((prev) =>
@@ -187,7 +200,7 @@ export function ProjectGalleryStudio({
   };
 
   const openCommunityShareModal = () => {
-    if (selectedCommunityIds.length === 0) return;
+    if (validSelectedIds.length === 0) return;
     setCommunityShareCaption((prev) =>
       prev.trim()
         ? prev
@@ -198,11 +211,11 @@ export function ProjectGalleryStudio({
 
   const handlePublishSelectedToCommunity = async (e: FormEvent) => {
     e.preventDefault();
-    if (selectedCommunityIds.length === 0 || publishingToCommunity) return;
+    if (validSelectedIds.length === 0 || publishingToCommunity) return;
     setPublishingToCommunity(true);
     setError(null);
     try {
-      const selectedAssets = assets.filter((a) => selectedCommunityIds.includes(a.id));
+      const selectedAssets = assets.filter((a) => validSelectedIds.includes(a.id));
       const videoCount = selectedAssets.filter((a) => isVideo(a)).length;
       const photoCount = selectedAssets.length - videoCount;
       const summaryParts: string[] = [];
@@ -218,7 +231,7 @@ export function ProjectGalleryStudio({
         caption:
           communityShareCaption.trim() ||
           `Sharing ${selectedAssets.length} selected highlight${selectedAssets.length === 1 ? '' : 's'} from "${project.title}".`,
-        asset_ids: selectedCommunityIds,
+        asset_ids: validSelectedIds,
       });
       setCommunityShareModalOpen(false);
       setSelectedCommunityIds([]);
@@ -260,6 +273,9 @@ export function ProjectGalleryStudio({
         setEnableWatermark(settingsDto.enable_watermarks !== false);
       }
       setAssets(assetRows);
+      setBrokenAssetIds({});
+      const validIds = new Set(assetRows.map((a) => a.id));
+      setSelectedCommunityIds((prev) => prev.filter((id) => validIds.has(id)));
       setFolders(folderRows);
       setShares(shareRows);
       if (favRes?.favorite_counts) {
@@ -545,6 +561,7 @@ export function ProjectGalleryStudio({
     try {
       await collaborationApi.deleteProjectAsset(project.id, assetId);
       setAssets((prev) => prev.filter((a) => a.id !== assetId));
+      setSelectedCommunityIds((prev) => prev.filter((id) => id !== assetId));
       if (design.cover_asset_id === assetId) {
         patchDesign({ cover_asset_id: null });
       }
@@ -1048,7 +1065,7 @@ export function ProjectGalleryStudio({
                       <button
                         type="button"
                         onClick={() => {
-                          if (selectedCommunityIds.length === filteredAssets.length) {
+                          if (validSelectedIds.length === filteredAssets.length) {
                             setSelectedCommunityIds([]);
                           } else {
                             setSelectedCommunityIds(filteredAssets.map((a) => a.id));
@@ -1056,7 +1073,7 @@ export function ProjectGalleryStudio({
                         }}
                         className="text-[11.5px] text-ink/65 hover:text-ink font-medium cursor-pointer"
                       >
-                        {selectedCommunityIds.length === filteredAssets.length
+                        {validSelectedIds.length === filteredAssets.length
                           ? 'Clear selection'
                           : 'Select all'}
                       </button>
@@ -1081,11 +1098,11 @@ export function ProjectGalleryStudio({
                 </div>
 
                 {/* Direct Share Selected Media to Community Action Bar */}
-                {selectedCommunityIds.length > 0 && (
+                {validSelectedIds.length > 0 && (
                   <div className="p-2.5 rounded-xl bg-forest text-canvas flex flex-wrap items-center justify-between gap-2 shadow-sm">
                     <span className="text-[12px] font-medium">
-                      <strong className="text-gold">{selectedCommunityIds.length}</strong>{' '}
-                      {selectedCommunityIds.length === 1 ? 'item' : 'items'} selected
+                      <strong className="text-gold">{validSelectedIds.length}</strong>{' '}
+                      {validSelectedIds.length === 1 ? 'item' : 'items'} selected
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -1117,7 +1134,8 @@ export function ProjectGalleryStudio({
                   <div className="grid grid-cols-2 gap-2.5">
                     {filteredAssets.map((asset) => {
                       const isCover = design.cover_asset_id === asset.id;
-                      const isSelectedForCommunity = selectedCommunityIds.includes(asset.id);
+                      const isSelectedForCommunity = validSelectedIds.includes(asset.id);
+                      const isBroken = Boolean(brokenAssetIds[asset.id]);
                       return (
                         <div
                           key={asset.id}
@@ -1152,11 +1170,24 @@ export function ProjectGalleryStudio({
                                     </span>
                                   </span>
                                 </button>
+                              ) : isBroken ? (
+                                <div className="w-full h-[130px] flex flex-col items-center justify-center gap-1 px-3 text-center">
+                                  <ImageIcon size={20} className="text-ink/35" />
+                                  <span className="text-[10.5px] font-medium text-ink/60">
+                                    File missing in storage
+                                  </span>
+                                  <span className="text-[9.5px] text-ink/45">
+                                    Delete &amp; re-upload
+                                  </span>
+                                </div>
                               ) : (
                                 <img
                                   src={asset.url}
-                                  alt={asset.filename}
-                                  onError={refreshAssetUrls}
+                                  alt=""
+                                  onError={() => {
+                                    setBrokenAssetIds((prev) => ({ ...prev, [asset.id]: true }));
+                                    refreshAssetUrls();
+                                  }}
                                   className="w-full max-h-[160px] object-contain block"
                                 />
                               )
@@ -1987,8 +2018,8 @@ export function ProjectGalleryStudio({
         >
           <form onSubmit={(e) => void handlePublishSelectedToCommunity(e)} className="space-y-4">
             <p className="text-[13px] text-ink/70">
-              Only the <strong>{selectedCommunityIds.length}</strong> selected{' '}
-              {selectedCommunityIds.length === 1 ? 'item' : 'items'} from{' '}
+              Only the <strong>{validSelectedIds.length}</strong> selected{' '}
+              {validSelectedIds.length === 1 ? 'item' : 'items'} from{' '}
               <strong>{project.title}</strong> will be published to the Cabmora Community Wall
               (your full gallery remains private).
             </p>
@@ -1996,7 +2027,7 @@ export function ProjectGalleryStudio({
             {/* Preview Grid of Selected Items */}
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-2 rounded-xl bg-canvas border border-ink/10">
               {assets
-                .filter((a) => selectedCommunityIds.includes(a.id))
+                .filter((a) => validSelectedIds.includes(a.id))
                 .map((asset) => (
                   <div
                     key={asset.id}
@@ -2057,7 +2088,7 @@ export function ProjectGalleryStudio({
               </button>
               <button
                 type="submit"
-                disabled={publishingToCommunity || selectedCommunityIds.length === 0}
+                disabled={publishingToCommunity || validSelectedIds.length === 0}
                 className="px-5 py-2 rounded-xl bg-forest text-white hover:bg-gold hover:text-ink text-[13px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {publishingToCommunity ? (
@@ -2068,7 +2099,7 @@ export function ProjectGalleryStudio({
                 <span>
                   {publishingToCommunity
                     ? 'Publishing…'
-                    : `Publish ${selectedCommunityIds.length} Item${selectedCommunityIds.length === 1 ? '' : 's'}`}
+                    : `Publish ${validSelectedIds.length} Item${validSelectedIds.length === 1 ? '' : 's'}`}
                 </span>
               </button>
             </div>
