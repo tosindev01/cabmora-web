@@ -34,7 +34,6 @@ import {
   LANDING_ACCENT_TOKENS,
 } from '@/features/account/data';
 import { FormattedHeadline, RichTextDisplay } from '@/features/account/components/RichTextEditor';
-import { getCommunityState } from '@/shared/collaboration/studioWorkspaceStore';
 import { SendInquiryForm, inferInquirySubject } from '@/shared/enquiry';
 
 interface CreatorLandingRendererProps {
@@ -49,13 +48,11 @@ export function CreatorLandingRenderer({
   onClosePreview,
 }: CreatorLandingRendererProps) {
   const cfg = profile.landing_config;
-  const [publicFollowers, setPublicFollowers] = useState<CommunityFollowerDto[]>(
-    () => getCommunityState().followers,
-  );
+  const [publicFollowers, setPublicFollowers] = useState<CommunityFollowerDto[]>([]);
   useEffect(() => {
     let active = true;
     collaborationApi
-      .getCommunityFollowers()
+      .getCommunityFollowers(profile.user_id)
       .then((res) => {
         if (active) setPublicFollowers(res.followers);
       })
@@ -63,7 +60,7 @@ export function CreatorLandingRenderer({
     return () => {
       active = false;
     };
-  }, []);
+  }, [profile.user_id]);
   const theme = LANDING_THEME_PRESETS[cfg.theme_preset] ?? LANDING_THEME_PRESETS['noir-gold'];
   const accent = LANDING_ACCENT_TOKENS[cfg.accent_token] ?? LANDING_ACCENT_TOKENS.gold;
   const headingFontClass = cfg.heading_font === 'serif' ? 'font-serif' : 'font-sans tracking-tight';
@@ -1065,6 +1062,7 @@ export function CreatorLandingRenderer({
                 <SendInquiryForm
                   tone={theme.isDark ? 'dark' : 'light'}
                   studioName={profile.studio_name}
+                  creatorId={profile.user_id}
                   selectedPackage={selectedPackage}
                   onClearPackage={() => setSelectedPackage(null)}
                   initialSubject={prefilledSubject}

@@ -83,15 +83,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const clearAccountCaches = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
+    window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
+    const staleLocalKeys = [
+      'cabmora_creator_studio_bookings_live_v1',
+      'cabmora_brief_dismissed_message_ids_v1',
+      'cabmora_saved_gallery_template_v1',
+      'cabmora_invoices_v1',
+      'cabmora_messages_v1',
+      'cabmora_calls_v1',
+      'cabmora_bookings_v1',
+      'cabmora_team_v1',
+      'cabmora_referrals_v1',
+      'cabmora_new_clients_v1',
+      'cabmora_community_feed_v3',
+    ];
+    for (const key of staleLocalKeys) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const result = await authApi.login(email, password);
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
-      window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
-    }
+    clearAccountCaches();
     setUser(result.user);
     return result.user;
-  }, []);
+  }, [clearAccountCaches]);
 
   const register = useCallback(
     async (
@@ -104,14 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ) => {
       await authApi.register(email, firstName, lastName, password, accountType, options);
       const result = await authApi.login(email, password);
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
-        window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
-      }
+      clearAccountCaches();
       setUser(result.user);
       return result.user;
     },
-    [],
+    [clearAccountCaches],
   );
 
   const logout = useCallback(async () => {
@@ -121,13 +141,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } finally {
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('cabmora_creator_briefing_seen_v2');
-        window.sessionStorage.removeItem('cabmora_client_briefing_seen_v1');
-      }
+      clearAccountCaches();
       setUser(null);
     }
-  }, []);
+  }, [clearAccountCaches]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout, refresh }}>

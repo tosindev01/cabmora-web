@@ -10,6 +10,8 @@ export interface EnquiryCreate {
   message: string;
   /** The instant the visitor asked for. A request, not a booking. */
   preferred_slot?: string;
+  /** Target creator user ID so bookings from a creator profile/landing route strictly to that creator. */
+  creator_id?: string;
 }
 
 export interface Enquiry extends EnquiryCreate {

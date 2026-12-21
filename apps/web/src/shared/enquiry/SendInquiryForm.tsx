@@ -53,6 +53,8 @@ export interface SendInquiryFormProps {
   tone?: 'light' | 'dark';
   /** Optional studio name for tailored confirmation copy on creator landing/profile pages. */
   studioName?: string;
+  /** Optional target creator user ID so the enquiry routes exclusively to that creator's pipeline. */
+  creatorId?: string;
   /** Optional pre-selected package badge (e.g. when a visitor clicks "Book {Package}" on a creator landing page). */
   selectedPackage?: string | null;
   onClearPackage?: () => void;
@@ -73,6 +75,7 @@ export interface SendInquiryFormProps {
 export function SendInquiryForm({
   tone = 'light',
   studioName,
+  creatorId,
   selectedPackage,
   onClearPackage,
   initialSubject,
@@ -148,6 +151,7 @@ export function SendInquiryForm({
         message: `${contextPrefix}${trimmedMessage}`,
         event_date: eventDate ? `${eventDate}T00:00:00Z` : undefined,
         preferred_slot: preferredSlot ?? undefined,
+        creator_id: creatorId || undefined,
       });
       setIsSubmitted(true);
       setFormData({

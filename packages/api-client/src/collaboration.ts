@@ -778,8 +778,9 @@ export function reopenComment(commentId: string) {
   });
 }
 
-export function getCommunityFollowers() {
-  return apiFetch<CommunityFollowersDto>('/community/followers');
+export function getCommunityFollowers(creatorId?: string) {
+  const query = creatorId ? `?creator_id=${encodeURIComponent(creatorId)}` : '';
+  return apiFetch<CommunityFollowersDto>(`/community/followers${query}`);
 }
 
 export function listCreatorTeamMembers() {

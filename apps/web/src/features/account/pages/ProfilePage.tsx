@@ -1293,6 +1293,7 @@ export default function ProfilePage() {
                     <SendInquiryForm
                       tone="dark"
                       studioName={business.studioName}
+                      creatorId={user?.id}
                       idPrefix="profile-inquiry"
                       bare
                       onSubmitted={() => {
