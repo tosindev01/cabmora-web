@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Award,
@@ -94,7 +95,7 @@ function AvatarBadge({
   }
   return (
     <div
-      className={`${className} rounded-full bg-forest text-gold font-serif font-bold ${textClass} flex items-center justify-center shrink-0`}
+      className={`${className} rounded-full bg-forest ring-1 ring-gold/40 text-gold font-bold tracking-tight ${textClass} flex items-center justify-center shrink-0`}
     >
       {getInitials(name)}
     </div>
@@ -197,7 +198,7 @@ export function FacebookCreatorProfileView({
 
   if (loading) {
     return (
-      <div className="max-w-[1040px] mx-auto space-y-4">
+      <div className="w-full space-y-4">
         <button
           type="button"
           onClick={onBack}
@@ -220,7 +221,7 @@ export function FacebookCreatorProfileView({
 
   if (error || !profile) {
     return (
-      <div className="max-w-[1040px] mx-auto space-y-4">
+      <div className="w-full space-y-4">
         <button
           type="button"
           onClick={onBack}
@@ -265,9 +266,14 @@ export function FacebookCreatorProfileView({
   ];
 
   return (
-    <div className="max-w-[1040px] mx-auto space-y-5 pb-10">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      className="w-full space-y-5 pb-10"
+    >
       {/* ── FACEBOOK-STYLE PROFILE HEADER CARD ─────────────────────────────── */}
-      <div className="bg-white rounded-3xl border border-ink/10 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-ink/10 shadow-sm overflow-hidden">
         {/* 1. Full-Width Cover Photo Banner */}
         <div className="relative h-52 sm:h-72 md:h-80 w-full bg-gradient-to-br from-forest-dark via-forest to-[#2B523F] overflow-hidden">
           {profile.cover_url && !coverFailed ? (
@@ -1534,6 +1540,6 @@ export function FacebookCreatorProfileView({
           )}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

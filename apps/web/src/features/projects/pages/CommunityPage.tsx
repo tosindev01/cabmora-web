@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Heart,
   MessageCircle,
@@ -17,10 +18,9 @@ import {
   Search,
   Camera,
   Play,
-  MoreVertical,
+  MoreHorizontal,
   Bell,
   BookOpen,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Smile,
@@ -35,7 +35,6 @@ import {
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
 import { PortalAvatar, PortalShell, PortalTopbar } from '@/shared/portal';
-import { useDashboardTheme } from '@/shared/portal/theme';
 import { CLIENT_NAV, CLIENT_NAV_FOOTER, CLIENT_NAV_SECONDARY } from '@/shared/portal/data';
 import { useAuth } from '@/shared/auth';
 import {
@@ -98,14 +97,14 @@ function AvatarCircle({
         src={src}
         alt={name}
         onError={() => setFailed(true)}
-        className={`${sizeClass} rounded-full object-cover border border-gold/50 shrink-0`}
+        className={`${sizeClass} rounded-full object-cover ring-1 ring-ink/10 shrink-0`}
       />
     );
   }
   return (
     <div
       aria-label={name}
-      className={`${sizeClass} ${textClass} rounded-full bg-gold/20 border border-gold/50 text-gold font-serif font-semibold flex items-center justify-center shrink-0`}
+      className={`${sizeClass} ${textClass} rounded-full bg-forest ring-1 ring-gold/40 text-gold font-bold tracking-tight flex items-center justify-center shrink-0`}
     >
       {getInitials(name)}
     </div>
@@ -169,8 +168,6 @@ export default function CommunityPage() {
   const [followBusy, setFollowBusy] = useState(false);
 
   // Interactive Filters & Search
-  const [dashboardTheme] = useDashboardTheme();
-  const isDarkTheme = dashboardTheme === 'dark';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCreatorFilter, setSelectedCreatorFilter] = useState<string | null>(null);
   const [showArchivedOnly, setShowArchivedOnly] = useState(false);
@@ -702,12 +699,20 @@ export default function CommunityPage() {
     <PortalShell nav={navConfig}>
       {({ toggleSidebar }) => (
         <>
-          {toast && (
-            <div className="fixed top-6 right-6 z-50 bg-forest text-canvas border border-gold px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-[13px] font-semibold">
-              <Sparkles size={16} className="text-gold shrink-0" />
-              <span>{toast}</span>
-            </div>
-          )}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                initial={{ opacity: 0, y: -14, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.96 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="fixed top-6 right-6 z-50 bg-forest text-canvas border border-gold/60 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-[13px] font-semibold"
+              >
+                <Sparkles size={16} className="text-gold shrink-0" />
+                <span>{toast}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <PortalTopbar
             title="Cabmora Community"
@@ -742,7 +747,7 @@ export default function CommunityPage() {
             <PortalAvatar />
           </PortalTopbar>
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto bg-canvas">
+          <main className="flex-1 min-h-0 px-3 sm:px-5 lg:px-6 py-4 sm:py-5 overflow-y-auto bg-canvas">
             {selectedProfileCreatorId ? (
               <FacebookCreatorProfileView
                 profile={activeCreatorProfile}
@@ -792,50 +797,63 @@ export default function CommunityPage() {
                 }}
               />
             ) : (
-            <div className="max-w-[920px] mx-auto">
-              <div className="min-w-0">
-                <div className="bg-forest-dark text-canvas rounded-3xl border border-gold/30 shadow-2xl overflow-hidden">
-                  {/* 1. HERO COMMUNITY HEADER */}
-                  <div className="relative px-5 sm:px-8 pt-7 pb-6 bg-gradient-to-b from-forest via-forest-dark to-forest-dark border-b border-canvas/10">
-                    <Clapperboard
-                      size={120}
-                      className="hidden sm:block absolute right-6 top-6 text-gold/10 -rotate-12 pointer-events-none"
-                    />
+              <div className="w-full space-y-5 pb-8">
+                {/* ── 1. FULL-WIDTH SLEEK COMMUNITY HEADER CARD (Light-First, Theme-Aware) ── */}
+                <motion.section
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  className="bg-white rounded-2xl border border-ink/10 shadow-sm overflow-hidden"
+                >
+                  {/* Subtle gold-forest top accent bar */}
+                  <div className="h-1 w-full bg-gradient-to-r from-forest via-gold to-forest" />
 
-                    <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-6">
-                      {/* Top-Left: CABMORA Community Brand Lockup */}
-                      <div className="text-center sm:text-left space-y-1">
-                        <div className="inline-flex items-center gap-2">
-                          <div className="w-10 h-10 rounded-xl bg-gold/15 border border-gold/50 flex items-center justify-center font-serif font-bold text-gold text-[18px] shadow-md">
-                            CM
-                          </div>
-                          <div>
-                            <div className="text-[12px] font-bold uppercase tracking-[0.24em] text-canvas/90 leading-none">
-                              CABMORA
-                            </div>
-                            <h1 className="font-serif text-[26px] sm:text-[30px] font-bold text-gold leading-tight">
-                              Community
-                            </h1>
-                          </div>
+                  <div className="px-4 sm:px-6 lg:px-7 pt-5 pb-5 space-y-4">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      {/* Left: Modern Editorial Community Brand Lockup */}
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 rounded-2xl bg-forest text-gold ring-1 ring-gold/40 flex items-center justify-center font-bold text-[18px] tracking-tight shadow-sm shrink-0">
+                          CM
                         </div>
-                        <p className="text-[12px] italic text-canvas/75 tracking-wide">
-                          Connect • Collaborate • Grow
-                        </p>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold-deep">
+                              CABMORA
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                              <CheckCircle2 size={10} />
+                              <span>Verified Network</span>
+                            </span>
+                          </div>
+                          <h1 className="text-[24px] sm:text-[28px] font-bold text-ink leading-tight tracking-tight">
+                            Community Showcase
+                          </h1>
+                          <p className="text-[13px] text-ink/60 font-medium">
+                            Connect • Collaborate • Grow — Real delivered projects from verified
+                            Cabmora studios
+                          </p>
+                        </div>
                       </div>
 
-                      {/* Top-Right: Search Circle & Book / Collaborate Circle Buttons */}
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => searchInputRef.current?.focus()}
-                          title="Search creators"
-                          className="w-12 h-12 rounded-full bg-forest-light/80 border border-canvas/15 hover:border-gold text-canvas hover:text-gold flex items-center justify-center transition-all cursor-pointer shadow-md"
-                        >
-                          <Search size={19} />
-                        </button>
+                      {/* Right: Action Pills */}
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        {!isClientViewer && (
+                          <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            type="button"
+                            onClick={() => setIsShareModalOpen(true)}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-forest hover:bg-forest-dark text-white text-[13px] font-semibold shadow-sm transition-colors cursor-pointer"
+                          >
+                            <Share2 size={14} className="text-gold" />
+                            <span>Share Completed Job ({completedProjects.length})</span>
+                          </motion.button>
+                        )}
 
                         {feed.posts.some((p) => !p.is_archived && p.creator_id !== user?.id) && (
-                          <button
+                          <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
                             type="button"
                             onClick={() => {
                               const firstOtherPost = feed.posts.find(
@@ -843,218 +861,204 @@ export default function CommunityPage() {
                               );
                               if (firstOtherPost) setCollabTargetPost(firstOtherPost);
                             }}
-                            className="h-12 px-4 rounded-full bg-forest-light/80 border border-gold/40 hover:bg-gold hover:text-ink text-canvas flex flex-col items-center justify-center transition-all cursor-pointer shadow-md"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F0F2F5] hover:bg-[#E4E6EB] text-ink text-[13px] font-semibold transition-colors cursor-pointer"
                           >
-                            <BookOpen size={15} className="text-gold group-hover:text-ink" />
-                            <span className="text-[10.5px] font-bold leading-tight mt-0.5">
-                              Book
-                            </span>
-                          </button>
+                            <BookOpen size={15} className="text-gold-deep" />
+                            <span>{isClientViewer ? 'Book a Creator' : 'Collaborate'}</span>
+                          </motion.button>
                         )}
                       </div>
                     </div>
 
-                    {/* 2. SEARCH BAR — Strictly follows active Light / Dark Theme */}
-                    <div
-                      className={`mt-6 flex items-center rounded-full px-4 py-2.5 shadow-sm border transition-colors ${
-                        isDarkTheme
-                          ? 'bg-forest-dark border-canvas/20 focus-within:border-gold text-canvas'
-                          : 'bg-white border-ink/15 focus-within:border-gold text-ink'
-                      }`}
-                    >
-                      <Search
-                        size={18}
-                        className={`shrink-0 ${isDarkTheme ? 'text-canvas/60' : 'text-ink/50'}`}
-                      />
-                      <input
-                        ref={searchInputRef}
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search creators or completed jobs..."
-                        className={`flex-1 bg-transparent px-3 text-[13.5px] outline-none ${
-                          isDarkTheme
-                            ? 'text-canvas placeholder:text-canvas/50'
-                            : 'text-ink placeholder:text-ink/45'
-                        }`}
-                      />
-                      {searchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setSearchQuery('')}
-                          className={`mr-2 cursor-pointer ${
-                            isDarkTheme
-                              ? 'text-canvas/55 hover:text-canvas'
-                              : 'text-ink/45 hover:text-ink'
-                          }`}
-                        >
-                          <X size={15} />
-                        </button>
-                      )}
-                      <div
-                        className={`h-5 w-px mx-2 ${isDarkTheme ? 'bg-canvas/20' : 'bg-ink/15'}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleUseMyLocation}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                          nearbyLocationActive
-                            ? 'bg-gold text-ink'
-                            : isDarkTheme
-                              ? 'text-gold hover:bg-forest-light'
-                              : 'text-ink hover:bg-canvas'
-                        }`}
-                      >
-                        <Navigation size={13} className="fill-current" />
-                        <span>Use My Location</span>
-                      </button>
-                    </div>
-
-                    {/* Active vs Archived Filter Bar (when creator has archived posts) */}
-                    {(archivedPostsCount > 0 || showArchivedOnly) && (
-                      <div className="mt-4 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowArchivedOnly(false)}
-                          className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                            !showArchivedOnly
-                              ? 'bg-gold text-ink'
-                              : 'bg-forest-light/70 text-canvas/75 hover:text-canvas border border-canvas/15'
-                          }`}
-                        >
-                          Community Feed
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowArchivedOnly(true)}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                            showArchivedOnly
-                              ? 'bg-gold text-ink'
-                              : 'bg-forest-light/70 text-canvas/75 hover:text-canvas border border-canvas/15'
-                          }`}
-                        >
-                          <Archive size={13} />
-                          <span>My Archived ({archivedPostsCount})</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* 3. ACTIVE CREATORS CAROUSEL — Only shown when real creators have published posts */}
-                    {activeCreators.length > 0 && (
-                      <div className="mt-6">
-                        <div className="flex items-center justify-between mb-3.5">
-                          <div className="inline-flex items-center gap-2 text-[15px] font-bold text-white">
-                            <MapPin size={16} className="text-gold fill-gold/20" />
-                            <span>Active Creators</span>
-                            {selectedCreatorFilter && (
-                              <button
-                                type="button"
-                                onClick={() => setSelectedCreatorFilter(null)}
-                                className="ml-2 px-2.5 py-0.5 rounded-full bg-gold/20 text-gold text-[11px] font-semibold hover:bg-gold hover:text-ink cursor-pointer"
-                              >
-                                Clear filter ✕
-                              </button>
-                            )}
-                          </div>
+                    {/* 2. SLEEK SEARCH & FILTER BAR — Pure Semantic Light/Dark Theme */}
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+                      <div className="flex-1 flex items-center rounded-full px-4 py-2.5 bg-[#F0F2F5] border border-ink/10 focus-within:border-gold focus-within:bg-white focus-within:shadow-sm transition-all">
+                        <Search size={17} className="text-ink/50 shrink-0" />
+                        <input
+                          ref={searchInputRef}
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Search creators, cities, styles, or completed studio jobs..."
+                          className="flex-1 bg-transparent px-3 text-[13.5px] font-medium text-ink placeholder:text-ink/45 outline-none"
+                        />
+                        {searchQuery && (
                           <button
                             type="button"
-                            onClick={() => setShowAllCreatorsModal(true)}
-                            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-gold hover:underline cursor-pointer"
+                            onClick={() => setSearchQuery('')}
+                            aria-label="Clear search"
+                            className="mr-2 p-1 rounded-full text-ink/45 hover:text-ink hover:bg-ink/5 transition-colors cursor-pointer"
                           >
-                            <span>See all</span>
-                            <ArrowRight size={14} />
+                            <X size={14} />
                           </button>
-                        </div>
-
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                          {activeCreators.slice(0, 6).map((creator) => {
-                            const isSelected = selectedCreatorFilter === creator.id;
-                            return (
-                              <div
-                                key={creator.id}
-                                className="flex flex-col items-center text-center group"
-                              >
-                                <Link
-                                  to={getCreatorProfilePath(creator.id)}
-                                  title={`View ${creator.name}'s profile`}
-                                  className="relative cursor-pointer focus:outline-none block"
-                                >
-                                  <div
-                                    className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full p-[2.5px] transition-transform group-hover:scale-105 ${
-                                      isSelected
-                                        ? 'bg-gold ring-2 ring-gold/60'
-                                        : 'bg-gradient-to-tr from-gold-deep via-gold to-gold-tint'
-                                    }`}
-                                  >
-                                    <AvatarCircle
-                                      src={creator.avatar}
-                                      name={creator.name}
-                                      sizeClass="w-full h-full border-2 border-forest-dark"
-                                      textClass="text-[18px]"
-                                    />
-                                  </div>
-                                  <span
-                                    title="Verified Cabmora Creator"
-                                    className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-forest-dark"
-                                  />
-                                </Link>
-                                <Link
-                                  to={getCreatorProfilePath(creator.id)}
-                                  className="mt-2 text-[12px] font-semibold text-canvas/90 group-hover:text-gold hover:underline truncate max-w-[100px] cursor-pointer"
-                                >
-                                  {creator.name}
-                                </Link>
-                                <span className="text-[10px] text-canvas/55 truncate max-w-[100px]">
-                                  {creator.completedJobsCount}{' '}
-                                  {creator.completedJobsCount === 1 ? 'job' : 'jobs'}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        )}
+                        <div className="h-5 w-px mx-2 bg-ink/10" />
+                        <button
+                          type="button"
+                          onClick={handleUseMyLocation}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold transition-all cursor-pointer shrink-0 ${
+                            nearbyLocationActive
+                              ? 'bg-gold text-ink shadow-xs'
+                              : 'text-ink/75 hover:bg-white hover:text-ink'
+                          }`}
+                        >
+                          <Navigation size={12} className="fill-current" />
+                          <span>Use My Location</span>
+                        </button>
                       </div>
-                    )}
+
+                      {/* Feed Mode & Active Filter Pills */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {(archivedPostsCount > 0 || showArchivedOnly) && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setShowArchivedOnly(false)}
+                              className={`px-3.5 py-2 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer ${
+                                !showArchivedOnly
+                                  ? 'bg-forest text-white shadow-xs'
+                                  : 'bg-[#F0F2F5] text-ink/70 hover:text-ink hover:bg-[#E4E6EB]'
+                              }`}
+                            >
+                              Community Feed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowArchivedOnly(true)}
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer ${
+                                showArchivedOnly
+                                  ? 'bg-forest text-white shadow-xs'
+                                  : 'bg-[#F0F2F5] text-ink/70 hover:text-ink hover:bg-[#E4E6EB]'
+                              }`}
+                            >
+                              <Archive size={13} />
+                              <span>My Archived ({archivedPostsCount})</span>
+                            </button>
+                          </>
+                        )}
+                        {selectedCreatorFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCreatorFilter(null)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-gold/20 text-gold-deep border border-gold/40 text-[12px] font-bold hover:bg-gold hover:text-ink transition-colors cursor-pointer"
+                          >
+                            <span>Clear creator filter</span>
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Verified Completed-Job Rule Pill Bar */}
-                  <div className="px-5 sm:px-8 py-3 bg-forest border-b border-canvas/10 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-[11.5px] text-canvas/85">
-                      <Lock size={13} className="text-gold shrink-0" />
+                  {/* Verified Portfolio Policy Strip */}
+                  <div className="px-4 sm:px-6 lg:px-7 py-2.5 bg-[#F0F2F5] border-t border-ink/10 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink/70">
+                    <div className="flex items-center gap-2">
+                      <Lock size={13} className="text-gold-deep shrink-0" />
                       <span>
-                        <strong className="text-gold">Verified Portfolio Feed:</strong> Only{' '}
-                        <strong>Completed Studio Jobs</strong> can be posted. First like on any post
-                        automatically follows the creator.
+                        <strong className="text-ink">Verified Portfolio Feed:</strong> Only{' '}
+                        <strong className="text-ink">Completed Studio Jobs</strong> can be
+                        published. First like on any showcase automatically follows the creator.
                       </span>
                     </div>
-                    {!isClientViewer && (
+                    <span className="text-[11.5px] font-semibold text-ink/55">
+                      {filteredPosts.length}{' '}
+                      {filteredPosts.length === 1 ? 'showcase' : 'showcases'} live
+                    </span>
+                  </div>
+                </motion.section>
+
+                {/* Mobile/Tablet Active Creators Strip (visible below xl where sidebar stacks) */}
+                {activeCreators.length > 0 && (
+                  <motion.section
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: 0.05 }}
+                    className="xl:hidden bg-white rounded-2xl border border-ink/10 p-4 sm:p-5 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between mb-3.5">
+                      <div className="inline-flex items-center gap-2 text-[15px] font-bold text-ink">
+                        <MapPin size={16} className="text-gold-deep" />
+                        <span>Active Creators</span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => setIsShareModalOpen(true)}
-                        className="px-3.5 py-1.5 rounded-full bg-gold text-ink font-bold text-[11.5px] hover:bg-gold-dark flex items-center gap-1.5 cursor-pointer shadow-sm"
+                        onClick={() => setShowAllCreatorsModal(true)}
+                        className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1877F2] hover:underline cursor-pointer"
                       >
-                        <Share2 size={12} />
-                        <span>Share Completed Job ({completedProjects.length})</span>
+                        <span>See all</span>
+                        <ArrowRight size={14} />
                       </button>
-                    )}
-                  </div>
+                    </div>
+                    <div className="flex items-center gap-4 overflow-x-auto pb-1 no-scrollbar">
+                      {activeCreators.slice(0, 8).map((creator) => (
+                        <Link
+                          key={creator.id}
+                          to={getCreatorProfilePath(creator.id)}
+                          className="flex flex-col items-center text-center group shrink-0 w-[84px]"
+                        >
+                          <div className="relative">
+                            <div className="w-15 h-15 rounded-full p-[2px] bg-gradient-to-tr from-forest via-gold to-gold-dark transition-transform duration-200 group-hover:scale-105">
+                              <AvatarCircle
+                                src={creator.avatar}
+                                name={creator.name}
+                                sizeClass="w-full h-full border-2 border-white"
+                                textClass="text-[15px]"
+                              />
+                            </div>
+                            <span
+                              title="Verified Cabmora Creator"
+                              className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"
+                            />
+                          </div>
+                          <span className="mt-2 text-[12.5px] font-semibold text-ink group-hover:text-[#1877F2] truncate w-full">
+                            {creator.name}
+                          </span>
+                          <span className="text-[11px] text-ink/55">
+                            {creator.completedJobsCount}{' '}
+                            {creator.completedJobsCount === 1 ? 'job' : 'jobs'}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </motion.section>
+                )}
 
-                  {/* COMMUNITY FEED CARDS */}
-                  <div className="p-4 sm:p-6 space-y-5 bg-forest-dark">
+                {/* ── 2. FULL-WIDTH 12-COLUMN WORKSPACE GRID (NO SIDE WHITESPACE) ── */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                  {/* PRIMARY FEED STREAM (8 cols on xl, full width below) */}
+                  <section className="xl:col-span-8 space-y-5 min-w-0">
                     {loadingFeed ? (
-                      <div className="p-10 rounded-2xl bg-forest border border-canvas/10 text-center">
-                        <p className="text-[14px] text-canvas/70">
-                          Loading live Cabmora Community feed...
-                        </p>
+                      <div className="space-y-4">
+                        {[0, 1].map((skeleton) => (
+                          <div
+                            key={skeleton}
+                            className="bg-white rounded-2xl border border-ink/10 p-6 shadow-sm space-y-4 animate-pulse"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-full bg-ink/10" />
+                              <div className="space-y-2 flex-1">
+                                <div className="h-4 w-44 rounded bg-ink/10" />
+                                <div className="h-3 w-28 rounded bg-ink/10" />
+                              </div>
+                            </div>
+                            <div className="h-4 w-3/4 rounded bg-ink/10" />
+                            <div className="h-56 w-full rounded-xl bg-ink/10" />
+                          </div>
+                        ))}
                       </div>
                     ) : feed.posts.length === 0 ? (
-                      <div className="p-10 rounded-2xl bg-forest border border-canvas/10 text-center space-y-3">
-                        <div className="w-12 h-12 rounded-2xl bg-gold/15 border border-gold/30 text-gold flex items-center justify-center mx-auto">
-                          <Clapperboard size={22} />
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="p-12 rounded-2xl bg-white border border-ink/10 shadow-sm text-center space-y-3"
+                      >
+                        <div className="w-14 h-14 rounded-2xl bg-forest text-gold flex items-center justify-center mx-auto shadow-sm">
+                          <Clapperboard size={24} />
                         </div>
-                        <h3 className="font-serif text-[20px] font-semibold text-white">
+                        <h3 className="text-[20px] font-bold text-ink">
                           No completed jobs shared yet
                         </h3>
-                        <p className="text-[13.5px] text-canvas/70 max-w-md mx-auto">
+                        <p className="text-[14px] text-ink/65 max-w-md mx-auto leading-relaxed">
                           When creators mark a studio project as Delivered and publish it here,
                           verified showcases appear in real time for clients and collaborators.
                         </p>
@@ -1062,31 +1066,36 @@ export default function CommunityPage() {
                           <button
                             type="button"
                             onClick={() => setIsShareModalOpen(true)}
-                            className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gold text-ink text-[12.5px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer"
+                            className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest text-white text-[13px] font-semibold hover:bg-forest-dark transition-colors cursor-pointer shadow-sm"
                           >
-                            <Plus size={14} />
+                            <Plus size={15} className="text-gold" />
                             <span>Post Completed Job</span>
                           </button>
                         )}
-                      </div>
+                      </motion.div>
                     ) : filteredPosts.length === 0 ? (
-                      <div className="p-10 rounded-2xl bg-forest border border-canvas/10 text-center space-y-3">
-                        <p className="text-[14px] text-canvas/75">
-                          No completed project posts matched your filter.
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="p-12 rounded-2xl bg-white border border-ink/10 shadow-sm text-center space-y-3"
+                      >
+                        <p className="text-[14.5px] font-medium text-ink/70">
+                          No completed project posts matched your current filter.
                         </p>
                         <button
                           type="button"
                           onClick={() => {
                             setSearchQuery('');
                             setSelectedCreatorFilter(null);
+                            setShowArchivedOnly(false);
                           }}
-                          className="px-4 py-2 rounded-xl bg-gold text-ink text-[12.5px] font-semibold cursor-pointer"
+                          className="px-5 py-2.5 rounded-xl bg-forest text-white text-[13px] font-semibold hover:bg-forest-dark transition-colors cursor-pointer"
                         >
                           Reset Filters
                         </button>
-                      </div>
+                      </motion.div>
                     ) : (
-                      filteredPosts.map((post) => {
+                      filteredPosts.map((post, postIdx) => {
                         const isAutoFollowed =
                           post.liked_by_me ||
                           feed.auto_followed_creator_ids.includes(post.creator_id);
@@ -1102,39 +1111,40 @@ export default function CommunityPage() {
                         const canManagePost = isOwnPost || user?.role === 'admin';
 
                         return (
-                          <article
+                          <motion.article
                             key={post.id}
-                            className="bg-forest border border-canvas/12 hover:border-gold/45 rounded-3xl p-4 sm:p-6 space-y-4 shadow-xl transition-all"
+                            initial={{ opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{
+                              duration: 0.34,
+                              delay: Math.min(postIdx * 0.05, 0.25),
+                              ease: [0.16, 1, 0.3, 1],
+                            }}
+                            className="bg-white rounded-2xl border border-ink/10 hover:border-gold/50 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden"
                           >
-                            {/* Post Creator Header */}
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-3.5">
+                            {/* Post Creator Header (Matches Screenshot 2 Facebook-style Light UI) */}
+                            <div className="px-5 sm:px-6 pt-5 pb-3 flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3.5 min-w-0">
                                 <Link
                                   to={creatorProfileUrl}
                                   title={`View ${post.creator_name}'s creator profile`}
-                                  className="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-gold-deep via-gold to-gold-tint shrink-0 hover:scale-105 transition-transform cursor-pointer focus:outline-none block"
+                                  className="shrink-0 hover:scale-105 transition-transform duration-200 cursor-pointer focus:outline-none block"
                                 >
                                   <AvatarCircle
                                     src={post.creator_avatar}
                                     name={post.creator_name}
-                                    sizeClass="w-full h-full border border-forest-dark"
+                                    sizeClass="w-12 h-12"
                                     textClass="text-[14px]"
                                   />
                                 </Link>
-                                <div>
+                                <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <Link
                                       to={creatorProfileUrl}
-                                      className="text-[16px] sm:text-[17px] font-bold text-white hover:text-gold hover:underline transition-colors cursor-pointer text-left"
+                                      className="text-[16px] font-bold text-ink hover:text-[#1877F2] hover:underline transition-colors cursor-pointer truncate"
                                     >
                                       {post.creator_name}
                                     </Link>
-                                    <span
-                                      title="Verified Cabmora Creator"
-                                      className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gold text-ink"
-                                    >
-                                      <Check size={11} strokeWidth={3} />
-                                    </span>
                                     {(post.creator_subscription_plan_code ||
                                       post.creator_subscription_plan_name) && (
                                       <SubscriptionPlanBadgeIcon
@@ -1144,37 +1154,39 @@ export default function CommunityPage() {
                                         size="sm"
                                       />
                                     )}
-                                    <span className="px-2 py-0.5 rounded-full bg-forest-light text-gold text-[10px] font-bold uppercase tracking-wider border border-gold/25">
-                                      ✓ Completed Job
+                                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                                      Completed Job
                                     </span>
                                     {post.is_archived && (
-                                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase tracking-wider border border-amber-400/30">
+                                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase tracking-wider">
                                         Archived
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-1.5 text-[12px] text-canvas/65 mt-0.5 flex-wrap">
+                                  <div className="flex items-center gap-1.5 text-[12.5px] text-ink/55 mt-0.5 flex-wrap">
                                     {post.creator_handle && (
                                       <>
                                         <Link
                                           to={creatorProfileUrl}
-                                          className="text-gold/85 hover:underline cursor-pointer"
+                                          className="font-semibold text-ink/70 hover:text-[#1877F2] hover:underline cursor-pointer"
                                         >
                                           {post.creator_handle}
                                         </Link>
                                         <span>•</span>
                                       </>
                                     )}
+                                    <span>
+                                      {formatRelativeTime(post.created_at_iso, post.created_at)}
+                                    </span>
                                     {post.location && (
                                       <>
-                                        <MapPin size={12} className="text-gold shrink-0" />
-                                        <span>{post.location}</span>
                                         <span>•</span>
+                                        <MapPin size={11.5} className="text-gold-deep shrink-0" />
+                                        <span>{post.location}</span>
                                       </>
                                     )}
-                                    <span>{formatRelativeTime(post.created_at_iso, post.created_at)}</span>
                                     {post.venue_distance_km > 0 && (
-                                      <span className="hidden sm:inline text-gold/80">
+                                      <span className="hidden sm:inline text-gold-deep font-semibold">
                                         • {post.venue_distance_km} km away
                                       </span>
                                     )}
@@ -1182,191 +1194,154 @@ export default function CommunityPage() {
                                 </div>
                               </div>
 
-                              {canManagePost ? (
-                                <div className="relative">
-                                  <button
+                              <div className="flex items-center gap-2 shrink-0">
+                                {!isOwnPost && (
+                                  <motion.button
+                                    whileHover={{ scale: 1.03 }}
+                                    whileTap={{ scale: 0.97 }}
                                     type="button"
-                                    onClick={() =>
-                                      setOpenPostMenuId((prev) =>
-                                        prev === post.id ? null : post.id,
-                                      )
+                                    onClick={() => setCollabTargetPost(post)}
+                                    title={
+                                      isAutoFollowed
+                                        ? 'Following • Click to propose collaboration'
+                                        : 'Collaborate or Book Creator'
                                     }
-                                    title="Manage post"
-                                    className="p-2 rounded-full text-canvas/70 hover:text-gold hover:bg-forest-light transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#F0F2F5] hover:bg-[#E4E6EB] text-ink text-[12.5px] font-semibold transition-colors cursor-pointer"
                                   >
-                                    <MoreVertical size={18} />
-                                  </button>
-                                  {openPostMenuId === post.id && (
-                                    <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-forest-dark border border-gold/30 shadow-2xl py-1.5 z-30">
-                                      <button
-                                        type="button"
-                                        onClick={() => openEditPostModal(post)}
-                                        className="w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-canvas hover:bg-forest-light hover:text-gold flex items-center gap-2 cursor-pointer"
-                                      >
-                                        <Pencil size={14} />
-                                        <span>Update Post</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleToggleArchivePost(post)}
-                                        className="w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-canvas hover:bg-forest-light hover:text-gold flex items-center gap-2 cursor-pointer"
-                                      >
-                                        {post.is_archived ? (
-                                          <>
-                                            <ArchiveRestore size={14} />
-                                            <span>Unarchive Post</span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Archive size={14} />
-                                            <span>Archive Post</span>
-                                          </>
-                                        )}
-                                      </button>
-                                      <div className="my-1 border-t border-canvas/10" />
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleDeletePost(post)}
-                                        className="w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-red-400 hover:bg-red-500/15 flex items-center gap-2 cursor-pointer"
-                                      >
-                                        <Trash2 size={14} />
-                                        <span>Delete Post</span>
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setCollabTargetPost(post)}
-                                  title="Collaborate or Book Creator"
-                                  className="p-2 rounded-full text-canvas/60 hover:text-gold hover:bg-forest-light transition-colors cursor-pointer"
-                                >
-                                  <MoreVertical size={18} />
-                                </button>
-                              )}
+                                    <Handshake size={14} className="text-gold-deep" />
+                                    <span>{isClientViewer ? 'Book' : 'Collaborate'}</span>
+                                  </motion.button>
+                                )}
+
+                                {canManagePost && (
+                                  <div className="relative">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenPostMenuId((prev) =>
+                                          prev === post.id ? null : post.id,
+                                        )
+                                      }
+                                      title="Manage post"
+                                      className="p-2 rounded-full text-ink/60 hover:text-ink hover:bg-[#F0F2F5] transition-colors cursor-pointer"
+                                    >
+                                      <MoreHorizontal size={18} />
+                                    </button>
+                                    <AnimatePresence>
+                                      {openPostMenuId === post.id && (
+                                        <motion.div
+                                          initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                                          exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                                          transition={{ duration: 0.16 }}
+                                          className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white border border-ink/15 shadow-xl py-1.5 z-30"
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditPostModal(post)}
+                                            className="w-full px-3.5 py-2 text-left text-[13px] font-semibold text-ink hover:bg-[#F0F2F5] flex items-center gap-2.5 cursor-pointer transition-colors"
+                                          >
+                                            <Pencil size={14} className="text-ink/65" />
+                                            <span>Update Post</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => void handleToggleArchivePost(post)}
+                                            className="w-full px-3.5 py-2 text-left text-[13px] font-semibold text-ink hover:bg-[#F0F2F5] flex items-center gap-2.5 cursor-pointer transition-colors"
+                                          >
+                                            {post.is_archived ? (
+                                              <>
+                                                <ArchiveRestore size={14} className="text-ink/65" />
+                                                <span>Unarchive Post</span>
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Archive size={14} className="text-ink/65" />
+                                                <span>Archive Post</span>
+                                              </>
+                                            )}
+                                          </button>
+                                          <div className="my-1 border-t border-ink/10" />
+                                          <button
+                                            type="button"
+                                            onClick={() => void handleDeletePost(post)}
+                                            className="w-full px-3.5 py-2 text-left text-[13px] font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2.5 cursor-pointer transition-colors"
+                                          >
+                                            <Trash2 size={14} />
+                                            <span>Delete Post</span>
+                                          </button>
+                                        </motion.div>
+                                      )}
+                                    </AnimatePresence>
+                                  </div>
+                                )}
+                              </div>
                             </div>
 
-                            {/* Post Caption + Hashtags */}
-                            <div className="space-y-1.5">
-                              <p className="text-[14.5px] text-white/95 leading-relaxed">
+                            {/* Post Caption + Clickable Hashtags */}
+                            <div className="px-5 sm:px-6 pb-3.5 space-y-1.5">
+                              <p className="text-[14.5px] text-ink/90 leading-relaxed whitespace-pre-wrap">
                                 {post.caption}
                               </p>
-                              <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-gold">
+                              <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#1877F2]">
                                 {hashtags.map((tag) => (
-                                  <span key={tag} className="hover:underline cursor-pointer">
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => setSearchQuery(post.project_type)}
+                                    className="hover:underline cursor-pointer"
+                                  >
                                     {tag}
-                                  </span>
+                                  </button>
                                 ))}
                               </div>
                             </div>
 
-                            {/* Hero Media Frame (Photo or Video) or Clean Showcase Card */}
-                            {validMediaUrls.length > 0 ? (
-                              <div className="relative rounded-2xl overflow-hidden border border-canvas/10 bg-forest-dark">
-                                {isVideoMediaUrl(validMediaUrls[0]!) ? (
-                                  <video
-                                    src={validMediaUrls[0]}
-                                    controls
-                                    playsInline
-                                    preload="metadata"
-                                    className="w-full max-h-[420px] bg-black block"
-                                  />
-                                ) : (
-                                  <img
-                                    src={validMediaUrls[0]}
-                                    alt={post.project_title}
-                                    onClick={() =>
-                                      openWallPictureLightbox(
-                                        validMediaUrls,
-                                        validMediaUrls[0]!,
-                                        post.project_title,
-                                        post.creator_name,
-                                      )
-                                    }
-                                    onError={() =>
-                                      setBrokenMediaUrls((prev) => ({
-                                        ...prev,
-                                        [validMediaUrls[0]!]: true,
-                                      }))
-                                    }
-                                    className="w-full h-64 sm:h-80 object-cover cursor-zoom-in transition-transform duration-300 hover:scale-[1.01]"
-                                  />
-                                )}
+                            {/* Media Grid (Social-style crisp presentation with lightbox & video playback) */}
+                            {validMediaUrls.length > 0 && (
+                              <div
+                                className={`relative bg-ink/5 border-y border-ink/10 ${
+                                  validMediaUrls.length === 1
+                                    ? ''
+                                    : 'grid grid-cols-2 gap-0.5'
+                                }`}
+                              >
+                                {validMediaUrls.slice(0, 4).map((url, idx) => {
+                                  const isThreeFirst = validMediaUrls.length === 3 && idx === 0;
+                                  const extraCount = validMediaUrls.length - 4;
+                                  const isVid = isVideoMediaUrl(url);
 
-                                <div className="pointer-events-none absolute top-3.5 right-3.5 px-3 py-1 rounded-full bg-forest-dark/85 backdrop-blur-md border border-canvas/15 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-lg">
-                                  {videoBadge || isVideoMediaUrl(validMediaUrls[0]!) ? (
-                                    <>
-                                      <Play size={12} className="fill-white text-white" />
-                                      <span>Video</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Camera size={12} className="text-gold" />
-                                      <span>{post.project_type}</span>
-                                    </>
-                                  )}
-                                </div>
-
-                                {!isVideoMediaUrl(validMediaUrls[0]!) && (
-                                  <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-forest-dark/95 via-forest-dark/70 to-transparent flex flex-wrap items-end justify-between gap-2">
-                                    <div>
-                                      <div className="text-[10px] uppercase tracking-wider font-bold text-gold">
-                                        {post.project_type} • Client: {post.client_name}
+                                  if (isVid) {
+                                    return (
+                                      <div
+                                        key={`${post.id}-media-${idx}`}
+                                        className={`relative overflow-hidden bg-black ${
+                                          isThreeFirst
+                                            ? 'col-span-2 h-80'
+                                            : validMediaUrls.length === 1
+                                              ? 'w-full max-h-[480px]'
+                                              : 'h-60'
+                                        }`}
+                                      >
+                                        <video
+                                          src={url}
+                                          controls
+                                          playsInline
+                                          preload="metadata"
+                                          className="w-full h-full max-h-[480px] object-contain bg-black block"
+                                        />
+                                        <div className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md text-white text-[11px] font-semibold flex items-center gap-1.5">
+                                          <Play size={11} className="fill-white text-white" />
+                                          <span>Video</span>
+                                        </div>
                                       </div>
-                                      <div className="text-[13.5px] font-serif font-bold text-white">
-                                        {post.project_title}
-                                      </div>
-                                    </div>
-                                    {post.deliverables_summary && (
-                                      <span className="text-[11px] text-canvas/80 bg-forest/80 px-2.5 py-1 rounded-lg border border-canvas/10">
-                                        {post.deliverables_summary}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="rounded-2xl border border-gold/25 bg-forest-dark/90 p-5 flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                  <div className="text-[10.5px] uppercase tracking-wider font-bold text-gold">
-                                    {post.project_type} • Client: {post.client_name}
-                                  </div>
-                                  <div className="text-[16px] font-serif font-bold text-white mt-0.5">
-                                    {post.project_title}
-                                  </div>
-                                  {post.completed_date && (
-                                    <div className="text-[11.5px] text-canvas/60 mt-1">
-                                      {post.completed_date}
-                                    </div>
-                                  )}
-                                </div>
-                                {post.deliverables_summary && (
-                                  <span className="text-[11.5px] text-canvas/85 bg-forest px-3 py-1.5 rounded-xl border border-canvas/15">
-                                    {post.deliverables_summary}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                                    );
+                                  }
 
-                            {/* Secondary thumbnails if post has multiple images or videos */}
-                            {validMediaUrls.length > 1 && (
-                              <div className="grid grid-cols-2 gap-2.5">
-                                {validMediaUrls.slice(1).map((url, idx) =>
-                                  isVideoMediaUrl(url) ? (
-                                    <video
-                                      key={url}
-                                      src={url}
-                                      controls
-                                      playsInline
-                                      preload="metadata"
-                                      className="w-full h-40 object-cover rounded-xl border border-canvas/10 bg-black"
-                                    />
-                                  ) : (
-                                    <img
-                                      key={url}
-                                      src={url}
-                                      alt={`${post.project_title} frame ${idx + 2}`}
+                                  return (
+                                    <button
+                                      key={`${post.id}-media-${idx}`}
+                                      type="button"
                                       onClick={() =>
                                         openWallPictureLightbox(
                                           validMediaUrls,
@@ -1375,38 +1350,93 @@ export default function CommunityPage() {
                                           post.creator_name,
                                         )
                                       }
-                                      onError={() =>
-                                        setBrokenMediaUrls((prev) => ({
-                                          ...prev,
-                                          [url]: true,
-                                        }))
-                                      }
-                                      className="w-full h-36 object-cover rounded-xl border border-canvas/10 cursor-zoom-in transition-transform duration-200 hover:scale-[1.02]"
-                                    />
-                                  ),
-                                )}
+                                      className={`relative overflow-hidden bg-black/5 cursor-zoom-in group block text-left ${
+                                        isThreeFirst
+                                          ? 'col-span-2 h-80'
+                                          : validMediaUrls.length === 1
+                                            ? 'w-full max-h-[480px]'
+                                            : 'h-60'
+                                      }`}
+                                    >
+                                      <img
+                                        src={url}
+                                        alt={`${post.project_title} frame ${idx + 1}`}
+                                        onError={() =>
+                                          setBrokenMediaUrls((prev) => ({
+                                            ...prev,
+                                            [url]: true,
+                                          }))
+                                        }
+                                        className={`w-full ${
+                                          validMediaUrls.length === 1
+                                            ? 'max-h-[480px] object-cover'
+                                            : 'h-full object-cover'
+                                        } transition-transform duration-300 ease-out group-hover:scale-[1.02]`}
+                                      />
+                                      {idx === 0 && (
+                                        <div className="pointer-events-none absolute top-3 right-3 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[11.5px] font-semibold flex items-center gap-1.5 shadow-sm">
+                                          {videoBadge ? (
+                                            <>
+                                              <Play size={11} className="fill-white text-white" />
+                                              <span>Film</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Camera size={12} className="text-gold" />
+                                              <span>{post.project_type}</span>
+                                            </>
+                                          )}
+                                        </div>
+                                      )}
+                                      {idx === 3 && extraCount > 0 && (
+                                        <div className="absolute inset-0 bg-black/55 backdrop-blur-[1px] flex items-center justify-center text-white text-[28px] font-bold">
+                                          +{extraCount}
+                                        </div>
+                                      )}
+                                    </button>
+                                  );
+                                })}
                               </div>
                             )}
 
-                            {/* Engagement Bar */}
-                            <div className="pt-1 flex items-center justify-between gap-3 border-t border-canvas/10">
-                              <div className="flex items-center gap-5">
-                                <button
-                                  type="button"
-                                  onClick={() => void handleLikePost(post)}
-                                  className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-canvas/90 hover:text-gold transition-colors cursor-pointer"
-                                >
-                                  <Heart
-                                    size={19}
-                                    className={
-                                      post.liked_by_me
-                                        ? 'fill-danger text-danger scale-110 transition-transform'
-                                        : 'text-canvas/80'
-                                    }
-                                  />
-                                  <span>{post.likes_count}</span>
-                                </button>
+                            {/* Verified Project Summary Strip (Matches Screenshot 2) */}
+                            <div className="mx-5 sm:mx-6 mt-3.5 p-3.5 rounded-xl bg-[#F0F2F5] border border-ink/5 flex flex-wrap items-center justify-between gap-2.5">
+                              <div className="min-w-0">
+                                <div className="text-[10.5px] uppercase tracking-wider font-bold text-forest">
+                                  {post.project_type} • Client: {post.client_name}
+                                </div>
+                                <div className="text-[15px] font-bold text-ink mt-0.5 truncate">
+                                  {post.project_title}
+                                </div>
+                                {post.completed_date && (
+                                  <div className="text-[11.5px] text-ink/55 mt-0.5">
+                                    {post.completed_date}
+                                  </div>
+                                )}
+                              </div>
+                              {post.deliverables_summary && (
+                                <span className="text-[12px] font-semibold text-ink/75 bg-white px-3 py-1.5 rounded-lg border border-ink/10 shrink-0">
+                                  {post.deliverables_summary}
+                                </span>
+                              )}
+                            </div>
 
+                            {/* Likes & Comments Counter Row */}
+                            <div className="px-5 sm:px-6 py-2.5 flex items-center justify-between text-[13px] text-ink/60 border-b border-ink/10">
+                              <div className="inline-flex items-center gap-2">
+                                <span className="w-5 h-5 rounded-full bg-danger text-white flex items-center justify-center shadow-xs">
+                                  <Heart size={11} className="fill-white" />
+                                </span>
+                                <span className="font-semibold text-ink/75">
+                                  {post.likes_count}
+                                </span>
+                                {isAutoFollowed && !isOwnPost && (
+                                  <span className="text-[11.5px] font-semibold text-gold-deep">
+                                    • Following
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-3">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1415,126 +1445,151 @@ export default function CommunityPage() {
                                       [post.id]: !prev[post.id],
                                     }))
                                   }
-                                  className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-canvas/90 hover:text-gold transition-colors cursor-pointer"
+                                  className="hover:underline cursor-pointer"
                                 >
-                                  <MessageCircle size={19} className="text-canvas/80" />
-                                  <span>{post.comments.length}</span>
+                                  {post.comments.length}{' '}
+                                  {post.comments.length === 1 ? 'comment' : 'comments'}
                                 </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleSharePostLink(post)}
-                                  className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-canvas/90 hover:text-gold transition-colors cursor-pointer"
-                                >
-                                  <Share2 size={18} className="text-canvas/80" />
-                                  <span>{shareCount}</span>
-                                </button>
+                                {shareCount > 0 && (
+                                  <span>
+                                    {shareCount} {shareCount === 1 ? 'share' : 'shares'}
+                                  </span>
+                                )}
                               </div>
-
-                              {!isOwnPost && (
-                                <div className="flex items-center gap-3">
-                                  <div className="h-4 w-px bg-canvas/15" />
-                                  {isAutoFollowed ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => setCollabTargetPost(post)}
-                                      title="Auto-followed on first like • Click to propose collaboration"
-                                      className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-gold hover:text-gold-tint cursor-pointer"
-                                    >
-                                      <Users size={15} className="text-gold" />
-                                      <span>Following</span>
-                                      <ChevronDown size={13} />
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => setCollabTargetPost(post)}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/20 border border-gold/40 text-[12px] font-bold text-gold hover:bg-gold hover:text-ink transition-colors cursor-pointer"
-                                    >
-                                      <Handshake size={14} />
-                                      <span>Collaborate</span>
-                                    </button>
-                                  )}
-                                </div>
-                              )}
                             </div>
 
-                            {/* Expandable Comments Thread */}
-                            {isCommentsOpen && post.comments.length > 0 && (
-                              <div className="space-y-2.5 pt-1">
-                                {post.comments.map((cm) => {
-                                  const commenterProfileUrl = cm.author_id
-                                    ? getCreatorProfilePath(cm.author_id)
-                                    : null;
-                                  return (
-                                    <div
-                                      key={cm.id}
-                                      className="p-3 rounded-2xl bg-forest-dark/90 border border-canvas/10 flex items-start gap-3"
-                                    >
-                                      {commenterProfileUrl ? (
-                                        <Link
-                                          to={commenterProfileUrl}
-                                          title={`View ${cm.author_name}'s profile`}
-                                          className="shrink-0 hover:opacity-90 transition-opacity cursor-pointer"
-                                        >
-                                          <AvatarCircle
-                                            src={cm.author_avatar}
-                                            name={cm.author_name}
-                                            sizeClass="w-8 h-8"
-                                            textClass="text-[11px]"
-                                          />
-                                        </Link>
-                                      ) : (
-                                        <AvatarCircle
-                                          src={cm.author_avatar}
-                                          name={cm.author_name}
-                                          sizeClass="w-8 h-8"
-                                          textClass="text-[11px]"
-                                        />
-                                      )}
-                                      <div className="min-w-0 flex-1">
-                                        <div className="flex items-center justify-between gap-2">
-                                          <div className="flex items-center gap-2">
-                                            {commenterProfileUrl ? (
-                                              <Link
-                                                to={commenterProfileUrl}
-                                                className="text-[12.5px] font-semibold text-white hover:text-gold hover:underline transition-colors cursor-pointer"
-                                              >
-                                                {cm.author_name}
-                                              </Link>
-                                            ) : (
-                                              <span className="text-[12.5px] font-semibold text-white">
-                                                {cm.author_name}
-                                              </span>
-                                            )}
-                                            <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase">
-                                              {cm.author_role}
-                                            </span>
-                                          </div>
-                                          <span className="text-[10.5px] text-canvas/45">
-                                            {formatRelativeTime(cm.created_at_iso, cm.created_at)}
-                                          </span>
-                                        </div>
-                                        <p className="text-[12.5px] text-canvas/80 mt-1">{cm.text}</p>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
+                            {/* Facebook-style 3-Button Interactive Action Bar */}
+                            <div className="px-3 sm:px-4 py-1.5 grid grid-cols-3 gap-1 border-b border-ink/10">
+                              <motion.button
+                                whileTap={{ scale: 0.94 }}
+                                type="button"
+                                onClick={() => void handleLikePost(post)}
+                                className={`py-2 rounded-xl inline-flex items-center justify-center gap-2 text-[13.5px] font-semibold transition-colors cursor-pointer ${
+                                  post.liked_by_me
+                                    ? 'text-danger bg-danger/5 hover:bg-danger/10'
+                                    : 'text-ink/70 hover:bg-[#F0F2F5] hover:text-ink'
+                                }`}
+                              >
+                                <Heart
+                                  size={18}
+                                  className={
+                                    post.liked_by_me ? 'fill-danger text-danger' : undefined
+                                  }
+                                />
+                                <span>{post.liked_by_me ? 'Liked' : 'Like'}</span>
+                              </motion.button>
 
-                            {/* Inline Comment Input Bar */}
+                              <motion.button
+                                whileTap={{ scale: 0.94 }}
+                                type="button"
+                                onClick={() =>
+                                  setExpandedComments((prev) => ({
+                                    ...prev,
+                                    [post.id]: !prev[post.id],
+                                  }))
+                                }
+                                className="py-2 rounded-xl inline-flex items-center justify-center gap-2 text-[13.5px] font-semibold text-ink/70 hover:bg-[#F0F2F5] hover:text-ink transition-colors cursor-pointer"
+                              >
+                                <MessageCircle size={18} />
+                                <span>Comment</span>
+                              </motion.button>
+
+                              <motion.button
+                                whileTap={{ scale: 0.94 }}
+                                type="button"
+                                onClick={() => handleSharePostLink(post)}
+                                className="py-2 rounded-xl inline-flex items-center justify-center gap-2 text-[13.5px] font-semibold text-ink/70 hover:bg-[#F0F2F5] hover:text-ink transition-colors cursor-pointer"
+                              >
+                                <Share2 size={17} />
+                                <span>Share</span>
+                              </motion.button>
+                            </div>
+
+                            {/* Animated Expandable Comments Thread */}
+                            <AnimatePresence initial={false}>
+                              {isCommentsOpen && post.comments.length > 0 && (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: 'auto' }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  transition={{ duration: 0.22, ease: 'easeOut' }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="px-5 sm:px-6 pt-3.5 pb-1 space-y-3">
+                                    {post.comments.map((cm) => {
+                                      const commenterProfileUrl = cm.author_id
+                                        ? getCreatorProfilePath(cm.author_id)
+                                        : null;
+                                      return (
+                                        <div key={cm.id} className="flex items-start gap-2.5">
+                                          {commenterProfileUrl ? (
+                                            <Link
+                                              to={commenterProfileUrl}
+                                              title={`View ${cm.author_name}'s profile`}
+                                              className="shrink-0 hover:opacity-90 transition-opacity cursor-pointer"
+                                            >
+                                              <AvatarCircle
+                                                src={cm.author_avatar}
+                                                name={cm.author_name}
+                                                sizeClass="w-8 h-8"
+                                                textClass="text-[11px]"
+                                              />
+                                            </Link>
+                                          ) : (
+                                            <AvatarCircle
+                                              src={cm.author_avatar}
+                                              name={cm.author_name}
+                                              sizeClass="w-8 h-8"
+                                              textClass="text-[11px]"
+                                            />
+                                          )}
+                                          <div className="min-w-0 flex-1">
+                                            <div className="inline-block max-w-full px-3.5 py-2 rounded-2xl bg-[#F0F2F5]">
+                                              <div className="flex items-center gap-1.5 flex-wrap">
+                                                {commenterProfileUrl ? (
+                                                  <Link
+                                                    to={commenterProfileUrl}
+                                                    className="text-[13px] font-bold text-ink hover:text-[#1877F2] hover:underline transition-colors cursor-pointer"
+                                                  >
+                                                    {cm.author_name}
+                                                  </Link>
+                                                ) : (
+                                                  <span className="text-[13px] font-bold text-ink">
+                                                    {cm.author_name}
+                                                  </span>
+                                                )}
+                                                <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold-deep text-[9.5px] font-bold uppercase">
+                                                  {cm.author_role}
+                                                </span>
+                                              </div>
+                                              <p className="text-[13.5px] text-ink/85 mt-0.5 leading-snug">
+                                                {cm.text}
+                                              </p>
+                                            </div>
+                                            <div className="text-[11px] text-ink/50 mt-1 ml-2">
+                                              {formatRelativeTime(cm.created_at_iso, cm.created_at)}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+
+                            {/* Inline Pill Comment Composer (Matches Screenshot 2) */}
                             <form
                               onSubmit={(e) => void handleAddComment(post.id, e)}
-                              className="flex items-center gap-3 pt-1"
+                              className="px-5 sm:px-6 py-3.5 flex items-center gap-2.5"
                             >
                               <AvatarCircle
                                 src={user?.avatar_url}
                                 name={user?.full_name || user?.email || 'Member'}
                                 sizeClass="w-9 h-9"
-                                textClass="text-[13px]"
+                                textClass="text-[12px]"
                               />
-                              <div className="flex-1 flex items-center bg-forest-dark/95 border border-canvas/15 focus-within:border-gold rounded-full px-4 py-2">
+                              <div className="flex-1 flex items-center bg-[#F0F2F5] border border-transparent focus-within:border-gold focus-within:bg-white rounded-full px-4 py-2 transition-all">
                                 <input
                                   type="text"
                                   value={commentInputs[post.id] ?? ''}
@@ -1544,8 +1599,8 @@ export default function CommunityPage() {
                                       [post.id]: e.target.value,
                                     }))
                                   }
-                                  placeholder="Add a comment..."
-                                  className="flex-1 bg-transparent text-[13px] text-white placeholder:text-canvas/45 outline-none"
+                                  placeholder={`Write a comment as ${user?.full_name || 'Member'}...`}
+                                  className="flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-ink/45 outline-none"
                                 />
                                 <button
                                   type="button"
@@ -1556,27 +1611,203 @@ export default function CommunityPage() {
                                     }))
                                   }
                                   title="Add reaction"
-                                  className="text-canvas/55 hover:text-gold mr-2.5 cursor-pointer"
+                                  className="text-ink/50 hover:text-gold-deep mr-2.5 transition-colors cursor-pointer"
                                 >
                                   <Smile size={17} />
                                 </button>
                                 <button
                                   type="submit"
                                   title="Send comment"
-                                  className="text-gold hover:text-gold-tint cursor-pointer"
+                                  className="text-[#1877F2] hover:opacity-80 transition-opacity cursor-pointer"
                                 >
                                   <Send size={16} />
                                 </button>
                               </div>
                             </form>
-                          </article>
+                          </motion.article>
                         );
                       })
                     )}
-                  </div>
+                  </section>
+
+                  {/* RIGHT STICKY DISCOVERY SIDEBAR (4 cols on xl — Eliminates Empty Side Margins) */}
+                  <aside className="hidden xl:block xl:col-span-4 space-y-5 sticky top-4">
+                    {/* Active Creators Directory Card */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.32, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+                      className="bg-white rounded-2xl border border-ink/10 p-5 shadow-sm space-y-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="inline-flex items-center gap-2">
+                          <MapPin size={16} className="text-gold-deep" />
+                          <h2 className="text-[17px] font-bold text-ink">Active Creators</h2>
+                        </div>
+                        {activeCreators.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllCreatorsModal(true)}
+                            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1877F2] hover:underline cursor-pointer"
+                          >
+                            <span>See all</span>
+                            <ArrowRight size={13} />
+                          </button>
+                        )}
+                      </div>
+
+                      {activeCreators.length === 0 ? (
+                        <p className="text-[13px] text-ink/55 leading-relaxed">
+                          Verified studios appear here as soon as they publish completed jobs to
+                          the Community Wall.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {activeCreators.slice(0, 6).map((creator) => {
+                            const isSelected = selectedCreatorFilter === creator.id;
+                            return (
+                              <div
+                                key={creator.id}
+                                className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border transition-all ${
+                                  isSelected
+                                    ? 'bg-gold/10 border-gold/40'
+                                    : 'bg-canvas/50 border-transparent hover:bg-[#F0F2F5] hover:border-ink/10'
+                                }`}
+                              >
+                                <Link
+                                  to={getCreatorProfilePath(creator.id)}
+                                  className="flex items-center gap-3 min-w-0 flex-1 group"
+                                >
+                                  <div className="relative shrink-0">
+                                    <AvatarCircle
+                                      src={creator.avatar}
+                                      name={creator.name}
+                                      sizeClass="w-11 h-11"
+                                      textClass="text-[13.5px]"
+                                    />
+                                    <span
+                                      title="Verified Cabmora Creator"
+                                      className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-[14px] font-bold text-ink group-hover:text-[#1877F2] group-hover:underline truncate">
+                                      {creator.name}
+                                    </div>
+                                    <div className="text-[12px] text-ink/55 truncate">
+                                      {creator.location} • {creator.completedJobsCount}{' '}
+                                      {creator.completedJobsCount === 1 ? 'job' : 'jobs'}
+                                    </div>
+                                  </div>
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedCreatorFilter((prev) =>
+                                      prev === creator.id ? null : creator.id,
+                                    )
+                                  }
+                                  className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold shrink-0 transition-colors cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-gold text-ink'
+                                      : 'bg-white border border-ink/10 text-ink/75 hover:border-gold hover:text-ink'
+                                  }`}
+                                >
+                                  {isSelected ? 'Filtered' : 'Filter'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </motion.div>
+
+                    {/* Studio Network Pulse Card */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.34, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                      className="bg-white rounded-2xl border border-ink/10 p-5 shadow-sm space-y-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-[17px] font-bold text-ink">Community Pulse</h2>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                          Live
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="p-3.5 rounded-xl bg-[#F0F2F5]">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-ink/55">
+                            Showcases
+                          </div>
+                          <div className="text-[22px] font-bold text-ink mt-0.5">
+                            {feed.posts.filter((p) => !p.is_archived).length}
+                          </div>
+                        </div>
+                        <div className="p-3.5 rounded-xl bg-[#F0F2F5]">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-ink/55">
+                            Creators
+                          </div>
+                          <div className="text-[22px] font-bold text-ink mt-0.5">
+                            {activeCreators.length}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsFollowersModalOpen(true)}
+                          className="p-3.5 rounded-xl bg-[#F0F2F5] hover:bg-[#E4E6EB] text-left transition-colors cursor-pointer"
+                        >
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-ink/55">
+                            Followers
+                          </div>
+                          <div className="text-[22px] font-bold text-ink mt-0.5">
+                            {feed.followers.length}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsNotificationsModalOpen(true)}
+                          className="p-3.5 rounded-xl bg-[#F0F2F5] hover:bg-[#E4E6EB] text-left transition-colors cursor-pointer"
+                        >
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-ink/55">
+                            Collabs
+                          </div>
+                          <div className="text-[22px] font-bold text-ink mt-0.5">
+                            {feed.collaborations.length}
+                          </div>
+                        </button>
+                      </div>
+
+                      <div className="space-y-2 pt-1">
+                        {!isClientViewer && (
+                          <button
+                            type="button"
+                            onClick={() => setIsShareModalOpen(true)}
+                            className="w-full py-2.5 rounded-xl bg-forest hover:bg-forest-dark text-white text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+                          >
+                            <Plus size={15} className="text-gold" />
+                            <span>Share Completed Job</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsNotificationsModalOpen(true)}
+                          className="w-full py-2.5 rounded-xl bg-[#F0F2F5] hover:bg-[#E4E6EB] text-ink text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Handshake size={15} className="text-gold-deep" />
+                          <span>
+                            Collaboration Desk
+                            {pendingCollaborationsCount > 0
+                              ? ` (${pendingCollaborationsCount} pending)`
+                              : ''}
+                          </span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  </aside>
                 </div>
               </div>
-            </div>
             )}
           </main>
 
@@ -1589,12 +1820,12 @@ export default function CommunityPage() {
               title={`Studio Collaboration Desk • Collaboration Requests (${feed.collaborations.length})`}
             >
               <div className="space-y-4">
-                <div className="p-3.5 rounded-2xl bg-forest text-canvas border border-gold/30 flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-2xl bg-[#F0F2F5] border border-ink/10 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                    <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold-deep font-bold flex items-center gap-1.5">
                       <Handshake size={13} /> Incoming & Active Requests
                     </div>
-                    <p className="text-[12px] text-canvas/75 mt-0.5">
+                    <p className="text-[12.5px] text-ink/70 mt-0.5">
                       Accept or decline collaboration & booking proposals from creators and clients.
                     </p>
                   </div>
@@ -1604,7 +1835,7 @@ export default function CommunityPage() {
                       setIsNotificationsModalOpen(false);
                       setIsFollowersModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-forest-light border border-gold/30 text-gold text-[11.5px] font-semibold hover:bg-gold hover:text-ink transition-colors shrink-0 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-white border border-ink/15 text-ink text-[11.5px] font-semibold hover:border-gold transition-colors shrink-0 cursor-pointer"
                   >
                     Followers ({feed.followers.length})
                   </button>
@@ -1619,7 +1850,7 @@ export default function CommunityPage() {
                     {feed.collaborations.map((col) => (
                       <div
                         key={col.id}
-                        className="p-4 rounded-2xl border border-gold/25 bg-forest-dark text-canvas space-y-3 shadow-md"
+                        className="p-4 rounded-2xl border border-ink/10 bg-white space-y-3 shadow-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1630,39 +1861,39 @@ export default function CommunityPage() {
                             />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-[13.5px] text-white truncate">
+                                <span className="font-bold text-[13.5px] text-ink truncate">
                                   {col.requester_name}
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9px] font-bold uppercase">
+                                <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold-deep text-[9px] font-bold uppercase">
                                   {col.requester_role}
                                 </span>
                               </div>
-                              <div className="text-[11.5px] text-gold font-medium truncate">
+                              <div className="text-[12px] text-gold-deep font-semibold truncate">
                                 {col.proposed_role}
                               </div>
                             </div>
                           </div>
-                          <span className="text-[10.5px] text-canvas/50 shrink-0">
+                          <span className="text-[11px] text-ink/50 shrink-0">
                             {col.created_at}
                           </span>
                         </div>
 
-                        <div className="text-[12px] text-canvas/85 bg-forest p-3 rounded-xl border border-canvas/10">
-                          <div className="font-semibold text-white">{col.project_title}</div>
-                          <div className="text-[11px] text-gold/90 mt-0.5">
+                        <div className="text-[12.5px] text-ink/80 bg-[#F0F2F5] p-3 rounded-xl border border-ink/5">
+                          <div className="font-bold text-ink">{col.project_title}</div>
+                          <div className="text-[11.5px] text-gold-deep font-semibold mt-0.5">
                             {col.proposed_date} • {col.budget_or_split}
                           </div>
-                          <p className="mt-1.5 text-canvas/75 leading-relaxed">{col.message}</p>
+                          <p className="mt-1.5 text-ink/75 leading-relaxed">{col.message}</p>
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span
                             className={`text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
                               col.status === 'accepted'
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : col.status === 'declined'
-                                  ? 'bg-danger/20 text-danger border border-danger/30'
-                                  : 'bg-gold/20 text-gold border border-gold/30'
+                                  ? 'bg-red-50 text-red-700 border border-red-200'
+                                  : 'bg-amber-50 text-amber-800 border border-amber-200'
                             }`}
                           >
                             {col.status}
@@ -1673,15 +1904,15 @@ export default function CommunityPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleRespondCollaboration(col.id, 'accept')}
-                                className="px-3.5 py-1.5 rounded-xl bg-gold text-ink hover:bg-gold-dark text-[11.5px] font-bold flex items-center gap-1 cursor-pointer"
+                                className="px-3.5 py-1.5 rounded-xl bg-forest text-white hover:bg-forest-dark text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
                               >
-                                <Check size={13} />
+                                <Check size={13} className="text-gold" />
                                 <span>Accept</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => void handleRespondCollaboration(col.id, 'decline')}
-                                className="px-3.5 py-1.5 rounded-xl border border-danger/40 text-danger hover:bg-danger/15 text-[11.5px] font-semibold flex items-center gap-1 cursor-pointer"
+                                className="px-3.5 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
                               >
                                 <X size={13} />
                                 <span>Decline</span>
@@ -1720,23 +1951,23 @@ export default function CommunityPage() {
                     {feed.followers.map((fol) => (
                       <div
                         key={fol.id}
-                        className="p-3.5 rounded-2xl bg-forest text-canvas border border-gold/25 flex items-center justify-between gap-3"
+                        className="p-3.5 rounded-2xl bg-white border border-ink/10 flex items-center justify-between gap-3 shadow-xs"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <AvatarCircle src={fol.avatar} name={fol.name} sizeClass="w-10 h-10" />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[13.5px] font-semibold text-white truncate">
+                              <span className="text-[13.5px] font-bold text-ink truncate">
                                 {fol.name}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase">
+                              <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-gold-deep text-[9.5px] font-bold uppercase">
                                 {fol.role}
                               </span>
                             </div>
-                            <div className="text-[11.5px] text-canvas/70 truncate">
+                            <div className="text-[12px] text-ink/65 truncate">
                               {fol.specialization}
                             </div>
-                            <div className="text-[10.5px] text-gold mt-0.5">
+                            <div className="text-[11px] text-gold-deep font-medium mt-0.5">
                               Followed {formatRelativeTime(fol.followed_at_iso, fol.followed_at)}
                               {fol.auto_followed_via_like ? ' • Auto-followed on first like' : ''}
                             </div>
