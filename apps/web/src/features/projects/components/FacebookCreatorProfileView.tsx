@@ -33,7 +33,12 @@ import type {
   CommunityCreatorProfileDto,
   CommunityPostDto,
 } from '@cabmora/api-client';
-import { formatRelativeTime, isVideoMediaUrl } from '@/shared/community/communityUtils';
+import {
+  canonicalMediaKey,
+  formatRelativeTime,
+  isVideoMediaUrl,
+  stripMediaFragment,
+} from '@/shared/community/communityUtils';
 import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 
 type ProfileTab = 'posts' | 'about' | 'photos' | 'portfolio' | 'followers';
@@ -676,7 +681,7 @@ export function FacebookCreatorProfileView({
                       {isVideoMediaUrl(url) ? (
                         <>
                           <video
-                            src={url}
+                            src={stripMediaFragment(url)}
                             muted
                             playsInline
                             preload="metadata"
@@ -688,8 +693,9 @@ export function FacebookCreatorProfileView({
                         </>
                       ) : (
                         <img
-                          src={url}
+                          src={stripMediaFragment(url)}
                           alt={`${displayName} photo ${idx + 1}`}
+                          loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                         />
                       )}
@@ -889,37 +895,40 @@ export function FacebookCreatorProfileView({
                           const isThreeFirst = post.media_urls.length === 3 && idx === 0;
                           const extraCount = post.media_urls.length - 4;
                           const isVid = isVideoMediaUrl(url);
+                          const cleanSrc = stripMediaFragment(url);
+                          const itemKey = canonicalMediaKey(url) || `${post.id}-media-${idx}`;
                           return isVid ? (
                             <div
-                              key={`${post.id}-media-${idx}`}
-                              className={`relative overflow-hidden bg-black ${
+                              key={itemKey}
+                              className={`relative overflow-hidden bg-black flex items-center justify-center ${
                                 isThreeFirst
                                   ? 'col-span-2 h-72'
                                   : post.media_urls.length === 1
-                                    ? 'w-full max-h-[460px]'
+                                    ? 'w-full min-h-[260px] max-h-[480px]'
                                     : 'h-56'
                               }`}
                             >
                               <video
-                                src={url}
+                                src={cleanSrc}
                                 controls
                                 playsInline
                                 preload="metadata"
-                                className="w-full h-full object-contain bg-black"
+                                className="w-full h-full min-h-[240px] max-h-[480px] object-contain bg-black block"
                               />
                             </div>
                           ) : (
                             <button
-                              key={`${post.id}-media-${idx}`}
+                              key={itemKey}
                               type="button"
                               onClick={() => openLightbox(post.media_urls, idx)}
                               className={`relative overflow-hidden bg-black/5 cursor-pointer group ${
-                                isThreeFirst ? 'col-span-2 h-72' : post.media_urls.length === 1 ? 'w-full max-h-[460px]' : 'h-56'
+                                isThreeFirst ? 'col-span-2 h-72' : post.media_urls.length === 1 ? 'w-full max-h-[480px]' : 'h-56'
                               }`}
                             >
                               <img
-                                src={url}
+                                src={cleanSrc}
                                 alt={`${post.project_title} photo ${idx + 1}`}
+                                loading="lazy"
                                 className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                               />
                               {idx === 3 && extraCount > 0 && (
@@ -1303,7 +1312,7 @@ export function FacebookCreatorProfileView({
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
               {profile.photos.map((url, idx) => (
                 <button
-                  key={`${url}-${idx}`}
+                  key={`${canonicalMediaKey(url)}-${idx}`}
                   type="button"
                   onClick={() => openLightbox(profile.photos, idx)}
                   className="relative aspect-square rounded-xl overflow-hidden bg-ink/5 group cursor-pointer border border-ink/10"
@@ -1311,7 +1320,7 @@ export function FacebookCreatorProfileView({
                   {isVideoMediaUrl(url) ? (
                     <>
                       <video
-                        src={url}
+                        src={stripMediaFragment(url)}
                         muted
                         playsInline
                         preload="metadata"
@@ -1323,8 +1332,9 @@ export function FacebookCreatorProfileView({
                     </>
                   ) : (
                     <img
-                      src={url}
+                      src={stripMediaFragment(url)}
                       alt={`${displayName} gallery photo ${idx + 1}`}
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                     />
                   )}
@@ -1517,7 +1527,7 @@ export function FacebookCreatorProfileView({
 
           {isVideoMediaUrl(lightboxPhotos[lightboxIndex] ?? '') ? (
             <video
-              src={lightboxPhotos[lightboxIndex]}
+              src={stripMediaFragment(lightboxPhotos[lightboxIndex] ?? '')}
               controls
               autoPlay
               playsInline
@@ -1526,7 +1536,7 @@ export function FacebookCreatorProfileView({
             />
           ) : (
             <img
-              src={lightboxPhotos[lightboxIndex]}
+              src={stripMediaFragment(lightboxPhotos[lightboxIndex] ?? '')}
               alt="Creator showcase photo"
               onClick={(e) => e.stopPropagation()}
               className="max-h-[86vh] max-w-[92vw] rounded-xl object-contain shadow-2xl"

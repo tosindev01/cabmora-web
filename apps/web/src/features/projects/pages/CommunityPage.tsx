@@ -47,7 +47,13 @@ import {
 } from '@cabmora/api-client';
 import { INITIAL_COMMUNITY_FEED } from '@/shared/collaboration/studioWorkspaceStore';
 import { FacebookCreatorProfileView } from '../components/FacebookCreatorProfileView';
-import { formatRelativeTime, isVideoMediaUrl } from '@/shared/community/communityUtils';
+import {
+  canonicalMediaKey,
+  formatRelativeTime,
+  isVideoMediaUrl,
+  mergeFeedPreservingMediaUrls,
+  stripMediaFragment,
+} from '@/shared/community/communityUtils';
 import { SubscriptionPlanBadgeIcon } from '@/shared/subscription/SubscriptionPlanBadgeIcon';
 
 interface ActiveCreatorProfile {
@@ -157,6 +163,8 @@ export default function CommunityPage() {
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
   const [brokenMediaUrls, setBrokenMediaUrls] = useState<Record<string, boolean>>({});
+  const [failedVideos, setFailedVideos] = useState<Record<string, number>>({});
+  const activePlayingVideosRef = useRef(0);
   const [submitting, setSubmitting] = useState(false);
 
   // Facebook-style Creator Profile View state (supports both /community/creators/:creatorId and ?creator=<id>)
@@ -207,7 +215,7 @@ export default function CommunityPage() {
   const lightboxTouchStartX = useRef<number | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setTimeTick((t) => t + 1), 30000);
+    const id = window.setInterval(() => setTimeTick((t) => t + 1), 60000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -287,12 +295,16 @@ export default function CommunityPage() {
     }
 
     let active = true;
-    const syncFromServer = () => {
+    const syncFromServer = (isBackgroundPoll = false) => {
+      if (isBackgroundPoll) {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (activePlayingVideosRef.current > 0) return;
+      }
       collaborationApi
         .getCommunityFeed()
         .then((serverFeed) => {
           if (active) {
-            setFeed(serverFeed);
+            setFeed((prev) => mergeFeedPreservingMediaUrls(prev, serverFeed));
             setLoadingFeed(false);
           }
         })
@@ -300,8 +312,8 @@ export default function CommunityPage() {
           if (active) setLoadingFeed(false);
         });
     };
-    syncFromServer();
-    const pollTimer = window.setInterval(syncFromServer, 5000);
+    syncFromServer(false);
+    const pollTimer = window.setInterval(() => syncFromServer(true), 30000);
     return () => {
       active = false;
       window.clearInterval(pollTimer);
@@ -380,7 +392,7 @@ export default function CommunityPage() {
         location: editLocation.trim(),
         deliverables_summary: editDeliverables.trim(),
       });
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       setEditingPost(null);
       if (selectedProfileCreatorId) {
         void loadCreatorProfile(selectedProfileCreatorId);
@@ -398,7 +410,7 @@ export default function CommunityPage() {
     const nextArchived = !Boolean(post.is_archived);
     try {
       const updated = await collaborationApi.archiveCommunityPost(post.id, nextArchived);
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       if (selectedProfileCreatorId) {
         void loadCreatorProfile(selectedProfileCreatorId);
       }
@@ -419,7 +431,7 @@ export default function CommunityPage() {
     }
     try {
       const updated = await collaborationApi.deleteCommunityPost(post.id);
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       if (selectedProfileCreatorId) {
         void loadCreatorProfile(selectedProfileCreatorId);
       }
@@ -493,7 +505,7 @@ export default function CommunityPage() {
       setActiveCreatorProfile(updatedProfile);
       // Keep main feed follow state in sync
       const refreshedFeed = await collaborationApi.getCommunityFeed();
-      setFeed(refreshedFeed);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, refreshedFeed));
       showToast(
         updatedProfile.followed_by_me
           ? `You are now following ${updatedProfile.studio_name || updatedProfile.name}.`
@@ -519,7 +531,7 @@ export default function CommunityPage() {
     const willLike = !post.liked_by_me;
     try {
       const updated = await collaborationApi.toggleLikeCommunityPost(post.id);
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       if (selectedProfileCreatorId) {
         const refreshedProfile = await collaborationApi.getCommunityCreatorProfile(
           selectedProfileCreatorId,
@@ -555,7 +567,7 @@ export default function CommunityPage() {
         text: cleaned,
         author_role: isClientViewer ? 'client' : 'creator',
       });
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       if (selectedProfileCreatorId) {
         const refreshedProfile = await collaborationApi.getCommunityCreatorProfile(
           selectedProfileCreatorId,
@@ -621,7 +633,7 @@ export default function CommunityPage() {
           `Completed and delivered "${proj.title}"${proj.location ? ` in ${proj.location}` : ''}. Open to collaborating with creators and clients on upcoming shoots!`,
         media_urls: shareAttachments.map((a) => a.storage_ref),
       });
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       setShareCaption('');
       setShareAttachments([]);
       setIsShareModalOpen(false);
@@ -651,7 +663,7 @@ export default function CommunityPage() {
           `Interested in collaborating after seeing "${collabTargetPost.project_title}".`,
         requester_role: isClientViewer ? 'client' : 'creator',
       });
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       const targetName = collabTargetPost.creator_name;
       setCollabTargetPost(null);
       setProposedRole('');
@@ -669,7 +681,7 @@ export default function CommunityPage() {
   const handleRespondCollaboration = async (collabId: string, action: 'accept' | 'decline') => {
     try {
       const updated = await collaborationApi.respondCommunityCollaboration(collabId, action);
-      setFeed(updated);
+      setFeed((prev) => mergeFeedPreservingMediaUrls(prev, updated));
       showToast(
         action === 'accept'
           ? 'Collaboration accepted! Added to your active studio collaborations.'
@@ -1104,7 +1116,7 @@ export default function CommunityPage() {
                         const videoBadge = isVideoPost(post);
                         const shareCount = shareCounts[post.id] ?? 0;
                         const validMediaUrls = post.media_urls.filter(
-                          (u) => Boolean(u) && !brokenMediaUrls[u],
+                          (u) => Boolean(u) && !brokenMediaUrls[canonicalMediaKey(u)],
                         );
                         const creatorProfileUrl = getCreatorProfilePath(post.creator_id);
                         const isOwnPost = Boolean(user && post.creator_id === user.id);
@@ -1310,26 +1322,72 @@ export default function CommunityPage() {
                                   const isThreeFirst = validMediaUrls.length === 3 && idx === 0;
                                   const extraCount = validMediaUrls.length - 4;
                                   const isVid = isVideoMediaUrl(url);
+                                  const cleanSrc = stripMediaFragment(url);
+                                  const mediaKey = canonicalMediaKey(url) || `${post.id}-media-${idx}`;
+                                  const videoRetryCount = failedVideos[mediaKey] ?? 0;
 
                                   if (isVid) {
                                     return (
                                       <div
-                                        key={`${post.id}-media-${idx}`}
-                                        className={`relative overflow-hidden bg-black ${
+                                        key={mediaKey}
+                                        className={`relative overflow-hidden bg-black flex items-center justify-center ${
                                           isThreeFirst
                                             ? 'col-span-2 h-80'
                                             : validMediaUrls.length === 1
-                                              ? 'w-full max-h-[480px]'
+                                              ? 'w-full min-h-[260px] max-h-[520px]'
                                               : 'h-60'
                                         }`}
                                       >
-                                        <video
-                                          src={url}
-                                          controls
-                                          playsInline
-                                          preload="metadata"
-                                          className="w-full h-full max-h-[480px] object-contain bg-black block"
-                                        />
+                                        {videoRetryCount < 0 ? (
+                                          <div className="p-6 text-center text-white/80 space-y-2">
+                                            <Play size={28} className="mx-auto text-gold" />
+                                            <p className="text-[13px] font-semibold">
+                                              Video temporarily unavailable
+                                            </p>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setFailedVideos((prev) => ({
+                                                  ...prev,
+                                                  [mediaKey]: Math.abs(prev[mediaKey] ?? 0) + 1,
+                                                }))
+                                              }
+                                              className="px-3.5 py-1.5 rounded-lg bg-gold text-ink text-[12px] font-bold cursor-pointer hover:bg-gold-dark transition-colors"
+                                            >
+                                              Retry Playback
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <video
+                                            key={`${mediaKey}-v${videoRetryCount}`}
+                                            src={cleanSrc}
+                                            controls
+                                            playsInline
+                                            preload="metadata"
+                                            onPlay={() => {
+                                              activePlayingVideosRef.current += 1;
+                                            }}
+                                            onPause={() => {
+                                              activePlayingVideosRef.current = Math.max(
+                                                0,
+                                                activePlayingVideosRef.current - 1,
+                                              );
+                                            }}
+                                            onEnded={() => {
+                                              activePlayingVideosRef.current = Math.max(
+                                                0,
+                                                activePlayingVideosRef.current - 1,
+                                              );
+                                            }}
+                                            onError={() =>
+                                              setFailedVideos((prev) => ({
+                                                ...prev,
+                                                [mediaKey]: -(Math.abs(prev[mediaKey] ?? 0) + 1),
+                                              }))
+                                            }
+                                            className="w-full h-full min-h-[240px] max-h-[520px] object-contain bg-black block"
+                                          />
+                                        )}
                                         <div className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md text-white text-[11px] font-semibold flex items-center gap-1.5">
                                           <Play size={11} className="fill-white text-white" />
                                           <span>Video</span>
@@ -1340,7 +1398,7 @@ export default function CommunityPage() {
 
                                   return (
                                     <button
-                                      key={`${post.id}-media-${idx}`}
+                                      key={mediaKey}
                                       type="button"
                                       onClick={() =>
                                         openWallPictureLightbox(
@@ -1354,22 +1412,24 @@ export default function CommunityPage() {
                                         isThreeFirst
                                           ? 'col-span-2 h-80'
                                           : validMediaUrls.length === 1
-                                            ? 'w-full max-h-[480px]'
+                                            ? 'w-full max-h-[520px]'
                                             : 'h-60'
                                       }`}
                                     >
                                       <img
-                                        src={url}
+                                        src={cleanSrc}
                                         alt={`${post.project_title} frame ${idx + 1}`}
+                                        loading="lazy"
+                                        decoding="async"
                                         onError={() =>
                                           setBrokenMediaUrls((prev) => ({
                                             ...prev,
-                                            [url]: true,
+                                            [mediaKey]: true,
                                           }))
                                         }
                                         className={`w-full ${
                                           validMediaUrls.length === 1
-                                            ? 'max-h-[480px] object-cover'
+                                            ? 'max-h-[520px] object-cover'
                                             : 'h-full object-cover'
                                         } transition-transform duration-300 ease-out group-hover:scale-[1.02]`}
                                       />
@@ -2072,7 +2132,7 @@ export default function CommunityPage() {
                         >
                           {att.media_type === 'video' ? (
                             <video
-                              src={att.preview_url}
+                              src={stripMediaFragment(att.preview_url)}
                               muted
                               playsInline
                               preload="metadata"
@@ -2080,7 +2140,7 @@ export default function CommunityPage() {
                             />
                           ) : (
                             <img
-                              src={att.preview_url}
+                              src={stripMediaFragment(att.preview_url)}
                               alt={att.filename}
                               className="w-full h-full object-cover"
                             />
@@ -2457,7 +2517,7 @@ export default function CommunityPage() {
                 )}
 
                 <img
-                  src={wallLightbox.urls[wallLightbox.index]}
+                  src={stripMediaFragment(wallLightbox.urls[wallLightbox.index] ?? '')}
                   alt={`${wallLightbox.title} (${wallLightbox.index + 1})`}
                   className="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl"
                 />
@@ -2497,7 +2557,7 @@ export default function CommunityPage() {
                           : 'border-transparent opacity-55 hover:opacity-90'
                       }`}
                     >
-                      <img src={u} alt="" className="w-full h-full object-cover" />
+                      <img src={stripMediaFragment(u)} alt="" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>
