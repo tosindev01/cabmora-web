@@ -368,6 +368,10 @@ form:invalid .dim-until-valid:hover {
 .portal-theme-scope[data-portal-theme='dark'] .text-blue-800 {
   color: #7dd3fc;
 }
+.portal-theme-scope[data-portal-theme='dark'] .text-slate-700,
+.portal-theme-scope[data-portal-theme='dark'] .text-slate-800 {
+  color: #e2e8f0;
+}
 .portal-theme-scope[data-portal-theme='dark'] .bg-red-50,
 .portal-theme-scope[data-portal-theme='dark'] .bg-red-100 {
   background-color: rgba(239, 68, 68, 0.16);

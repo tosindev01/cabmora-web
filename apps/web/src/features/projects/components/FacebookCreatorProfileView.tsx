@@ -6,7 +6,6 @@ import {
   Briefcase,
   Calendar,
   Camera,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -336,12 +335,17 @@ export function FacebookCreatorProfileView({
                     </div>
                   )}
                 </div>
-                {profile.is_verified && (
+                {(profile.subscription_plan_code || profile.subscription_plan_name || profile.is_verified) && (
                   <span
-                    title="Verified Cabmora Creator"
-                    className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-[#1877F2] text-white border-[3px] border-white flex items-center justify-center shadow-md"
+                    className="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-white border-[3px] border-white flex items-center justify-center shadow-md"
                   >
-                    <Check size={15} strokeWidth={3} />
+                    <SubscriptionPlanBadgeIcon
+                      planCode={profile.subscription_plan_code || 'starter'}
+                      planName={profile.subscription_plan_name}
+                      status={profile.subscription_status}
+                      variant="icon"
+                      size="md"
+                    />
                   </span>
                 )}
               </div>
@@ -780,9 +784,20 @@ export function FacebookCreatorProfileView({
                             <span className="text-[15px] font-bold text-ink truncate">
                               {post.creator_name || displayName}
                             </span>
-                            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1877F2] text-white shrink-0">
-                              <Check size={10} strokeWidth={3} />
-                            </span>
+                            <SubscriptionPlanBadgeIcon
+                              planCode={
+                                post.creator_subscription_plan_code ||
+                                profile.subscription_plan_code ||
+                                'starter'
+                              }
+                              planName={
+                                post.creator_subscription_plan_name ||
+                                profile.subscription_plan_name
+                              }
+                              status={profile.subscription_status}
+                              variant="icon"
+                              size="sm"
+                            />
                             <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
                               Completed Job
                             </span>
