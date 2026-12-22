@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, apiUrl } from './client';
 
 export type ReportPeriod = 'weekly' | 'monthly' | 'yearly';
 
@@ -106,6 +106,14 @@ export interface CreatorReportDto {
 
 export function getCreatorReport(period: ReportPeriod = 'monthly') {
   return apiFetch<CreatorReportDto>(`/creators/me/reports?period=${encodeURIComponent(period)}`);
+}
+
+export function reportPdfUrl(period: ReportPeriod = 'monthly') {
+  return apiUrl(`/creators/me/reports/pdf?period=${encodeURIComponent(period)}`);
+}
+
+export function reportCsvUrl(period: ReportPeriod = 'monthly') {
+  return apiUrl(`/creators/me/reports/csv?period=${encodeURIComponent(period)}`);
 }
 
 export function createCreatorExpense(payload: {

@@ -147,6 +147,7 @@ export default function ReportsPage() {
   const [payMethod, setPayMethod] = useState<PaymentMethod>('bank_transfer');
   const [payReference, setPayReference] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<'pdf' | 'csv' | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -316,6 +317,43 @@ export default function ReportsPage() {
       setError(err instanceof ApiError ? err.message : 'Could not record payment.');
     } finally {
       setSavingPayment(false);
+    }
+  };
+
+  const handleDownloadReport = async (format: 'pdf' | 'csv') => {
+    if (!report) return;
+    setExportingFormat(format);
+    setError(null);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const filename = `cabmora-studio-report-${period}-${stamp}.${format}`;
+    try {
+      const url = format === 'pdf' ? reportsApi.reportPdfUrl(period) : reportsApi.reportCsvUrl(period);
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) {
+        throw new Error(`Could not generate ${format.toUpperCase()} report (${res.status}).`);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      showToast(
+        format === 'pdf'
+          ? `Downloaded ${report.period_label} report as PDF.`
+          : `Exported ${report.period_label} report as CSV.`,
+      );
+    } catch (err) {
+      if (format === 'csv') {
+        handleExportCashFlowCsv();
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not download PDF report.');
+      }
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -496,15 +534,26 @@ export default function ReportsPage() {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleExportCashFlowCsv}
-                  disabled={!report || cashFlowEntries.length === 0}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-ink/15 bg-canvas text-[12px] font-semibold text-ink hover:border-gold transition-colors cursor-pointer disabled:opacity-45"
-                >
-                  <Download size={13} />
-                  <span>Export Cash Flow CSV</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadReport('pdf')}
+                    disabled={!report || exportingFormat !== null}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-forest text-canvas border border-gold/30 text-[12px] font-semibold hover:bg-gold hover:text-ink transition-colors cursor-pointer disabled:opacity-45"
+                  >
+                    <FileText size={13} />
+                    <span>{exportingFormat === 'pdf' ? 'Generating PDF…' : 'Download PDF'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadReport('csv')}
+                    disabled={!report || exportingFormat !== null}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-ink/15 bg-canvas text-[12px] font-semibold text-ink hover:border-gold transition-colors cursor-pointer disabled:opacity-45"
+                  >
+                    <Download size={13} />
+                    <span>{exportingFormat === 'csv' ? 'Exporting CSV…' : 'Export CSV'}</span>
+                  </button>
+                </div>
               </div>
             </section>
 
