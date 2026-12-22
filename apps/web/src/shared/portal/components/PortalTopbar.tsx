@@ -46,7 +46,7 @@ export function PortalTopbar({
   const [theme] = useDashboardTheme();
   return (
     <header
-      className={`h-20 flex items-center justify-between px-5 sm:px-6 lg:px-10 sticky top-0 z-30 gap-2 ${BAR[theme]}`}
+      className={`h-20 shrink-0 flex items-center justify-between px-5 sm:px-6 lg:px-10 sticky top-0 z-30 gap-2 ${BAR[theme]}`}
     >
       {/* `min-w-0` on the row as well as the title. A flex child defaults to
           min-width:auto, so without it this side refuses to shrink below its

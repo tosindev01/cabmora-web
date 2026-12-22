@@ -247,7 +247,7 @@ export default function SettingsPage() {
             </div>
           )}
 
-          <main className="flex-1 flex flex-col h-screen overflow-hidden">
+          <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
             <PortalTopbar title="Studio Settings" variant="dark" onToggleSidebar={toggleSidebar}>
               <button
                 onClick={handleResetDefaults}

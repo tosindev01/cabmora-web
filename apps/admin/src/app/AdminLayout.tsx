@@ -108,7 +108,7 @@ export default function AdminLayout() {
        `overflow: hidden` becomes the sticky containing block, and because it
        never scrolls, the sticky header below degrades to static and scrolls
        away — taking the only mobile menu button with it. */
-    <div className="min-h-screen bg-canvas text-ink flex overflow-x-clip">
+    <div className="h-[100dvh] overflow-hidden bg-canvas text-ink flex">
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-[270px] bg-forest text-canvas transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -195,9 +195,9 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col lg:ml-[270px] min-w-0 transition-all duration-300">
+      <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden lg:ml-[270px] min-w-0 transition-all duration-300">
         {/* Top Sticky Header */}
-        <header className="h-20 bg-white border-b border-ink/10 flex items-center justify-between px-6 lg:px-10 sticky top-0 z-30 shadow-xs">
+        <header className="h-20 shrink-0 bg-white border-b border-ink/10 flex items-center justify-between px-6 lg:px-10 sticky top-0 z-30 shadow-xs">
           <div className="flex items-center gap-4">
             <button
               className="lg:hidden text-ink hover:text-gold p-1.5 rounded-lg hover:bg-canvas"
@@ -253,7 +253,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 lg:p-10 overflow-y-auto">
+        <main className="flex-1 min-h-0 p-6 lg:p-10 overflow-y-auto">
           <Outlet />
         </main>
       </div>

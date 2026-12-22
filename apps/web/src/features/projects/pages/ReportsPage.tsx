@@ -455,7 +455,8 @@ export default function ReportsPage() {
             <PortalAvatar />
           </PortalTopbar>
 
-          <main className="p-4 sm:p-6 lg:p-8 max-w-[1340px] w-full mx-auto space-y-6">
+          <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <div className="max-w-[1340px] w-full mx-auto space-y-6">
             {toast && (
               <div className="px-4 py-3 rounded-xl bg-forest text-canvas border border-gold/40 text-[13px] font-medium flex items-center gap-2 shadow-sm">
                 <CheckCircle2 size={15} className="text-gold shrink-0" />
@@ -1297,6 +1298,7 @@ export default function ReportsPage() {
                 )}
               </>
             )}
+            </div>
           </main>
 
           {/* Modal 1: Create & Issue Invoice */}

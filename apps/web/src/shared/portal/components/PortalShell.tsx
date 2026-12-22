@@ -59,9 +59,7 @@ export function PortalShell({
        creating a scroll container. */
     <div
       data-portal-theme={theme}
-      className={`portal-theme-scope flex ${
-        fixedViewport ? 'h-[100dvh] overflow-hidden' : 'min-h-screen overflow-x-clip'
-      } ${PAGE_SURFACE[theme]}`}
+      className={`portal-theme-scope flex h-[100dvh] overflow-hidden ${PAGE_SURFACE[theme]}`}
     >
       <PortalSidebar
         open={open}
@@ -72,10 +70,10 @@ export function PortalShell({
       />
 
       <div
-        /* Must move with the column, or the content keeps a 260px gutter
-           beside a 76px rail. */
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
-          fixedViewport ? 'h-full min-h-0 overflow-hidden' : ''
+        /* Locked to the viewport height so the left sidebar and topbar remain
+           stationary while only the active tab's <main> content scrolls. */
+        className={`flex-1 flex flex-col h-full min-h-0 overflow-hidden min-w-0 transition-all duration-300 ${
+          fixedViewport ? '' : ''
         } ${collapsed ? CONTENT_OFFSET_COLLAPSED : CONTENT_OFFSET[theme]}`}
       >
         {children({ toggleSidebar })}
