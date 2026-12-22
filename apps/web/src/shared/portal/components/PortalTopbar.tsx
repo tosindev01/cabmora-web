@@ -66,9 +66,13 @@ export function PortalTopbar({
         <div className="flex items-center gap-2 min-w-0">
           {Icon && <Icon size={22} className="text-gold" />}
           <div className="min-w-0">
-            <h1 className="font-serif text-[20px] lg:text-[24px] truncate leading-tight">{title}</h1>
+            <h1 className="font-sans text-[21px] lg:text-[26px] font-semibold tracking-[-0.015em] truncate leading-tight">
+              {title}
+            </h1>
             {subtitle && (
-              <p className="text-[12px] opacity-50 hidden sm:block truncate">{subtitle}</p>
+              <p className="text-[13px] font-medium opacity-70 hidden sm:block truncate">
+                {subtitle}
+              </p>
             )}
           </div>
         </div>
@@ -121,7 +125,7 @@ export function PortalAvatar({ src, alt = 'Your profile' }: { src?: string; alt?
           className="w-full h-full object-cover"
         />
       ) : (
-        <span className="font-serif text-[13px] font-semibold leading-none">{initials}</span>
+        <span className="font-sans text-[13.5px] font-bold leading-none">{initials}</span>
       )}
     </Link>
   );

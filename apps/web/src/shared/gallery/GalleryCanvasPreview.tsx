@@ -204,7 +204,7 @@ export function GalleryCanvasPreview({
 
   return (
     <div
-      className={`${custom.active ? '' : `${palette.pageBg} ${palette.textPrimary}`} w-full transition-colors duration-300`}
+      className={`gallery-canvas-preview ${custom.active ? '' : `${palette.pageBg} ${palette.textPrimary}`} w-full transition-colors duration-300`}
       style={custom.pageStyle}
     >
       {/* ── COVER HERO ── */}

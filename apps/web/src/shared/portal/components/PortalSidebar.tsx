@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { collaborationApi } from '@cabmora/api-client';
 import {
@@ -19,9 +19,9 @@ import type { PortalVariant } from './variant';
 import { SIDEBAR_CHROME, SIDEBAR_COLLAPSED } from './variant';
 
 const BASE =
-  'flex items-center gap-4 px-4 py-3 rounded-lg transition-colors text-[13px] font-medium tracking-[0.05em]';
-const IDLE = 'text-canvas/60 hover:bg-canvas/5 hover:text-canvas';
-const ACTIVE = 'bg-canvas/10 text-canvas';
+  'flex items-center gap-3.5 px-4 py-3 rounded-lg transition-all duration-200 text-[14.5px] font-medium tracking-[0.03em] group';
+const IDLE = 'text-canvas/75 hover:bg-canvas/8 hover:text-canvas';
+const ACTIVE = 'bg-gold text-ink shadow-md font-semibold';
 
 function isMessagesNav(to: string): boolean {
   return to === '/messages' || to === '/client/messages';
@@ -52,7 +52,12 @@ function NavLink({
       }`}
     >
       <span className="relative shrink-0 inline-flex items-center justify-center">
-        <Icon size={20} className={active ? 'text-gold' : undefined} />
+        <Icon
+          size={19}
+          className={`transition-colors ${
+            active ? 'text-ink' : 'text-gold group-hover:text-canvas'
+          }`}
+        />
         {showBadge && collapsed && (
           <span className="absolute -top-1.5 -right-2 flex items-center justify-center">
             <span className="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-red-500 opacity-75" />
@@ -63,6 +68,9 @@ function NavLink({
         )}
       </span>
       <span className={collapsed ? 'sr-only' : 'flex-1 truncate'}>{label}</span>
+      {!showBadge && active && !collapsed && (
+        <ChevronRight size={14} className="text-ink/70 shrink-0" />
+      )}
       {showBadge && !collapsed && (
         <span className="ml-auto inline-flex items-center gap-1.5 shrink-0">
           <span className="relative flex h-2.5 w-2.5">
@@ -192,6 +200,11 @@ export function PortalSidebar({
       </div>
 
       <nav className="flex-1 overflow-y-auto no-scrollbar py-6 px-4 flex flex-col gap-1.5">
+        {!collapsed && (
+          <div className="px-4 pb-2 text-[11.5px] tracking-[0.2em] uppercase font-bold text-canvas/40">
+            Studio Modules
+          </div>
+        )}
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -218,12 +231,12 @@ export function PortalSidebar({
           type="button"
           onClick={() => void logout()}
           title={collapsed ? 'Log out' : undefined}
-          className={`${BASE} ${IDLE} w-full cursor-pointer ${
-            collapsed ? 'justify-center px-0' : 'text-left'
+          className={`w-full flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-[13.5px] font-semibold tracking-[0.06em] uppercase text-red-300 bg-red-950/40 border border-red-900/40 hover:bg-red-900/60 hover:text-white transition-colors duration-200 cursor-pointer ${
+            collapsed ? 'justify-center px-0' : 'justify-center'
           }`}
         >
-          <LogOut size={20} />
-          <span className={collapsed ? 'sr-only' : undefined}>Log out</span>
+          <LogOut size={16} />
+          <span className={collapsed ? 'sr-only' : undefined}>Sign Out</span>
         </button>
       </div>
     </aside>

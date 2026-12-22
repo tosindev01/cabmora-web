@@ -113,14 +113,14 @@ export default function DashboardPage() {
               <div>
                 <div className="flex items-center gap-3 mb-2">
                   <span className="w-6 h-px bg-gold" />
-                  <span className="text-[11.5px] tracking-[0.28em] uppercase text-gold font-medium">
+                  <span className="text-[11.5px] tracking-[0.28em] uppercase text-gold font-bold">
                     Creator Studio
                   </span>
                 </div>
-                <h1 className="font-serif text-[32px] text-ink leading-tight">
+                <h1 className="font-sans text-[30px] font-semibold text-ink leading-tight">
                   Welcome back{user?.first_name ? `, ${user.first_name}` : ''}.
                 </h1>
-                <p className="text-[15px] text-ink/55 mt-1">
+                <p className="text-[15.5px] font-medium text-ink/60 mt-1">
                   Every number below is live from your database across Customer, Creator, and Admin.
                 </p>
               </div>
@@ -131,14 +131,14 @@ export default function DashboardPage() {
                   to="/projects"
                   className="bg-white border border-ink/10 rounded-2xl p-6 hover:border-gold transition-colors"
                 >
-                  <div className="flex items-center justify-between text-ink/50 text-[12px] uppercase tracking-[0.14em]">
+                  <div className="flex items-center justify-between text-ink/55 text-[12.5px] uppercase tracking-[0.15em] font-bold">
                     <span>Active Projects</span>
                     <Folder size={16} className="text-gold-deep" />
                   </div>
-                  <div className="font-serif text-[36px] text-ink mt-2 tabular-nums">
+                  <div className="font-sans text-[34px] font-semibold text-ink mt-2 tabular-nums">
                     {loading ? '—' : activeProjects}
                   </div>
-                  <div className="text-[12.5px] text-ink/50 mt-1">
+                  <div className="text-[13.5px] font-medium text-ink/60 mt-1">
                     {projects.length} total in PostgreSQL
                   </div>
                 </Link>
@@ -147,14 +147,14 @@ export default function DashboardPage() {
                   to="/bookings"
                   className="bg-white border border-ink/10 rounded-2xl p-6 hover:border-gold transition-colors"
                 >
-                  <div className="flex items-center justify-between text-ink/50 text-[12px] uppercase tracking-[0.14em]">
+                  <div className="flex items-center justify-between text-ink/55 text-[12.5px] uppercase tracking-[0.15em] font-bold">
                     <span>Client Bookings</span>
                     <CalendarCheck size={16} className="text-gold-deep" />
                   </div>
-                  <div className="font-serif text-[36px] text-ink mt-2 tabular-nums">
+                  <div className="font-sans text-[34px] font-semibold text-ink mt-2 tabular-nums">
                     {loading ? '—' : enquiries.length}
                   </div>
-                  <div className="text-[12.5px] text-ink/50 mt-1">
+                  <div className="text-[13.5px] font-medium text-ink/60 mt-1">
                     {newEnquiries} new awaiting review
                   </div>
                 </Link>
@@ -163,14 +163,14 @@ export default function DashboardPage() {
                   to="/messages"
                   className="bg-white border border-ink/10 rounded-2xl p-6 hover:border-gold transition-colors"
                 >
-                  <div className="flex items-center justify-between text-ink/50 text-[12px] uppercase tracking-[0.14em]">
+                  <div className="flex items-center justify-between text-ink/55 text-[12.5px] uppercase tracking-[0.15em] font-bold">
                     <span>Client Messages</span>
                     <MessageSquare size={16} className="text-gold-deep" />
                   </div>
-                  <div className="font-serif text-[36px] text-ink mt-2 tabular-nums">
+                  <div className="font-sans text-[34px] font-semibold text-ink mt-2 tabular-nums">
                     {loading ? '—' : unreadMessages}
                   </div>
-                  <div className="text-[12.5px] text-ink/50 mt-1">
+                  <div className="text-[13.5px] font-medium text-ink/60 mt-1">
                     unread across {threads.length} thread(s)
                   </div>
                 </Link>
@@ -179,14 +179,14 @@ export default function DashboardPage() {
                   to="/team"
                   className="bg-white border border-ink/10 rounded-2xl p-6 hover:border-gold transition-colors"
                 >
-                  <div className="flex items-center justify-between text-ink/50 text-[12px] uppercase tracking-[0.14em]">
+                  <div className="flex items-center justify-between text-ink/55 text-[12.5px] uppercase tracking-[0.15em] font-bold">
                     <span>Studio Team & Calls</span>
                     <Users size={16} className="text-gold-deep" />
                   </div>
-                  <div className="font-serif text-[36px] text-ink mt-2 tabular-nums">
+                  <div className="font-sans text-[34px] font-semibold text-ink mt-2 tabular-nums">
                     {loading ? '—' : teamCount}
                   </div>
-                  <div className="text-[12.5px] text-ink/50 mt-1 flex items-center gap-1.5">
+                  <div className="text-[13.5px] font-medium text-ink/60 mt-1 flex items-center gap-1.5">
                     <PhoneIncoming size={12} /> {pendingCalls} pending call request(s)
                   </div>
                 </Link>

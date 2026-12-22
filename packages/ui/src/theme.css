@@ -262,6 +262,7 @@ form:invalid .dim-until-valid:hover {
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink.text-canvas,
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink.text-white,
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold,
+.portal-theme-scope[data-portal-theme='dark'] .bg-gold *,
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold.text-ink,
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold .text-ink,
 .portal-theme-scope[data-portal-theme='dark'] .hover\:bg-gold:hover {
@@ -314,6 +315,7 @@ form:invalid .dim-until-valid:hover {
 }
 /* Ensure gold accent pills/buttons and primary CTA buttons always keep high contrast */
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold,
+.portal-theme-scope[data-portal-theme='dark'] .bg-gold *,
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold.text-ink,
 .portal-theme-scope[data-portal-theme='dark'] .bg-gold .text-ink,
 .portal-theme-scope[data-portal-theme='dark'] .bg-ink,
@@ -408,3 +410,58 @@ form:invalid .dim-until-valid:hover {
 .portal-theme-scope[data-portal-theme='dark'] .divide-ink\/10 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgba(250, 249, 246, 0.12);
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Admin-Matched Rich & Bold Typography for Creator/Portal Dashboards
+   Matches the Administrator Console's crisp Jost geometric typeface,
+   confident semibold/bold hierarchy, and legible contrast across all
+   portal screens while keeping gallery Look & Feel previews untouched.
+───────────────────────────────────────────────────────────── */
+.portal-theme-scope {
+  font-family: var(--font-sans);
+  font-weight: 450;
+  text-rendering: optimizeLegibility;
+}
+
+.portal-theme-scope h1,
+.portal-theme-scope h2,
+.portal-theme-scope h3,
+.portal-theme-scope h4 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.portal-theme-scope .font-serif {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.portal-theme-scope th {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.portal-theme-scope label {
+  font-weight: 600;
+}
+
+.portal-theme-scope .font-light {
+  font-weight: 450;
+}
+
+.portal-theme-scope .font-normal {
+  font-weight: 500;
+}
+
+/* Preserve editorial Look & Feel serif/sans presets inside live Gallery previews */
+.portal-theme-scope .gallery-canvas-preview,
+.portal-theme-scope .gallery-canvas-preview * {
+  letter-spacing: normal;
+}
+.portal-theme-scope .gallery-canvas-preview .font-serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+}
+
