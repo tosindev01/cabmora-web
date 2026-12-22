@@ -5,9 +5,9 @@
 export function isVideoMediaUrl(url: string): boolean {
   if (!url) return false;
   const lower = url.toLowerCase();
-  if (/#ext=\.(mp4|mov|webm|m4v|ogg)\b/.test(lower)) return true;
+  if (/#ext=\.(mp4|mov|webm|m4v|ogg|ogv|mkv|avi|3gp)\b/.test(lower)) return true;
   const withoutQuery = lower.split('?')[0]?.split('#')[0] ?? lower;
-  return /\.(mp4|mov|webm|m4v|ogg)$/.test(withoutQuery);
+  return /\.(mp4|mov|webm|m4v|ogg|ogv|mkv|avi|3gp)$/.test(withoutQuery);
 }
 
 export function formatRelativeTime(iso?: string | null, fallback = 'Just now'): string {

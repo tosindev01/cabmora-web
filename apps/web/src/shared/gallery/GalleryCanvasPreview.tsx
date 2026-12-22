@@ -47,7 +47,7 @@ interface GalleryCanvasPreviewProps {
 function isVideoItem(item: PreviewPhotoItem): boolean {
   return (
     (item.content_type ?? '').startsWith('video/') ||
-    /\.(mp4|mov|webm|m4v)$/i.test(item.filename)
+    /\.(mp4|mov|webm|m4v|ogg|ogv|mkv|avi|3gp)$/i.test(item.filename)
   );
 }
 
@@ -77,6 +77,7 @@ export function GalleryCanvasPreview({
   const [activeSceneId, setActiveSceneId] = useState<string>('all');
   const [burst, setBurst] = useState<{ id: string; key: number } | null>(null);
   const [inlineVideo, setInlineVideo] = useState<PreviewPhotoItem | null>(null);
+  const [inlineVideoFailed, setInlineVideoFailed] = useState(false);
   const clickTimerRef = useRef<number | null>(null);
   const lastCardTapRef = useRef<{ id: string; time: number } | null>(null);
 
@@ -257,12 +258,33 @@ export function GalleryCanvasPreview({
           </div>
           <div className={`aspect-[4/3] md:aspect-auto md:min-h-[320px] ${custom.active ? '' : palette.surfaceBg}`} style={custom.surfaceStyle}>
             {coverPhoto?.url ? (
-              <img
-                src={coverPhoto.url}
-                alt={displayTitle}
-                onError={onMediaError}
-                className="w-full h-full object-cover"
-              />
+              isVideoItem(coverPhoto) ? (
+                <button
+                  type="button"
+                  onClick={() => handlePhotoCardClick(coverPhoto)}
+                  className="relative w-full h-full bg-black block cursor-pointer group"
+                >
+                  <video
+                    src={coverPhoto.url}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-noir/30 group-hover:bg-noir/15 transition-colors">
+                    <span className="w-12 h-12 rounded-full bg-noir/75 text-white flex items-center justify-center shadow-lg">
+                      <Play size={20} className="fill-white ml-0.5" />
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <img
+                  src={coverPhoto.url}
+                  alt={displayTitle}
+                  onError={onMediaError}
+                  className="w-full h-full object-cover"
+                />
+              )
             ) : (
               <div className="w-full h-full flex items-center justify-center opacity-35">
                 <ImageIcon size={40} />
@@ -298,13 +320,36 @@ export function GalleryCanvasPreview({
           <div className="max-w-[680px] mx-auto mb-6 flex justify-center">
             {coverPhoto?.url ? (
               <div className={`relative inline-block overflow-hidden ${look.radiusClass} shadow-xl border ${custom.active ? '' : palette.borderClass}`} style={custom.borderStyle}>
-                <img
-                  src={coverPhoto.url}
-                  alt={displayTitle}
-                  onError={onMediaError}
-                  className="max-h-[460px] w-auto max-w-full object-contain block"
-                />
-                {watermarkEnabled && <CenterImageWatermark text={watermarkText} size="card" />}
+                {isVideoItem(coverPhoto) ? (
+                  <button
+                    type="button"
+                    onClick={() => handlePhotoCardClick(coverPhoto)}
+                    className="relative block bg-black cursor-pointer group"
+                  >
+                    <video
+                      src={coverPhoto.url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="max-h-[460px] w-auto max-w-full object-contain block"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-noir/30 group-hover:bg-noir/15 transition-colors">
+                      <span className="w-12 h-12 rounded-full bg-noir/75 text-white flex items-center justify-center shadow-lg">
+                        <Play size={20} className="fill-white ml-0.5" />
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <>
+                    <img
+                      src={coverPhoto.url}
+                      alt={displayTitle}
+                      onError={onMediaError}
+                      className="max-h-[460px] w-auto max-w-full object-contain block"
+                    />
+                    {watermarkEnabled && <CenterImageWatermark text={watermarkText} size="card" />}
+                  </>
+                )}
               </div>
             ) : (
               <div
@@ -545,11 +590,17 @@ export function GalleryCanvasPreview({
       {inlineVideo && inlineVideo.url && (
         <div
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setInlineVideo(null)}
+          onClick={() => {
+            setInlineVideo(null);
+            setInlineVideoFailed(false);
+          }}
         >
           <button
             type="button"
-            onClick={() => setInlineVideo(null)}
+            onClick={() => {
+              setInlineVideo(null);
+              setInlineVideoFailed(false);
+            }}
             aria-label="Close video player"
             className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
           >
@@ -559,15 +610,47 @@ export function GalleryCanvasPreview({
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-4xl rounded-2xl overflow-hidden bg-black shadow-2xl border border-white/15"
           >
-            <video
-              key={inlineVideo.id}
-              src={inlineVideo.url}
-              controls
-              autoPlay
-              playsInline
-              onError={onMediaError}
-              className="w-full max-h-[82vh] bg-black block"
-            />
+            {inlineVideoFailed ? (
+              <div className="p-8 text-center text-white space-y-3">
+                <p className="text-[14px]">
+                  This video is still finishing web optimization or uses an unsupported raw camera codec.
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlineVideoFailed(false);
+                      onMediaError?.();
+                    }}
+                    className="px-4 py-2 rounded-lg bg-white text-noir text-[12px] font-semibold cursor-pointer"
+                  >
+                    Retry playback
+                  </button>
+                  <a
+                    href={inlineVideo.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-lg border border-white/25 text-white text-[12px] font-semibold hover:bg-white/10"
+                  >
+                    Open video file
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <video
+                key={`${inlineVideo.id}-${inlineVideo.url}`}
+                src={inlineVideo.url}
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                onError={() => {
+                  setInlineVideoFailed(true);
+                  onMediaError?.();
+                }}
+                className="w-full max-h-[82vh] bg-black block"
+              />
+            )}
           </div>
         </div>
       )}

@@ -611,12 +611,23 @@ export default function ClientPortalPage() {
                 </p>
                 {coverItem?.url && galleryDesign.cover_style !== 'minimal' && (
                   <div className="max-w-[640px] mx-auto flex justify-center">
-                    <img
-                      src={coverItem.url}
-                      alt={galleryDesign.gallery_title || project?.title || 'Gallery cover'}
-                      className={`max-h-[420px] w-auto max-w-full object-contain ${look.radiusClass} shadow-lg border ${custom.active ? '' : palette.borderClass}`}
-                      style={custom.borderStyle}
-                    />
+                    {isVideo(coverItem) ? (
+                      <video
+                        src={coverItem.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className={`max-h-[420px] w-auto max-w-full bg-black ${look.radiusClass} shadow-lg border ${custom.active ? '' : palette.borderClass}`}
+                        style={custom.borderStyle}
+                      />
+                    ) : (
+                      <img
+                        src={coverItem.url}
+                        alt={galleryDesign.gallery_title || project?.title || 'Gallery cover'}
+                        className={`max-h-[420px] w-auto max-w-full object-contain ${look.radiusClass} shadow-lg border ${custom.active ? '' : palette.borderClass}`}
+                        style={custom.borderStyle}
+                      />
+                    )}
                   </div>
                 )}
                 <h2 className={`${look.titleClass} text-[24px] sm:text-[32px] leading-tight`}>

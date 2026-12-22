@@ -52,7 +52,7 @@ import {
   LOOK_AND_FEEL_PRESETS,
 } from '@/shared/gallery/galleryDesignPresets';
 import { GalleryCanvasPreview } from '@/shared/gallery/GalleryCanvasPreview';
-import { isVideo } from '@/shared/media';
+import { inferMediaContentType, isVideo } from '@/shared/media';
 
 type GalleryStep = 'details' | 'media' | 'design' | 'setup' | 'share';
 
@@ -123,7 +123,8 @@ export function ProjectGalleryStudio({
   const [step, setStep] = useState<GalleryStep>('design');
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [playingVideoAsset, setPlayingVideoAsset] = useState<ProjectAssetDto | null>(null);
+  const [playingVideoAssetId, setPlayingVideoAssetId] = useState<string | null>(null);
+  const [videoPlaybackError, setVideoPlaybackError] = useState(false);
 
   const [design, setDesign] = useState<GalleryDesignUpdateDto>({
     ...DEFAULT_GALLERY_DESIGN,
@@ -455,7 +456,7 @@ export function ProjectGalleryStudio({
         const reqBody = {
           content_hash: contentHash,
           filename: file.name,
-          content_type: file.type || 'image/jpeg',
+          content_type: inferMediaContentType(file),
           byte_size: file.size,
         };
         const auth = await collaborationApi.requestProjectUpload(project.id, reqBody);
@@ -705,10 +706,14 @@ export function ProjectGalleryStudio({
   }, [assets, activeFolderFilter]);
 
   const unreleasedCount = assets.filter((a) => !a.released).length;
-  const coverThumbUrl =
-    assets.find((a) => a.id === design.cover_asset_id)?.url ??
-    assets.find((a) => a.url)?.url ??
+  const coverAsset =
+    assets.find((a) => a.id === design.cover_asset_id) ??
+    assets.find((a) => a.url) ??
     null;
+  const coverThumbUrl = coverAsset?.url ?? null;
+  const playingVideoAsset = playingVideoAssetId
+    ? assets.find((a) => a.id === playingVideoAssetId) ?? null
+    : null;
 
   return (
     <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden shadow-sm">
@@ -1152,7 +1157,10 @@ export function ProjectGalleryStudio({
                               isVideo(asset) ? (
                                 <button
                                   type="button"
-                                  onClick={() => setPlayingVideoAsset(asset)}
+                                  onClick={() => {
+                                    setVideoPlaybackError(false);
+                                    setPlayingVideoAssetId(asset.id);
+                                  }}
                                   className="relative w-full h-[140px] bg-black flex items-center justify-center cursor-pointer group"
                                   title={`Play ${asset.filename}`}
                                 >
@@ -1161,7 +1169,6 @@ export function ProjectGalleryStudio({
                                     muted
                                     playsInline
                                     preload="metadata"
-                                    onError={refreshAssetUrls}
                                     className="w-full h-full object-cover"
                                   />
                                   <span className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover:bg-black/20 transition-colors">
@@ -1355,13 +1362,23 @@ export function ProjectGalleryStudio({
                   <div className="space-y-1.5">
                     <div className="text-[12px] font-medium text-ink">Gallery cover</div>
                     <div className="aspect-[16/10] rounded-lg border border-ink/15 overflow-hidden bg-noir flex items-center justify-center relative">
-                      {coverThumbUrl ? (
-                        <img
-                          src={coverThumbUrl}
-                          alt="Cover preview"
-                          onError={refreshAssetUrls}
-                          className="w-full h-full object-cover opacity-85"
-                        />
+                      {coverThumbUrl && coverAsset ? (
+                        isVideo(coverAsset) ? (
+                          <video
+                            src={coverThumbUrl}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-cover opacity-85"
+                          />
+                        ) : (
+                          <img
+                            src={coverThumbUrl}
+                            alt="Cover preview"
+                            onError={refreshAssetUrls}
+                            className="w-full h-full object-cover opacity-85"
+                          />
+                        )
                       ) : (
                         <LayoutTemplate size={16} className="text-gold" />
                       )}
@@ -1991,20 +2008,59 @@ export function ProjectGalleryStudio({
       {playingVideoAsset && playingVideoAsset.url && (
         <Modal
           open
-          onOpenChange={(next) => !next && setPlayingVideoAsset(null)}
+          onOpenChange={(next) => {
+            if (!next) {
+              setPlayingVideoAssetId(null);
+              setVideoPlaybackError(false);
+            }
+          }}
           size="lg"
           title={playingVideoAsset.filename}
         >
           <div className="bg-black rounded-xl overflow-hidden">
-            <video
-              key={playingVideoAsset.id}
-              src={playingVideoAsset.url}
-              controls
-              autoPlay
-              playsInline
-              onError={refreshAssetUrls}
-              className="w-full max-h-[75vh] bg-black block"
-            />
+            {videoPlaybackError ? (
+              <div className="p-8 text-center text-white space-y-3">
+                <p className="text-[13.5px]">
+                  {playingVideoAsset.preview_pending
+                    ? 'Optimizing this video for browser playback — please try again in a few seconds.'
+                    : 'Your browser could not decode this video directly. Retry to load the web-optimized stream or open the file.'}
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVideoPlaybackError(false);
+                      void loadGalleryData();
+                    }}
+                    className="px-4 py-2 rounded-lg bg-white text-noir text-[12px] font-semibold cursor-pointer"
+                  >
+                    Retry playback
+                  </button>
+                  <a
+                    href={playingVideoAsset.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-lg border border-white/25 text-white text-[12px] font-semibold hover:bg-white/10"
+                  >
+                    Open video file
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <video
+                key={`${playingVideoAsset.id}-${playingVideoAsset.url}`}
+                src={playingVideoAsset.url}
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                onError={() => {
+                  setVideoPlaybackError(true);
+                  refreshAssetUrls();
+                }}
+                className="w-full max-h-[75vh] bg-black block"
+              />
+            )}
           </div>
         </Modal>
       )}

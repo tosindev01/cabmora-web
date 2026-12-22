@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { swipeDirection, type SwipeDirection } from './swipe';
 import { useWheelSwipe } from './useWheelSwipe';
@@ -32,6 +32,12 @@ export function VideoStage({ src, onSwipe, className = '' }: VideoStageProps) {
   const video = useRef<HTMLVideoElement>(null);
   const swipeFrom = useRef<{ x: number; y: number } | null>(null);
   const pointers = useRef(0);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src, attempt]);
 
   useWheelSwipe(frame, { onSwipe });
 
@@ -56,22 +62,48 @@ export function VideoStage({ src, onSwipe, className = '' }: VideoStageProps) {
   return (
     <div
       ref={frame}
-      className={`flex items-center justify-center ${className}`}
+      className={`flex flex-col items-center justify-center ${className}`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      {/* No autoplay: a gallery of films opened on a phone would otherwise
-          start pulling one the moment it appeared, and `preload="metadata"`
-          exists precisely so opening a clip costs headers, not gigabytes. */}
-      <video
-        ref={video}
-        src={src}
-        controls
-        playsInline
-        preload="metadata"
-        className="max-w-full max-h-full bg-black rounded shadow-2xl"
-      />
+      {failed ? (
+        <div className="bg-noir/90 border border-white/15 rounded-xl px-6 py-8 text-center text-white max-w-md space-y-3">
+          <p className="text-[14px] font-medium">
+            This video is still being prepared for browser playback or uses a camera-only codec.
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="px-4 py-2 rounded-lg bg-white text-noir text-[12px] font-semibold cursor-pointer"
+            >
+              Retry playback
+            </button>
+            {src && (
+              <a
+                href={src}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded-lg border border-white/25 text-white text-[12px] font-semibold hover:bg-white/10"
+              >
+                Open video file
+              </a>
+            )}
+          </div>
+        </div>
+      ) : (
+        <video
+          key={`${src ?? 'none'}-${attempt}`}
+          ref={video}
+          src={src}
+          controls
+          playsInline
+          preload="metadata"
+          onError={() => setFailed(true)}
+          className="max-w-full max-h-full bg-black rounded shadow-2xl"
+        />
+      )}
     </div>
   );
 }
