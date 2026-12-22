@@ -1403,7 +1403,6 @@ export default function ReportsPage() {
                       className="w-full bg-canvas border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
                     >
                       <option value="bank_transfer">Bank Transfer</option>
-                      <option value="card">Card / Stripe</option>
                       <option value="cash">Cash</option>
                       <option value="other">Other</option>
                     </select>
