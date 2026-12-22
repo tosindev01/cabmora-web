@@ -153,6 +153,7 @@ export interface ClientBriefingDto {
 
 export interface CommunityCommentDto {
   id: string;
+  author_id?: string | null;
   author_name: string;
   author_role: 'creator' | 'client';
   author_avatar: string;
@@ -182,6 +183,7 @@ export interface CommunityPostDto {
   media_urls: string[];
   likes_count: number;
   liked_by_me: boolean;
+  is_archived?: boolean;
   comments: CommunityCommentDto[];
   created_at: string;
   created_at_iso?: string | null;
@@ -712,6 +714,35 @@ export function commentOnCommunityPost(
   return apiFetch<CommunityFeedDto>(`/community/posts/${encodeURIComponent(postId)}/comments`, {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export function updateCommunityPost(
+  postId: string,
+  payload: {
+    caption?: string;
+    project_title?: string;
+    project_type?: string;
+    location?: string;
+    deliverables_summary?: string;
+  },
+) {
+  return apiFetch<CommunityFeedDto>(`/community/posts/${encodeURIComponent(postId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function archiveCommunityPost(postId: string, archived: boolean) {
+  return apiFetch<CommunityFeedDto>(`/community/posts/${encodeURIComponent(postId)}/archive`, {
+    method: 'POST',
+    body: JSON.stringify({ archived }),
+  });
+}
+
+export function deleteCommunityPost(postId: string) {
+  return apiFetch<CommunityFeedDto>(`/community/posts/${encodeURIComponent(postId)}`, {
+    method: 'DELETE',
   });
 }
 

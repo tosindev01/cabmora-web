@@ -33,15 +33,15 @@ export interface PortalNavItem {
  */
 export const PORTAL_NAV: PortalNavItem[] = [
   { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Projects', to: '/projects', icon: Folder },
-  { label: 'Reports', to: '/reports', icon: BarChart3 },
   { label: 'AI Assistants', to: '/ai', icon: Sparkles },
+  { label: 'Projects', to: '/projects', icon: Folder },
   { label: 'Client Bookings', to: '/bookings', icon: CalendarCheck },
   { label: 'Community', to: '/community', icon: Users },
   { label: 'Team Management', to: '/team', icon: UserCheck },
   { label: 'Messages', to: '/messages', icon: MessageSquare },
   { label: 'Billing', to: '/billing', icon: CreditCard },
   { label: 'Subscription', to: '/subscription', icon: ShieldCheck },
+  { label: 'Reports', to: '/reports', icon: BarChart3 },
   { label: 'Storage Vault', to: '/storage', icon: HardDrive },
   { label: 'Referrals', to: '/referrals', icon: Gift },
   { label: 'Reported Issues', to: '/reported-issues', icon: LifeBuoy },

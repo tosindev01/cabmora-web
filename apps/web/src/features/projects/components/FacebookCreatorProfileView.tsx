@@ -53,6 +53,10 @@ interface FacebookCreatorProfileViewProps {
   onSharePost: (post: CommunityPostDto) => void;
   onShareProfileLink: (profile: CommunityCreatorProfileDto) => void;
   onCollaborate: (post: CommunityPostDto | null, profile: CommunityCreatorProfileDto) => void;
+  onOpenProfile?: (userId: string) => void;
+  onEditPost?: (post: CommunityPostDto) => void;
+  onArchivePost?: (post: CommunityPostDto) => void;
+  onDeletePost?: (post: CommunityPostDto) => void;
 }
 
 function getInitials(name: string): string {
@@ -133,6 +137,10 @@ export function FacebookCreatorProfileView({
   onSharePost,
   onShareProfileLink,
   onCollaborate,
+  onOpenProfile,
+  onEditPost,
+  onArchivePost,
+  onDeletePost,
 }: FacebookCreatorProfileViewProps) {
   const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
@@ -792,7 +800,7 @@ export function FacebookCreatorProfileView({
                         </div>
                       </div>
 
-                      {!profile.is_own_profile && (
+                      {!profile.is_own_profile ? (
                         <button
                           type="button"
                           onClick={() => onCollaborate(post, profile)}
@@ -800,6 +808,36 @@ export function FacebookCreatorProfileView({
                         >
                           {isClientViewer ? 'Book' : 'Collaborate'}
                         </button>
+                      ) : (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {onEditPost && (
+                            <button
+                              type="button"
+                              onClick={() => onEditPost(post)}
+                              className="px-2.5 py-1 rounded-lg bg-[#F0F2F5] hover:bg-[#E4E6EB] text-ink text-[11.5px] font-semibold cursor-pointer"
+                            >
+                              Update
+                            </button>
+                          )}
+                          {onArchivePost && (
+                            <button
+                              type="button"
+                              onClick={() => onArchivePost(post)}
+                              className="px-2.5 py-1 rounded-lg bg-[#F0F2F5] hover:bg-[#E4E6EB] text-ink text-[11.5px] font-semibold cursor-pointer"
+                            >
+                              {post.is_archived ? 'Unarchive' : 'Archive'}
+                            </button>
+                          )}
+                          {onDeletePost && (
+                            <button
+                              type="button"
+                              onClick={() => onDeletePost(post)}
+                              className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11.5px] font-semibold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
 
@@ -960,34 +998,63 @@ export function FacebookCreatorProfileView({
                     <div className="px-5 py-3 space-y-3">
                       {isCommentsOpen && post.comments.length > 0 && (
                         <div className="space-y-2.5">
-                          {post.comments.map((cm) => (
-                            <div key={cm.id} className="flex items-start gap-2.5">
-                              <AvatarBadge
-                                src={cm.author_avatar}
-                                name={cm.author_name}
-                                className="w-8 h-8 mt-0.5"
-                                textClass="text-[11px]"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="inline-block max-w-full rounded-2xl bg-[#F0F2F5] px-3.5 py-2">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-[13px] font-bold text-ink">
-                                      {cm.author_name}
-                                    </span>
-                                    <span className="px-1.5 py-0.5 rounded-full bg-forest/10 text-forest text-[9.5px] font-bold uppercase">
-                                      {cm.author_role}
-                                    </span>
+                          {post.comments.map((cm) => {
+                            const canOpenAuthor = Boolean(cm.author_id && onOpenProfile);
+                            return (
+                              <div key={cm.id} className="flex items-start gap-2.5">
+                                {canOpenAuthor ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => cm.author_id && onOpenProfile?.(cm.author_id)}
+                                    title={`View ${cm.author_name}'s profile`}
+                                    className="shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                                  >
+                                    <AvatarBadge
+                                      src={cm.author_avatar}
+                                      name={cm.author_name}
+                                      className="w-8 h-8 mt-0.5"
+                                      textClass="text-[11px]"
+                                    />
+                                  </button>
+                                ) : (
+                                  <AvatarBadge
+                                    src={cm.author_avatar}
+                                    name={cm.author_name}
+                                    className="w-8 h-8 mt-0.5"
+                                    textClass="text-[11px]"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="inline-block max-w-full rounded-2xl bg-[#F0F2F5] px-3.5 py-2">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      {canOpenAuthor ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => cm.author_id && onOpenProfile?.(cm.author_id)}
+                                          className="text-[13px] font-bold text-ink hover:underline cursor-pointer"
+                                        >
+                                          {cm.author_name}
+                                        </button>
+                                      ) : (
+                                        <span className="text-[13px] font-bold text-ink">
+                                          {cm.author_name}
+                                        </span>
+                                      )}
+                                      <span className="px-1.5 py-0.5 rounded-full bg-forest/10 text-forest text-[9.5px] font-bold uppercase">
+                                        {cm.author_role}
+                                      </span>
+                                    </div>
+                                    <p className="text-[13.5px] text-ink/85 mt-0.5 leading-snug">
+                                      {cm.text}
+                                    </p>
                                   </div>
-                                  <p className="text-[13.5px] text-ink/85 mt-0.5 leading-snug">
-                                    {cm.text}
-                                  </p>
-                                </div>
-                                <div className="text-[11px] text-ink/45 pl-3 mt-0.5">
-                                  {formatRelativeTime(cm.created_at_iso, cm.created_at)}
+                                  <div className="text-[11px] text-ink/45 pl-3 mt-0.5">
+                                    {formatRelativeTime(cm.created_at_iso, cm.created_at)}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
 

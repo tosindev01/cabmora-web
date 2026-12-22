@@ -84,7 +84,7 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
           <span className="font-serif text-[16px] text-ink">Studio AI Assistant</span>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/18 border border-gold/40 text-gold-deep text-[10px] font-semibold">
             <Sparkles size={10} />
-            Claude AI
+            Cabmora AI
           </span>
         </div>
         <span className="text-[10.5px] text-ink/50">Private to your studio</span>
@@ -136,7 +136,7 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
           <div className="flex justify-start" role="status" aria-live="polite">
             <div className="bg-canvas border border-gold/40 rounded-xl px-3.5 py-2.5 text-[12.5px] text-ink inline-flex items-center gap-2">
               <Sparkles size={13} className="text-gold-deep animate-spin" />
-              <span>Claude AI is generating your response…</span>
+              <span>Cabmora AI is generating your response…</span>
             </div>
           </div>
         )}
@@ -177,7 +177,7 @@ export function CreatorAiAssistantPanel({ briefing, compact = false }: CreatorAi
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Claude AI about your studio, or tap the mic to speak…"
+          placeholder="Ask Cabmora AI about your studio, or tap the mic to speak…"
           className="flex-1 bg-canvas border border-ink/15 rounded-lg px-3 py-2 text-[13.5px] outline-none focus:border-gold"
         />
         <button

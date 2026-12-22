@@ -28,9 +28,14 @@ import {
   ArrowRight,
   Clapperboard,
   Upload,
+  Pencil,
+  Archive,
+  ArchiveRestore,
+  Trash2,
 } from 'lucide-react';
 import { Modal } from '@cabmora/ui';
 import { PortalAvatar, PortalShell, PortalTopbar } from '@/shared/portal';
+import { useDashboardTheme } from '@/shared/portal/theme';
 import { CLIENT_NAV, CLIENT_NAV_FOOTER, CLIENT_NAV_SECONDARY } from '@/shared/portal/data';
 import { useAuth } from '@/shared/auth';
 import {
@@ -164,8 +169,18 @@ export default function CommunityPage() {
   const [followBusy, setFollowBusy] = useState(false);
 
   // Interactive Filters & Search
+  const [dashboardTheme] = useDashboardTheme();
+  const isDarkTheme = dashboardTheme === 'dark';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCreatorFilter, setSelectedCreatorFilter] = useState<string | null>(null);
+  const [showArchivedOnly, setShowArchivedOnly] = useState(false);
+  const [openPostMenuId, setOpenPostMenuId] = useState<string | null>(null);
+  const [editingPost, setEditingPost] = useState<CommunityPostDto | null>(null);
+  const [editCaption, setEditCaption] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [editDeliverables, setEditDeliverables] = useState('');
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [nearbyLocationActive, setNearbyLocationActive] = useState(false);
   const [showAllCreatorsModal, setShowAllCreatorsModal] = useState(false);
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
@@ -319,8 +334,16 @@ export default function CommunityPage() {
     return Array.from(byId.values());
   }, [feed.posts]);
 
+  const archivedPostsCount = useMemo(
+    () => feed.posts.filter((p) => Boolean(p.is_archived)).length,
+    [feed.posts],
+  );
+
   const filteredPosts = useMemo(() => {
     return feed.posts.filter((post) => {
+      if (showArchivedOnly ? !post.is_archived : Boolean(post.is_archived)) {
+        return false;
+      }
       if (selectedCreatorFilter && post.creator_id !== selectedCreatorFilter) {
         return false;
       }
@@ -338,7 +361,76 @@ export default function CommunityPage() {
 
       return true;
     });
-  }, [feed.posts, selectedCreatorFilter, searchQuery]);
+  }, [feed.posts, selectedCreatorFilter, searchQuery, showArchivedOnly]);
+
+  const openEditPostModal = (post: CommunityPostDto) => {
+    setOpenPostMenuId(null);
+    setEditingPost(post);
+    setEditCaption(post.caption);
+    setEditTitle(post.project_title);
+    setEditLocation(post.location);
+    setEditDeliverables(post.deliverables_summary);
+  };
+
+  const handleSavePostEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingPost || !editCaption.trim()) return;
+    setSavingPostEdit(true);
+    try {
+      const updated = await collaborationApi.updateCommunityPost(editingPost.id, {
+        caption: editCaption.trim(),
+        project_title: editTitle.trim() || editingPost.project_title,
+        location: editLocation.trim(),
+        deliverables_summary: editDeliverables.trim(),
+      });
+      setFeed(updated);
+      setEditingPost(null);
+      if (selectedProfileCreatorId) {
+        void loadCreatorProfile(selectedProfileCreatorId);
+      }
+      showToast('Post updated.');
+    } catch {
+      showToast('Could not update post. Please try again.');
+    } finally {
+      setSavingPostEdit(false);
+    }
+  };
+
+  const handleToggleArchivePost = async (post: CommunityPostDto) => {
+    setOpenPostMenuId(null);
+    const nextArchived = !Boolean(post.is_archived);
+    try {
+      const updated = await collaborationApi.archiveCommunityPost(post.id, nextArchived);
+      setFeed(updated);
+      if (selectedProfileCreatorId) {
+        void loadCreatorProfile(selectedProfileCreatorId);
+      }
+      showToast(
+        nextArchived
+          ? 'Post archived — hidden from the public Community Wall.'
+          : 'Post restored to the Community Wall.',
+      );
+    } catch {
+      showToast('Could not update archive status. Please try again.');
+    }
+  };
+
+  const handleDeletePost = async (post: CommunityPostDto) => {
+    setOpenPostMenuId(null);
+    if (!window.confirm(`Delete "${post.project_title}" permanently? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      const updated = await collaborationApi.deleteCommunityPost(post.id);
+      setFeed(updated);
+      if (selectedProfileCreatorId) {
+        void loadCreatorProfile(selectedProfileCreatorId);
+      }
+      showToast('Post deleted.');
+    } catch {
+      showToast('Could not delete post. Please try again.');
+    }
+  };
 
   const pendingCollaborationsCount = feed.collaborations.filter(
     (c) => c.status === 'pending',
@@ -666,6 +758,10 @@ export default function CommunityPage() {
                 onAddComment={submitCommentForPost}
                 onSharePost={handleSharePostLink}
                 onShareProfileLink={handleShareProfileLink}
+                onOpenProfile={(targetUserId) => navigate(getCreatorProfilePath(targetUserId))}
+                onEditPost={openEditPostModal}
+                onArchivePost={(post) => void handleToggleArchivePost(post)}
+                onDeletePost={(post) => void handleDeletePost(post)}
                 onCollaborate={(post, profile) => {
                   if (post) {
                     setCollabTargetPost(post);
@@ -738,12 +834,14 @@ export default function CommunityPage() {
                           <Search size={19} />
                         </button>
 
-                        {feed.posts.length > 0 && (
+                        {feed.posts.some((p) => !p.is_archived && p.creator_id !== user?.id) && (
                           <button
                             type="button"
                             onClick={() => {
-                              const firstPost = feed.posts[0];
-                              if (firstPost) setCollabTargetPost(firstPost);
+                              const firstOtherPost = feed.posts.find(
+                                (p) => !p.is_archived && p.creator_id !== user?.id,
+                              );
+                              if (firstOtherPost) setCollabTargetPost(firstOtherPost);
                             }}
                             className="h-12 px-4 rounded-full bg-forest-light/80 border border-gold/40 hover:bg-gold hover:text-ink text-canvas flex flex-col items-center justify-center transition-all cursor-pointer shadow-md"
                           >
@@ -756,40 +854,90 @@ export default function CommunityPage() {
                       </div>
                     </div>
 
-                    {/* 2. SEARCH BAR WITH "Use My Location" */}
-                    <div className="mt-6 flex items-center bg-forest/95 border border-canvas/15 focus-within:border-gold rounded-full px-4 py-2.5 shadow-inner">
-                      <Search size={18} className="text-canvas/55 shrink-0" />
+                    {/* 2. SEARCH BAR — Strictly follows active Light / Dark Theme */}
+                    <div
+                      className={`mt-6 flex items-center rounded-full px-4 py-2.5 shadow-sm border transition-colors ${
+                        isDarkTheme
+                          ? 'bg-forest-dark border-canvas/20 focus-within:border-gold text-canvas'
+                          : 'bg-white border-ink/15 focus-within:border-gold text-ink'
+                      }`}
+                    >
+                      <Search
+                        size={18}
+                        className={`shrink-0 ${isDarkTheme ? 'text-canvas/60' : 'text-ink/50'}`}
+                      />
                       <input
                         ref={searchInputRef}
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search creators or completed jobs..."
-                        className="flex-1 bg-transparent px-3 text-[13.5px] text-white placeholder:text-canvas/50 outline-none"
+                        className={`flex-1 bg-transparent px-3 text-[13.5px] outline-none ${
+                          isDarkTheme
+                            ? 'text-canvas placeholder:text-canvas/50'
+                            : 'text-ink placeholder:text-ink/45'
+                        }`}
                       />
                       {searchQuery && (
                         <button
                           type="button"
                           onClick={() => setSearchQuery('')}
-                          className="text-canvas/50 hover:text-white mr-2 cursor-pointer"
+                          className={`mr-2 cursor-pointer ${
+                            isDarkTheme
+                              ? 'text-canvas/55 hover:text-canvas'
+                              : 'text-ink/45 hover:text-ink'
+                          }`}
                         >
                           <X size={15} />
                         </button>
                       )}
-                      <div className="h-5 w-px bg-canvas/15 mx-2" />
+                      <div
+                        className={`h-5 w-px mx-2 ${isDarkTheme ? 'bg-canvas/20' : 'bg-ink/15'}`}
+                      />
                       <button
                         type="button"
                         onClick={handleUseMyLocation}
                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
                           nearbyLocationActive
                             ? 'bg-gold text-ink'
-                            : 'text-gold hover:bg-forest-light'
+                            : isDarkTheme
+                              ? 'text-gold hover:bg-forest-light'
+                              : 'text-ink hover:bg-canvas'
                         }`}
                       >
                         <Navigation size={13} className="fill-current" />
                         <span>Use My Location</span>
                       </button>
                     </div>
+
+                    {/* Active vs Archived Filter Bar (when creator has archived posts) */}
+                    {(archivedPostsCount > 0 || showArchivedOnly) && (
+                      <div className="mt-4 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowArchivedOnly(false)}
+                          className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
+                            !showArchivedOnly
+                              ? 'bg-gold text-ink'
+                              : 'bg-forest-light/70 text-canvas/75 hover:text-canvas border border-canvas/15'
+                          }`}
+                        >
+                          Community Feed
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowArchivedOnly(true)}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
+                            showArchivedOnly
+                              ? 'bg-gold text-ink'
+                              : 'bg-forest-light/70 text-canvas/75 hover:text-canvas border border-canvas/15'
+                          }`}
+                        >
+                          <Archive size={13} />
+                          <span>My Archived ({archivedPostsCount})</span>
+                        </button>
+                      </div>
+                    )}
 
                     {/* 3. ACTIVE CREATORS CAROUSEL — Only shown when real creators have published posts */}
                     {activeCreators.length > 0 && (
@@ -950,6 +1098,8 @@ export default function CommunityPage() {
                           (u) => Boolean(u) && !brokenMediaUrls[u],
                         );
                         const creatorProfileUrl = getCreatorProfilePath(post.creator_id);
+                        const isOwnPost = Boolean(user && post.creator_id === user.id);
+                        const canManagePost = isOwnPost || user?.role === 'admin';
 
                         return (
                           <article
@@ -997,6 +1147,11 @@ export default function CommunityPage() {
                                     <span className="px-2 py-0.5 rounded-full bg-forest-light text-gold text-[10px] font-bold uppercase tracking-wider border border-gold/25">
                                       ✓ Completed Job
                                     </span>
+                                    {post.is_archived && (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase tracking-wider border border-amber-400/30">
+                                        Archived
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="flex items-center gap-1.5 text-[12px] text-canvas/65 mt-0.5 flex-wrap">
                                     {post.creator_handle && (
@@ -1027,14 +1182,69 @@ export default function CommunityPage() {
                                 </div>
                               </div>
 
-                              <button
-                                type="button"
-                                onClick={() => setCollabTargetPost(post)}
-                                title="Collaborate or Book Creator"
-                                className="p-2 rounded-full text-canvas/60 hover:text-gold hover:bg-forest-light transition-colors cursor-pointer"
-                              >
-                                <MoreVertical size={18} />
-                              </button>
+                              {canManagePost ? (
+                                <div className="relative">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenPostMenuId((prev) =>
+                                        prev === post.id ? null : post.id,
+                                      )
+                                    }
+                                    title="Manage post"
+                                    className="p-2 rounded-full text-canvas/70 hover:text-gold hover:bg-forest-light transition-colors cursor-pointer"
+                                  >
+                                    <MoreVertical size={18} />
+                                  </button>
+                                  {openPostMenuId === post.id && (
+                                    <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-forest-dark border border-gold/30 shadow-2xl py-1.5 z-30">
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditPostModal(post)}
+                                        className="w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-canvas hover:bg-forest-light hover:text-gold flex items-center gap-2 cursor-pointer"
+                                      >
+                                        <Pencil size={14} />
+                                        <span>Update Post</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleToggleArchivePost(post)}
+                                        className="w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-canvas hover:bg-forest-light hover:text-gold flex items-center gap-2 cursor-pointer"
+                                      >
+                                        {post.is_archived ? (
+                                          <>
+                                            <ArchiveRestore size={14} />
+                                            <span>Unarchive Post</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Archive size={14} />
+                                            <span>Archive Post</span>
+                                          </>
+                                        )}
+                                      </button>
+                                      <div className="my-1 border-t border-canvas/10" />
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleDeletePost(post)}
+                                        className="w-full px-3.5 py-2 text-left text-[12.5px] font-semibold text-red-400 hover:bg-red-500/15 flex items-center gap-2 cursor-pointer"
+                                      >
+                                        <Trash2 size={14} />
+                                        <span>Delete Post</span>
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setCollabTargetPost(post)}
+                                  title="Collaborate or Book Creator"
+                                  className="p-2 rounded-full text-canvas/60 hover:text-gold hover:bg-forest-light transition-colors cursor-pointer"
+                                >
+                                  <MoreVertical size={18} />
+                                </button>
+                              )}
                             </div>
 
                             {/* Post Caption + Hashtags */}
@@ -1221,64 +1431,95 @@ export default function CommunityPage() {
                                 </button>
                               </div>
 
-                              <div className="flex items-center gap-3">
-                                <div className="h-4 w-px bg-canvas/15" />
-                                {isAutoFollowed ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setCollabTargetPost(post)}
-                                    title="Auto-followed on first like • Click to propose collaboration"
-                                    className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-gold hover:text-gold-tint cursor-pointer"
-                                  >
-                                    <Users size={15} className="text-gold" />
-                                    <span>Following</span>
-                                    <ChevronDown size={13} />
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setCollabTargetPost(post)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/20 border border-gold/40 text-[12px] font-bold text-gold hover:bg-gold hover:text-ink transition-colors cursor-pointer"
-                                  >
-                                    <Handshake size={14} />
-                                    <span>Collaborate</span>
-                                  </button>
-                                )}
-                              </div>
+                              {!isOwnPost && (
+                                <div className="flex items-center gap-3">
+                                  <div className="h-4 w-px bg-canvas/15" />
+                                  {isAutoFollowed ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setCollabTargetPost(post)}
+                                      title="Auto-followed on first like • Click to propose collaboration"
+                                      className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-gold hover:text-gold-tint cursor-pointer"
+                                    >
+                                      <Users size={15} className="text-gold" />
+                                      <span>Following</span>
+                                      <ChevronDown size={13} />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setCollabTargetPost(post)}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/20 border border-gold/40 text-[12px] font-bold text-gold hover:bg-gold hover:text-ink transition-colors cursor-pointer"
+                                    >
+                                      <Handshake size={14} />
+                                      <span>Collaborate</span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
 
                             {/* Expandable Comments Thread */}
                             {isCommentsOpen && post.comments.length > 0 && (
                               <div className="space-y-2.5 pt-1">
-                                {post.comments.map((cm) => (
-                                  <div
-                                    key={cm.id}
-                                    className="p-3 rounded-2xl bg-forest-dark/90 border border-canvas/10 flex items-start gap-3"
-                                  >
-                                    <AvatarCircle
-                                      src={cm.author_avatar}
-                                      name={cm.author_name}
-                                      sizeClass="w-8 h-8"
-                                      textClass="text-[11px]"
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center justify-between gap-2">
-                                        <div className="flex items-center gap-2">
-                                          <span className="text-[12.5px] font-semibold text-white">
-                                            {cm.author_name}
-                                          </span>
-                                          <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase">
-                                            {cm.author_role}
+                                {post.comments.map((cm) => {
+                                  const commenterProfileUrl = cm.author_id
+                                    ? getCreatorProfilePath(cm.author_id)
+                                    : null;
+                                  return (
+                                    <div
+                                      key={cm.id}
+                                      className="p-3 rounded-2xl bg-forest-dark/90 border border-canvas/10 flex items-start gap-3"
+                                    >
+                                      {commenterProfileUrl ? (
+                                        <Link
+                                          to={commenterProfileUrl}
+                                          title={`View ${cm.author_name}'s profile`}
+                                          className="shrink-0 hover:opacity-90 transition-opacity cursor-pointer"
+                                        >
+                                          <AvatarCircle
+                                            src={cm.author_avatar}
+                                            name={cm.author_name}
+                                            sizeClass="w-8 h-8"
+                                            textClass="text-[11px]"
+                                          />
+                                        </Link>
+                                      ) : (
+                                        <AvatarCircle
+                                          src={cm.author_avatar}
+                                          name={cm.author_name}
+                                          sizeClass="w-8 h-8"
+                                          textClass="text-[11px]"
+                                        />
+                                      )}
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <div className="flex items-center gap-2">
+                                            {commenterProfileUrl ? (
+                                              <Link
+                                                to={commenterProfileUrl}
+                                                className="text-[12.5px] font-semibold text-white hover:text-gold hover:underline transition-colors cursor-pointer"
+                                              >
+                                                {cm.author_name}
+                                              </Link>
+                                            ) : (
+                                              <span className="text-[12.5px] font-semibold text-white">
+                                                {cm.author_name}
+                                              </span>
+                                            )}
+                                            <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[9.5px] font-bold uppercase">
+                                              {cm.author_role}
+                                            </span>
+                                          </div>
+                                          <span className="text-[10.5px] text-canvas/45">
+                                            {formatRelativeTime(cm.created_at_iso, cm.created_at)}
                                           </span>
                                         </div>
-                                        <span className="text-[10.5px] text-canvas/45">
-                                          {formatRelativeTime(cm.created_at_iso, cm.created_at)}
-                                        </span>
+                                        <p className="text-[12.5px] text-canvas/80 mt-1">{cm.text}</p>
                                       </div>
-                                      <p className="text-[12.5px] text-canvas/80 mt-1">{cm.text}</p>
                                     </div>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             )}
 
@@ -1644,6 +1885,83 @@ export default function CommunityPage() {
                   >
                     <Share2 size={14} />
                     <span>{submitting ? 'Publishing...' : 'Publish Completed Job'}</span>
+                  </button>
+                </div>
+              </form>
+            </Modal>
+          )}
+
+          {/* Modal 1b: Update / Edit Community Post */}
+          {editingPost && (
+            <Modal
+              open
+              onOpenChange={(next) => !next && setEditingPost(null)}
+              size="md"
+              title="Update Community Post"
+            >
+              <form onSubmit={(e) => void handleSavePostEdit(e)} className="space-y-4">
+                <div>
+                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-semibold mb-1.5">
+                    Project / Post Title
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full bg-canvas border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-semibold mb-1.5">
+                      Location
+                    </label>
+                    <input
+                      type="text"
+                      value={editLocation}
+                      onChange={(e) => setEditLocation(e.target.value)}
+                      className="w-full bg-canvas border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-semibold mb-1.5">
+                      Deliverables Summary
+                    </label>
+                    <input
+                      type="text"
+                      value={editDeliverables}
+                      onChange={(e) => setEditDeliverables(e.target.value)}
+                      className="w-full bg-canvas border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-semibold mb-1.5">
+                    Caption
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={editCaption}
+                    onChange={(e) => setEditCaption(e.target.value)}
+                    className="w-full bg-canvas border border-ink/15 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-gold"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2 border-t border-ink/10">
+                  <button
+                    type="button"
+                    onClick={() => setEditingPost(null)}
+                    className="px-4 py-2 rounded-xl border border-ink/15 text-[12.5px] font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPostEdit || !editCaption.trim()}
+                    className="px-5 py-2 rounded-xl bg-gold text-ink font-semibold text-[12.5px] hover:bg-gold-dark disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingPostEdit ? 'Saving…' : 'Save Changes'}
                   </button>
                 </div>
               </form>
