@@ -82,6 +82,8 @@ export type {
 } from './creatorEnquiries';
 export type { CreateCreatorInvoiceRequest } from './creatorBilling';
 export type {
+  CreatorCustomerCreate,
+  CreatorCustomerCreateResult,
   CreatorCustomerOption,
   CreatorProjectCreate,
   CreatorProjectPatch,

@@ -2,14 +2,17 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
   CloudSun,
+  Copy,
   Folder,
   Globe,
   LayoutGrid,
   List,
   Lock,
+  Mail,
   MapPin,
   MessageSquare,
   Navigation,
@@ -18,6 +21,8 @@ import {
   Settings2,
   Share2,
   Shield,
+  UserPlus,
+  UserX,
   Users,
   X,
 } from 'lucide-react';
@@ -141,12 +146,26 @@ export default function ProjectsPage() {
   const [stageFilter, setStageFilter] = useState<'all' | ProjectStage>('all');
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
 
-  // Create Project modal
+  // Create Project modal (3-mode client picker matching Admin Console)
+  type ClientMode = 'existing' | 'new' | 'none';
   const [createOpen, setCreateOpen] = useState(false);
+  const [clientMode, setClientMode] = useState<ClientMode>('existing');
   const [customers, setCustomers] = useState<CreatorCustomerOption[]>([]);
+  const [clientSearch, setClientSearch] = useState('');
+  const [clientSearchLoading, setClientSearchLoading] = useState(false);
+  const [clientSearchQueried, setClientSearchQueried] = useState(false);
+  const [pickedClient, setPickedClient] = useState<CreatorCustomerOption | null>(null);
+  const [newClientFirstName, setNewClientFirstName] = useState('');
+  const [newClientLastName, setNewClientLastName] = useState('');
+  const [newClientEmail, setNewClientEmail] = useState('');
+  const [newClientPhone, setNewClientPhone] = useState('');
+  const [createModalError, setCreateModalError] = useState<string | null>(null);
+  const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
+  const [createdInviteEmail, setCreatedInviteEmail] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
   const [newTitle, setNewTitle] = useState('');
   const [newEventType, setNewEventType] = useState('Wedding');
-  const [newCustomerId, setNewCustomerId] = useState('');
   const [newStage, setNewStage] = useState<ProjectStage>('booked');
   const [newLocation, setNewLocation] = useState('');
   const [newEventDate, setNewEventDate] = useState('');
@@ -242,7 +261,31 @@ export default function ProjectsPage() {
     };
   }, [loadAll]);
 
+  const resetCreateModal = () => {
+    setClientMode('existing');
+    setClientSearch('');
+    setPickedClient(null);
+    setClientSearchQueried(false);
+    setNewClientFirstName('');
+    setNewClientLastName('');
+    setNewClientEmail('');
+    setNewClientPhone('');
+    setCreateModalError(null);
+    setCreatedInviteUrl(null);
+    setCreatedInviteEmail(null);
+    setCopiedInvite(false);
+    setNewTitle('');
+    setNewEventType('Wedding');
+    setNewStage('booked');
+    setNewLocation('');
+    setNewEventDate('');
+    setNewDeadline('');
+    setNewPrice('');
+    setNewDescription('');
+  };
+
   const openCreateModal = async () => {
+    resetCreateModal();
     setCreateOpen(true);
     try {
       const list = await creatorProjectsApi.listCustomers();
@@ -252,16 +295,104 @@ export default function ProjectsPage() {
     }
   };
 
+  // Debounced live search when in "Existing client" mode
+  useEffect(() => {
+    if (!createOpen || clientMode !== 'existing') return;
+    const q = clientSearch.trim();
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setClientSearchLoading(true);
+      creatorProjectsApi
+        .listCustomers(q || undefined)
+        .then((list) => {
+          if (cancelled) return;
+          setCustomers(list);
+          setClientSearchQueried(q.length >= 2);
+          // Auto-prefill inline email/name prompt if searched client is not in database
+          if (q.length >= 2 && list.length === 0) {
+            if (q.includes('@')) {
+              setNewClientEmail((prev) => prev || q);
+            } else {
+              const parts = q.split(/\s+/).filter(Boolean);
+              if (parts.length >= 1) setNewClientFirstName((prev) => prev || parts[0]!);
+              if (parts.length >= 2) setNewClientLastName((prev) => prev || parts.slice(1).join(' '));
+            }
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setCustomers([]);
+            setClientSearchQueried(q.length >= 2);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setClientSearchLoading(false);
+        });
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [createOpen, clientMode, clientSearch]);
+
+  const existingNotFound =
+    clientMode === 'existing' &&
+    !pickedClient &&
+    clientSearch.trim().length >= 2 &&
+    !clientSearchLoading &&
+    clientSearchQueried &&
+    customers.length === 0;
+
   const handleCreateProject = async (e: FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
+    setCreateModalError(null);
+
+    const needsNewClientAccount = clientMode === 'new' || existingNotFound;
+    if (clientMode === 'existing' && !pickedClient && !existingNotFound) {
+      setCreateModalError(
+        'Select an existing client, search by name/email, or choose "Create their account" / "Decide later".',
+      );
+      return;
+    }
+    if (needsNewClientAccount) {
+      if (!newClientEmail.trim() || !newClientEmail.includes('@')) {
+        setCreateModalError('Please enter a valid email address for the client.');
+        return;
+      }
+      if (!newClientFirstName.trim() || !newClientLastName.trim()) {
+        setCreateModalError('Please enter the client’s first name and last name.');
+        return;
+      }
+    }
+
     setCreating(true);
     setError(null);
     try {
+      let customerId: string | null = null;
+      let inviteUrl: string | null = null;
+      let invitedEmail: string | null = null;
+
+      if (clientMode === 'existing' && pickedClient) {
+        customerId = pickedClient.id;
+      } else if (needsNewClientAccount) {
+        const provisioned = await creatorProjectsApi.createCustomer({
+          first_name: newClientFirstName.trim(),
+          last_name: newClientLastName.trim(),
+          email: newClientEmail.trim(),
+          phone: newClientPhone.trim() || undefined,
+        });
+        customerId = provisioned.id;
+        if (provisioned.invite_url) {
+          inviteUrl = provisioned.invite_url;
+          invitedEmail = provisioned.email;
+        }
+      }
+
       const created = await creatorProjectsApi.createProject({
         title: newTitle.trim(),
         event_type: newEventType.trim() || 'General',
-        customer_id: newCustomerId || null,
+        customer_id: customerId,
         stage: newStage,
         location: newLocation.trim() || undefined,
         event_date: newEventDate || null,
@@ -270,17 +401,18 @@ export default function ProjectsPage() {
         description: newDescription.trim() || undefined,
       });
       setProjects((prev) => [created, ...prev]);
-      setCreateOpen(false);
-      setNewTitle('');
-      setNewLocation('');
-      setNewEventDate('');
-      setNewDeadline('');
-      setNewPrice('');
-      setNewDescription('');
-      setNewCustomerId('');
-      showToast(`Project "${created.title}" created and synced to database.`);
+
+      if (inviteUrl) {
+        setCreatedInviteUrl(inviteUrl);
+        setCreatedInviteEmail(invitedEmail);
+        showToast(`Project "${created.title}" created & client invited via email.`);
+      } else {
+        setCreateOpen(false);
+        resetCreateModal();
+        showToast(`Project "${created.title}" created and synced to database.`);
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create project.');
+      setCreateModalError(err instanceof ApiError ? err.message : 'Could not create project.');
     } finally {
       setCreating(false);
     }
@@ -738,163 +870,469 @@ export default function ProjectsPage() {
             </div>
           </main>
 
-          {/* Create Project Modal */}
+          {/* Create Project Modal — 3-Mode Client Picker (Existing / Create Account / Decide Later) */}
           <Modal
             open={createOpen}
-            onOpenChange={setCreateOpen}
-            title="New Project"
-            description="Creates a real project in PostgreSQL synced immediately with the Client Portal and Admin Console."
-            size="md"
+            onOpenChange={(next) => {
+              setCreateOpen(next);
+              if (!next) resetCreateModal();
+            }}
+            title="New project"
+            description="Book a project and, if you like, set up the client's account at the same time."
+            size="lg"
           >
-            <form onSubmit={handleCreateProject} className="space-y-4">
-              <div>
-                <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                  Project Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Amara & Tunde Wedding Film"
-                  className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                    Event Type *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newEventType}
-                    onChange={(e) => setNewEventType(e.target.value)}
-                    placeholder="Wedding, Corporate, Editorial..."
-                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                  />
+            {createdInviteUrl ? (
+              <div className="space-y-4">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-1">
+                  <div className="flex items-center gap-2 text-[14.5px] font-bold text-emerald-800">
+                    <Mail size={16} />
+                    <span>Project created &amp; client invite sent</span>
+                  </div>
+                  <p className="text-[13px] text-emerald-800/80 leading-relaxed">
+                    We emailed an invite link to{' '}
+                    <strong className="text-emerald-900">{createdInviteEmail}</strong> so they can
+                    set their password and open their client portal. You can also copy the one-time
+                    link below:
+                  </p>
                 </div>
-                <div>
-                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                    Initial Stage
-                  </label>
-                  <Select
-                    value={newStage}
-                    onChange={(e) => setNewStage(e.target.value as ProjectStage)}
-                    className="w-full bg-white border border-ink/15 rounded-lg pl-3.5 pr-9 py-2.5 text-[14px] outline-none focus:border-gold"
+
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={createdInviteUrl}
+                    className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 font-mono text-[12.5px] text-ink outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(createdInviteUrl);
+                      setCopiedInvite(true);
+                    }}
+                    className="px-3.5 py-2.5 rounded-lg border border-ink/15 text-ink/75 hover:border-gold hover:text-ink cursor-pointer shrink-0 inline-flex items-center gap-1.5 text-[12.5px] font-semibold"
+                    aria-label="Copy invite link"
                   >
-                    {ALL_STAGES.map((st) => (
-                      <option key={st} value={st}>
-                        {STAGE_LABEL[st]}
-                      </option>
-                    ))}
-                  </Select>
+                    {copiedInvite ? <Check size={15} /> : <Copy size={15} />}
+                    <span>{copiedInvite ? 'Copied' : 'Copy'}</span>
+                  </button>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                  Client Account
-                </label>
-                <Select
-                  value={newCustomerId}
-                  onChange={(e) => setNewCustomerId(e.target.value)}
-                  className="w-full bg-white border border-ink/15 rounded-lg pl-3.5 pr-9 py-2.5 text-[14px] outline-none focus:border-gold"
-                >
-                  <option value="">Unassigned (attach client later)</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.full_name} ({c.email})
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                    Event Date
-                  </label>
-                  <input
-                    type="date"
-                    value={newEventDate}
-                    onChange={(e) => setNewEventDate(e.target.value)}
-                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                    Delivery Deadline
-                  </label>
-                  <input
-                    type="date"
-                    value={newDeadline}
-                    onChange={(e) => setNewDeadline(e.target.value)}
-                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                    Location
-                  </label>
-                  <input
-                    type="text"
-                    value={newLocation}
-                    onChange={(e) => setNewLocation(e.target.value)}
-                    placeholder="London, Manchester, Lake Como..."
-                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                    Agreed Price (£)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={newPrice}
-                    onChange={(e) => setNewPrice(e.target.value)}
-                    placeholder="2500"
-                    className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
-                  Brief / Notes
-                </label>
-                <textarea
-                  rows={3}
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  placeholder="Deliverables, schedule, special requests..."
-                  className="w-full bg-white border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setCreateOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-ink/15 text-[13px] text-ink/70 hover:bg-white cursor-pointer"
+                  onClick={() => {
+                    setCreateOpen(false);
+                    resetCreateModal();
+                  }}
+                  className="w-full bg-ink text-canvas px-5 py-2.5 rounded-full text-[13px] font-bold tracking-[0.06em] uppercase hover:bg-gold hover:text-ink transition-colors cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="px-5 py-2 rounded-lg bg-ink text-canvas text-[13px] font-semibold hover:bg-gold hover:text-ink transition-colors disabled:opacity-60 cursor-pointer"
-                >
-                  {creating ? 'Creating…' : 'Create Project'}
+                  Done
                 </button>
               </div>
-            </form>
+            ) : (
+              <form onSubmit={handleCreateProject} className="space-y-5">
+                {createModalError && (
+                  <div
+                    role="alert"
+                    className="bg-red-50 border border-red-200 text-red-800 px-4 py-2.5 rounded-xl text-[13.5px] font-medium"
+                  >
+                    {createModalError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Project Title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="e.g. Amara & Tunde Wedding Film"
+                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Event Type *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      list="creator-event-types"
+                      value={newEventType}
+                      onChange={(e) => setNewEventType(e.target.value)}
+                      placeholder="Wedding"
+                      autoComplete="off"
+                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    />
+                    <datalist id="creator-event-types">
+                      <option value="Wedding" />
+                      <option value="Corporate Event" />
+                      <option value="Editorial / Commercial" />
+                      <option value="Portrait Session" />
+                      <option value="Music Video / Film" />
+                      <option value="Birthday / Private Event" />
+                    </datalist>
+                    <p className="text-[11.5px] text-ink/45 mt-1">
+                      Pick one that exists, or type a new one to create it.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Initial Stage
+                    </label>
+                    <Select
+                      value={newStage}
+                      onChange={(e) => setNewStage(e.target.value as ProjectStage)}
+                      className="w-full bg-canvas border border-ink/15 rounded-lg pl-3.5 pr-9 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    >
+                      {ALL_STAGES.map((st) => (
+                        <option key={st} value={st}>
+                          {STAGE_LABEL[st]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Event Date
+                    </label>
+                    <input
+                      type="date"
+                      value={newEventDate}
+                      onChange={(e) => setNewEventDate(e.target.value)}
+                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Delivery Deadline
+                    </label>
+                    <input
+                      type="date"
+                      value={newDeadline}
+                      onChange={(e) => setNewDeadline(e.target.value)}
+                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Location
+                    </label>
+                    <input
+                      type="text"
+                      value={newLocation}
+                      onChange={(e) => setNewLocation(e.target.value)}
+                      placeholder="London, Manchester, Lake Como..."
+                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                      Agreed Price (£)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={newPrice}
+                      onChange={(e) => setNewPrice(e.target.value)}
+                      placeholder="2500"
+                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+                </div>
+
+                {/* CLIENT SECTION — Existing client / Create their account / Decide later */}
+                <fieldset className="border-t border-ink/10 pt-4 space-y-3">
+                  <legend className="text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold pr-2">
+                    Client
+                  </legend>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          id: 'existing',
+                          label: 'Existing client',
+                          icon: Users,
+                          hint: 'They already have an account.',
+                        },
+                        {
+                          id: 'new',
+                          label: 'Create their account',
+                          icon: UserPlus,
+                          hint: 'We email them a link to set a password — they never have to sign up.',
+                        },
+                        {
+                          id: 'none',
+                          label: 'Decide later',
+                          icon: UserX,
+                          hint: 'Assign a client once you know them.',
+                        },
+                      ] as const
+                    ).map(({ id, label: modeLabel, icon: Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setClientMode(id);
+                          setCreateModalError(null);
+                        }}
+                        aria-pressed={clientMode === id}
+                        className={`px-3 py-2.5 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                          clientMode === id
+                            ? 'bg-ink text-canvas border-ink shadow-xs'
+                            : 'bg-canvas text-ink/75 border-ink/15 hover:border-gold/60'
+                        }`}
+                      >
+                        <Icon size={14} />
+                        <span>{modeLabel}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="text-[12.5px] text-ink/60">
+                    {clientMode === 'existing'
+                      ? 'They already have an account. Search by name or enter their email address.'
+                      : clientMode === 'new'
+                        ? 'We email them a link to set a password — they never have to sign up.'
+                        : 'Assign a client once you know them.'}
+                  </p>
+
+                  {clientMode === 'existing' && (
+                    <div className="space-y-3">
+                      <div className="relative">
+                        <Search
+                          size={15}
+                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40"
+                        />
+                        <input
+                          type="text"
+                          value={pickedClient ? `${pickedClient.full_name} (${pickedClient.email})` : clientSearch}
+                          onChange={(e) => {
+                            setPickedClient(null);
+                            setClientSearch(e.target.value);
+                            setClientSearchQueried(false);
+                          }}
+                          placeholder="Search clients by name or email..."
+                          aria-label="Search clients"
+                          className="w-full bg-canvas border border-ink/15 rounded-lg pl-9 pr-9 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                        />
+                        {(pickedClient || clientSearch) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPickedClient(null);
+                              setClientSearch('');
+                              setClientSearchQueried(false);
+                            }}
+                            aria-label="Clear client search"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/45 hover:text-ink cursor-pointer"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+
+                      {pickedClient && (
+                        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px]">
+                          <div className="min-w-0">
+                            <span className="font-bold">{pickedClient.full_name}</span>{' '}
+                            <span className="opacity-80">({pickedClient.email})</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPickedClient(null)}
+                            className="text-[12px] font-semibold underline cursor-pointer shrink-0"
+                          >
+                            Change
+                          </button>
+                        </div>
+                      )}
+
+                      {!pickedClient && customers.length > 0 && (
+                        <ul className="border border-ink/15 rounded-xl divide-y divide-ink/10 max-h-44 overflow-y-auto bg-white">
+                          {customers.map((c) => (
+                            <li key={c.id}>
+                              <button
+                                type="button"
+                                onClick={() => setPickedClient(c)}
+                                className="w-full text-left px-3.5 py-2.5 hover:bg-canvas transition-colors cursor-pointer"
+                              >
+                                <span className="text-[13.5px] font-semibold text-ink block">
+                                  {c.full_name}
+                                </span>
+                                <span className="text-[12px] text-ink/55">{c.email}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {/* Client not in database → Request email & details right here */}
+                      {existingNotFound && (
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-3">
+                          <div className="space-y-0.5">
+                            <div className="text-[13px] font-bold text-amber-900 flex items-center gap-1.5">
+                              <Mail size={14} />
+                              <span>No existing client found in database</span>
+                            </div>
+                            <p className="text-[12px] text-amber-900/80">
+                              &ldquo;{clientSearch.trim()}&rdquo; isn&rsquo;t registered yet. Enter
+                              their name &amp; email address below to create their client account
+                              and email them an invite link automatically:
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-[11px] uppercase tracking-[0.12em] text-amber-900/80 font-bold mb-1">
+                                First Name *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={newClientFirstName}
+                                onChange={(e) => setNewClientFirstName(e.target.value)}
+                                placeholder="e.g. Amara"
+                                className="w-full bg-white border border-ink/15 rounded-lg px-3 py-2 text-[13.5px] text-ink outline-none focus:border-gold"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] uppercase tracking-[0.12em] text-amber-900/80 font-bold mb-1">
+                                Last Name *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={newClientLastName}
+                                onChange={(e) => setNewClientLastName(e.target.value)}
+                                placeholder="e.g. Okafor"
+                                className="w-full bg-white border border-ink/15 rounded-lg px-3 py-2 text-[13.5px] text-ink outline-none focus:border-gold"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-[11px] uppercase tracking-[0.12em] text-amber-900/80 font-bold mb-1">
+                                Client Email Address *
+                              </label>
+                              <input
+                                type="email"
+                                required
+                                value={newClientEmail}
+                                onChange={(e) => setNewClientEmail(e.target.value)}
+                                placeholder="client@example.com"
+                                className="w-full bg-white border border-ink/15 rounded-lg px-3 py-2 text-[13.5px] text-ink outline-none focus:border-gold"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {clientMode === 'new' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                      <div>
+                        <label className="block text-[11.5px] uppercase tracking-[0.12em] text-ink/60 font-bold mb-1">
+                          First Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newClientFirstName}
+                          onChange={(e) => setNewClientFirstName(e.target.value)}
+                          placeholder="e.g. Amara"
+                          className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11.5px] uppercase tracking-[0.12em] text-ink/60 font-bold mb-1">
+                          Last Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newClientLastName}
+                          onChange={(e) => setNewClientLastName(e.target.value)}
+                          placeholder="e.g. Okafor"
+                          className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11.5px] uppercase tracking-[0.12em] text-ink/60 font-bold mb-1">
+                          Client Email Address *
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={newClientEmail}
+                          onChange={(e) => setNewClientEmail(e.target.value)}
+                          placeholder="client@example.com"
+                          className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11.5px] uppercase tracking-[0.12em] text-ink/60 font-bold mb-1">
+                          Phone (optional)
+                        </label>
+                        <input
+                          type="tel"
+                          value={newClientPhone}
+                          onChange={(e) => setNewClientPhone(e.target.value)}
+                          placeholder="+44 7..."
+                          className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </fieldset>
+
+                <div>
+                  <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
+                    Brief / Notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    placeholder="Deliverables, schedule, special requests..."
+                    className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateOpen(false);
+                      resetCreateModal();
+                    }}
+                    className="px-4 py-2.5 rounded-full border border-ink/15 text-[13px] font-semibold text-ink/70 hover:bg-canvas cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={creating}
+                    className="px-6 py-2.5 rounded-full bg-ink text-canvas text-[13px] font-bold tracking-[0.06em] uppercase hover:bg-gold hover:text-ink transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {creating
+                      ? 'Creating…'
+                      : clientMode === 'new' || existingNotFound
+                        ? 'Create Project & Invite Client'
+                        : 'Create Project'}
+                  </button>
+                </div>
+              </form>
+            )}
           </Modal>
 
           {/* Per-Project Settings & Team Assignment Modal */}

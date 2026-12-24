@@ -8,6 +8,21 @@ export interface CreatorCustomerOption {
   email: string;
 }
 
+export interface CreatorCustomerCreate {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone?: string;
+}
+
+export interface CreatorCustomerCreateResult {
+  id: string;
+  full_name: string;
+  email: string;
+  invite_url?: string | null;
+  already_existed?: boolean;
+}
+
 export interface CreatorProjectCreate {
   title: string;
   event_type: string;
@@ -43,8 +58,16 @@ export function listProjects(params: Record<string, QueryValue> = {}) {
   return fetchPage<Project>('/creators/me/projects', params);
 }
 
-export function listCustomers() {
-  return apiFetch<CreatorCustomerOption[]>('/creators/me/projects/customers');
+export function listCustomers(q?: string) {
+  const query = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+  return apiFetch<CreatorCustomerOption[]>(`/creators/me/projects/customers${query}`);
+}
+
+export function createCustomer(body: CreatorCustomerCreate) {
+  return apiFetch<CreatorCustomerCreateResult>('/creators/me/projects/customers', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }
 
 export function createProject(body: CreatorProjectCreate) {

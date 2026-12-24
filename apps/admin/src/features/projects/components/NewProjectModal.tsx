@@ -60,8 +60,15 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
   // Existing-client search
   const [search, setSearch] = useState('');
   const [matches, setMatches] = useState<User[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [picked, setPicked] = useState<User | null>(null);
   const debounced = useDebounced(search);
+
+  // Inline / new-client fields (also used when an existing-client search is not in DB)
+  const [newFirstName, setNewFirstName] = useState('');
+  const [newLastName, setNewLastName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
 
   // Shown once after provisioning, because the logging email sender does not
   // actually deliver yet.
@@ -71,22 +78,58 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
   useEffect(() => {
     if (mode !== 'existing' || debounced.trim().length < 2) {
       setMatches([]);
+      setHasSearched(false);
       return;
     }
     let cancelled = false;
+    setSearching(true);
     listUsers({ role: 'customer', q: debounced.trim(), limit: 8 })
-      .then((page) => !cancelled && setMatches(page.items))
-      .catch(() => !cancelled && setMatches([]));
+      .then((page) => {
+        if (cancelled) return;
+        setMatches(page.items);
+        setHasSearched(true);
+        if (page.items.length === 0) {
+          const q = debounced.trim();
+          if (q.includes('@')) {
+            setNewEmail((prev) => prev || q);
+          } else {
+            const parts = q.split(/\s+/).filter(Boolean);
+            if (parts.length >= 1) setNewFirstName((prev) => prev || parts[0]!);
+            if (parts.length >= 2) setNewLastName((prev) => prev || parts.slice(1).join(' '));
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMatches([]);
+          setHasSearched(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSearching(false);
+      });
     return () => {
       cancelled = true;
     };
   }, [debounced, mode]);
 
+  const existingNotFound =
+    mode === 'existing' &&
+    !picked &&
+    debounced.trim().length >= 2 &&
+    !searching &&
+    hasSearched &&
+    matches.length === 0;
+
   const reset = useCallback(() => {
     setMode('existing');
     setSearch('');
     setMatches([]);
+    setHasSearched(false);
     setPicked(null);
+    setNewFirstName('');
+    setNewLastName('');
+    setNewEmail('');
     setError(null);
     setInviteUrl(null);
     setCopied(false);
@@ -97,7 +140,8 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
     const form = new FormData(e.currentTarget);
     setError(null);
 
-    if (mode === 'existing' && !picked) {
+    const provisioningNew = mode === 'new' || existingNotFound;
+    if (mode === 'existing' && !picked && !existingNotFound) {
       setError('Choose a client, or pick another option.');
       return;
     }
@@ -106,15 +150,15 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
     try {
       let customerId: string | undefined;
 
-      if (mode === 'existing') {
-        customerId = picked!.id;
-      } else if (mode === 'new') {
+      if (mode === 'existing' && picked) {
+        customerId = picked.id;
+      } else if (provisioningNew) {
         // Provisioned first: if this fails the project is not created, so we
         // never leave a project orphaned from a client that does not exist.
         const account = await createAccount({
-          email: String(form.get('new_email')),
-          first_name: String(form.get('new_first_name')),
-          last_name: String(form.get('new_last_name')),
+          email: newEmail.trim() || String(form.get('new_email') ?? '').trim(),
+          first_name: newFirstName.trim() || String(form.get('new_first_name') ?? '').trim(),
+          last_name: newLastName.trim() || String(form.get('new_last_name') ?? '').trim(),
         });
         customerId = account.id;
         setInviteUrl(account.invite_url);
@@ -132,7 +176,7 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
 
       // With an invite to hand over, the modal stays open so the link can be
       // copied — it is shown once and cannot be recovered.
-      if (mode !== 'new') {
+      if (!provisioningNew) {
         onOpenChange(false);
         reset();
       }
@@ -320,6 +364,57 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
                     ))}
                   </ul>
                 )}
+                {existingNotFound && (
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-3.5 space-y-3">
+                    <p className="text-[13px] text-amber-900 font-medium">
+                      No client found in the database for &ldquo;{debounced.trim()}&rdquo;. Enter
+                      their details &amp; email below to create their account and email an invite:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="np-nf-first" className={label}>
+                          First name
+                        </label>
+                        <input
+                          id="np-nf-first"
+                          name="new_first_name"
+                          value={newFirstName}
+                          onChange={(e) => setNewFirstName(e.target.value)}
+                          className={field}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="np-nf-last" className={label}>
+                          Last name
+                        </label>
+                        <input
+                          id="np-nf-last"
+                          name="new_last_name"
+                          value={newLastName}
+                          onChange={(e) => setNewLastName(e.target.value)}
+                          className={field}
+                          required
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="np-nf-email" className={label}>
+                          Email
+                        </label>
+                        <input
+                          id="np-nf-email"
+                          name="new_email"
+                          type="email"
+                          value={newEmail}
+                          onChange={(e) => setNewEmail(e.target.value)}
+                          placeholder="client@example.com"
+                          className={field}
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -329,19 +424,41 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
                   <label htmlFor="np-first" className={label}>
                     First name
                   </label>
-                  <input id="np-first" name="new_first_name" className={field} required />
+                  <input
+                    id="np-first"
+                    name="new_first_name"
+                    value={newFirstName}
+                    onChange={(e) => setNewFirstName(e.target.value)}
+                    className={field}
+                    required
+                  />
                 </div>
                 <div>
                   <label htmlFor="np-last" className={label}>
                     Last name
                   </label>
-                  <input id="np-last" name="new_last_name" className={field} required />
+                  <input
+                    id="np-last"
+                    name="new_last_name"
+                    value={newLastName}
+                    onChange={(e) => setNewLastName(e.target.value)}
+                    className={field}
+                    required
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="np-email" className={label}>
                     Email
                   </label>
-                  <input id="np-email" name="new_email" type="email" className={field} required />
+                  <input
+                    id="np-email"
+                    name="new_email"
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    className={field}
+                    required
+                  />
                 </div>
               </div>
             )}
