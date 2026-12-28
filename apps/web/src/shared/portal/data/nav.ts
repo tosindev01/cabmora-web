@@ -33,7 +33,7 @@ export interface PortalNavItem {
  * ten portal pages, which meant adding a screen required editing all of them.
  */
 export const PORTAL_NAV: PortalNavItem[] = [
-  { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
+  { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { label: 'AI Assistants', to: '/ai', icon: Sparkles },
   { label: 'Projects', to: '/projects', icon: Folder },
   { label: 'Client Bookings', to: '/bookings', icon: CalendarCheck },
