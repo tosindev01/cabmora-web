@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   FileText,
+  Handshake,
   Plus,
   Send,
   ShieldCheck,
@@ -14,9 +15,11 @@ import {
 } from 'lucide-react';
 import {
   ApiError,
+  collaborateApi,
   creatorBillingApi,
   creatorProjectsApi,
   type BillingStats,
+  type CollaborateDashboardDto,
   type Invoice,
   type InvoiceDetail,
   type PaymentRow,
@@ -57,17 +60,22 @@ export default function BillingPage() {
   const { subscription } = useSubscription();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'subscription' | 'invoices' | 'payments'>(
+  const [activeTab, setActiveTab] = useState<
+    'subscription' | 'invoices' | 'payments' | 'collaborations'
+  >(
     initialTab === 'subscription'
       ? 'subscription'
       : initialTab === 'payments'
         ? 'payments'
-        : 'invoices',
+        : initialTab === 'collaborations'
+          ? 'collaborations'
+          : 'invoices',
   );
   const [stats, setStats] = useState<BillingStats | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [collabDash, setCollabDash] = useState<CollaborateDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -95,16 +103,18 @@ export default function BillingPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [s, invPage, payPage, projPage] = await Promise.all([
+      const [s, invPage, payPage, projPage, cDash] = await Promise.all([
         creatorBillingApi.getBillingStats(),
         creatorBillingApi.listInvoices({ limit: 100, offset: 0 }),
         creatorBillingApi.listPayments({ limit: 100, offset: 0 }),
         creatorProjectsApi.listProjects({ limit: 100, offset: 0 }),
+        collaborateApi.getDashboard().catch(() => null),
       ]);
       setStats(s);
       setInvoices(invPage.items);
       setPayments(payPage.items);
       setProjects(projPage.items);
+      setCollabDash(cDash);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load live billing data.');
@@ -275,12 +285,12 @@ export default function BillingPage() {
               </div>
 
               {/* Live Postgres KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
                 <div className="bg-white border border-ink/10 rounded-xl p-6">
                   <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
                     Outstanding Balance
                   </div>
-                  <div className="font-serif text-[32px] text-ink mt-2 tabular-nums">
+                  <div className="font-serif text-[30px] text-ink mt-2 tabular-nums">
                     {loading ? '—' : fmtMoney(stats?.outstanding_minor ?? 0, currency)}
                   </div>
                   <div className="text-[12.5px] text-ink/55 mt-1 flex items-center gap-1.5">
@@ -298,11 +308,18 @@ export default function BillingPage() {
                   <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
                     Total Collected
                   </div>
-                  <div className="font-serif text-[32px] text-ink mt-2 tabular-nums">
-                    {loading ? '—' : fmtMoney(stats?.paid_minor ?? 0, currency)}
+                  <div className="font-serif text-[30px] text-ink mt-2 tabular-nums">
+                    {loading
+                      ? '—'
+                      : fmtMoney(
+                          (stats?.paid_minor ?? 0) +
+                            (collabDash?.summary.collaboration_income_minor ?? 0),
+                          currency,
+                        )}
                   </div>
                   <div className="text-[12.5px] text-ink/55 mt-1">
-                    Confirmed across {payments.length} payment(s)
+                    Clients: {fmtMoney(stats?.paid_minor ?? 0, currency)} · Collabs:{' '}
+                    {fmtMoney(collabDash?.summary.collaboration_income_minor ?? 0, currency)}
                   </div>
                 </div>
 
@@ -310,11 +327,27 @@ export default function BillingPage() {
                   <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
                     Pending Verification
                   </div>
-                  <div className="font-serif text-[32px] text-ink mt-2 tabular-nums">
+                  <div className="font-serif text-[30px] text-ink mt-2 tabular-nums">
                     {loading ? '—' : fmtMoney(stats?.pending_minor ?? 0, currency)}
                   </div>
                   <div className="text-[12.5px] text-ink/55 mt-1 flex items-center gap-1.5">
-                    <Clock size={13} /> Awaiting bank transfer / gateway confirmation
+                    <Clock size={13} /> Awaiting bank transfer / gateway
+                  </div>
+                </div>
+
+                <div className="bg-white border border-ink/10 rounded-xl p-6">
+                  <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50 flex items-center gap-1.5">
+                    <Handshake size={13} className="text-gold-deep" />
+                    Collaboration Ledger
+                  </div>
+                  <div className="font-serif text-[30px] text-emerald-700 mt-2 tabular-nums">
+                    {loading
+                      ? '—'
+                      : fmtMoney(collabDash?.summary.collaboration_income_minor ?? 0, currency)}
+                  </div>
+                  <div className="text-[12.5px] text-ink/55 mt-1">
+                    Income · Payouts:{' '}
+                    {fmtMoney(collabDash?.summary.collaboration_expenses_minor ?? 0, currency)}
                   </div>
                 </div>
               </div>
@@ -353,6 +386,20 @@ export default function BillingPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      setActiveTab('collaborations');
+                      setSearchParams({ tab: 'collaborations' }, { replace: true });
+                    }}
+                    className={`py-4 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                      activeTab === 'collaborations'
+                        ? 'border-gold text-ink'
+                        : 'border-transparent text-ink/55 hover:text-ink'
+                    }`}
+                  >
+                    Collaboration Payments ({collabDash?.payments.length ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       setActiveTab('subscription');
                       setSearchParams({ tab: 'subscription' }, { replace: true });
                     }}
@@ -370,6 +417,90 @@ export default function BillingPage() {
                   <div className="p-6 bg-canvas/40">
                     <SubscriptionManagementPanel />
                   </div>
+                ) : activeTab === 'collaborations' ? (
+                  (collabDash?.payments.length ?? 0) === 0 ? (
+                    <div className="p-12 text-center space-y-3">
+                      <Handshake size={32} className="mx-auto text-ink/25" strokeWidth={1.3} />
+                      <h3 className="font-serif text-[20px] text-ink">
+                        No collaboration payments yet
+                      </h3>
+                      <p className="text-[13.5px] text-ink/55 max-w-md mx-auto">
+                        Deposits and balances recorded inside Collaborate automatically reflect here
+                        as Collaboration Income or Collaborator Payouts.
+                      </p>
+                      <Link
+                        to="/collaborate"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-ink text-canvas text-[12.5px] font-semibold hover:bg-gold hover:text-ink transition-colors"
+                      >
+                        Open Collaborate <ArrowUpRight size={14} />
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-canvas/60 border-b border-ink/10 text-[11px] uppercase tracking-[0.14em] text-ink/50">
+                            <th className="py-3.5 px-6 font-medium">Collaboration</th>
+                            <th className="py-3.5 px-4 font-medium">Direction</th>
+                            <th className="py-3.5 px-4 font-medium">Type &amp; Method</th>
+                            <th className="py-3.5 px-4 font-medium">Status</th>
+                            <th className="py-3.5 px-4 font-medium">Date</th>
+                            <th className="py-3.5 px-6 font-medium text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-ink/10 text-[14px]">
+                          {(collabDash?.payments ?? []).map((cp) => (
+                            <tr key={cp.id} className="hover:bg-canvas/50 transition-colors">
+                              <td className="py-4 px-6">
+                                <Link
+                                  to={`/collaborate/${cp.collaboration_id}`}
+                                  className="font-medium text-ink hover:text-gold-deep hover:underline"
+                                >
+                                  {cp.collaboration_title}
+                                </Link>
+                                <div className="text-[12px] text-ink/55">
+                                  {cp.direction === 'income'
+                                    ? `From ${cp.payer_name}`
+                                    : `To ${cp.payee_name}`}{' '}
+                                  · Ref: {cp.reference}
+                                </div>
+                              </td>
+                              <td className="py-4 px-4">
+                                <span
+                                  className={`text-[11px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full border ${
+                                    cp.direction === 'income'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  }`}
+                                >
+                                  {cp.direction === 'income'
+                                    ? 'Collaboration Income'
+                                    : 'Collaborator Payout'}
+                                </span>
+                              </td>
+                              <td className="py-4 px-4 capitalize text-ink/75">
+                                {cp.kind} · {cp.method.replace('_', ' ')}
+                              </td>
+                              <td className="py-4 px-4 capitalize text-ink/75">
+                                {cp.status === 'confirmed' ? 'Accepted' : 'Recorded'}
+                              </td>
+                              <td className="py-4 px-4 text-ink/65 tabular-nums">
+                                {fmtDate(cp.paid_at)}
+                              </td>
+                              <td
+                                className={`py-4 px-6 text-right font-semibold tabular-nums ${
+                                  cp.direction === 'income' ? 'text-emerald-700' : 'text-ink'
+                                }`}
+                              >
+                                {cp.direction === 'income' ? '+' : '-'}
+                                {fmtMoney(cp.amount_minor, cp.currency)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
                 ) : activeTab === 'invoices' ? (
                   invoices.length === 0 ? (
                     <div className="p-12 text-center space-y-3">

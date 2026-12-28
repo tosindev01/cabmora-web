@@ -7,6 +7,7 @@ export type { Page, QueryValue } from './pagination';
 export * as authApi from './auth';
 export type { RegisterOptions } from './auth';
 export * as accountApi from './account';
+export * as collaborateApi from './collaborate';
 export * as collaborationApi from './collaboration';
 export * as creatorBillingApi from './creatorBilling';
 export * as creatorEnquiriesApi from './creatorEnquiries';
@@ -16,6 +17,27 @@ export * as reportsApi from './reports';
 export * as subscriptionsApi from './subscriptions';
 export * as supportApi from './support';
 export * as notificationsApi from './notifications';
+export type {
+  CollaborateCreatorDto,
+  CollaborateDashboardDto,
+  CollaborateDashboardKpiDto,
+  CollaborationActivityDto,
+  CollaborationFileDto,
+  CollaborationMessageDto,
+  CollaborationMilestoneDto,
+  CollaborationPaymentDto,
+  CollaborationPaymentKind,
+  CollaborationPaymentMethod,
+  CollaborationPaymentStatus,
+  CollaborationStatus,
+  CollaborationSummaryDto,
+  CollaborationWorkspaceDto,
+  CollaboratorPartnerCardDto,
+  CreateCollaborationPayload,
+  RecordCollaborationPaymentPayload,
+  ResponsibilityItemDto,
+  UpdateCollaborationPayload,
+} from './collaborate';
 export type {
   AiConversationDetailDto,
   AiConversationSummaryDto,
