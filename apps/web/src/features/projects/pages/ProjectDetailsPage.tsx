@@ -110,6 +110,16 @@ const EMPTY_SETTINGS: SettingsDraft = {
   assigned_team_member_ids: [],
 };
 
+function splitClientFullName(fullName?: string | null): { firstName: string; lastName: string } {
+  const trimmed = (fullName || '').trim();
+  if (!trimmed) return { firstName: '', lastName: '' };
+  const parts = trimmed.split(/\s+/);
+  return {
+    firstName: parts[0] || '',
+    lastName: parts.slice(1).join(' '),
+  };
+}
+
 export default function ProjectDetailsPage() {
   const { id = '' } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -164,6 +174,9 @@ export default function ProjectDetailsPage() {
 
   const handleAssignClientInvite = async (e: FormEvent) => {
     e.preventDefault();
+    if (project?.customer_id) {
+      return;
+    }
     const email = clientEmailInput.trim();
     if (!email) {
       setClientInviteError('Please enter your client’s email address.');
@@ -179,9 +192,12 @@ export default function ProjectDetailsPage() {
       });
       setClientInviteUrl(res.invite_url);
       setClientInviteKind(res.link_kind);
-      setClientEmailInput('');
-      setClientFirstNameInput('');
-      setClientLastNameInput('');
+      const { firstName, lastName } = splitClientFullName(res.full_name);
+      setClientEmailInput(res.email || email);
+      if (firstName || lastName) {
+        setClientFirstNameInput(firstName);
+        setClientLastNameInput(lastName);
+      }
       await loadProject();
       showToast(
         res.link_kind === 'invite'
@@ -280,6 +296,16 @@ export default function ProjectDetailsPage() {
             .catch(() => 0),
         ]);
       setProject(detail);
+      if (detail.customer_id) {
+        const { firstName, lastName } = splitClientFullName(detail.customer_name);
+        setClientEmailInput(detail.customer_email || '');
+        setClientFirstNameInput(firstName);
+        setClientLastNameInput(lastName);
+      } else {
+        setClientEmailInput('');
+        setClientFirstNameInput('');
+        setClientLastNameInput('');
+      }
       setInvoiceCount(invTotal);
       setLogistics(logDto);
       setTick(0);
@@ -837,8 +863,8 @@ export default function ProjectDetailsPage() {
                           </h3>
                           <p className="text-[12.5px] text-ink/60">
                             {project.customer_id
-                              ? 'Copy the client invite or portal link below, or update the client email to invite someone else.'
-                              : 'Created with “Decide later”? Enter your client’s email below to link them to this project, email their invitation, and generate a copyable invite link.'}
+                              ? 'This project is linked to one client. Their details are saved below and you can copy or resend their invite link anytime.'
+                              : 'Enter your client’s name and email below, then click Assign & Invite to link them to this project and reveal their invite link.'}
                           </p>
                         </div>
                         <span
@@ -874,10 +900,17 @@ export default function ProjectDetailsPage() {
                             <input
                               type="email"
                               required
+                              readOnly={Boolean(project.customer_id)}
                               value={clientEmailInput}
-                              onChange={(e) => setClientEmailInput(e.target.value)}
+                              onChange={(e) => {
+                                if (!project.customer_id) setClientEmailInput(e.target.value);
+                              }}
                               placeholder="client@example.com"
-                              className="w-full bg-canvas border border-ink/15 rounded-lg pl-9 pr-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
+                              className={`w-full bg-canvas border border-ink/15 rounded-lg pl-9 pr-3.5 py-2.5 text-[14px] outline-none ${
+                                project.customer_id
+                                  ? 'opacity-80 cursor-default'
+                                  : 'focus:border-gold'
+                              }`}
                             />
                           </div>
                         </div>
@@ -888,10 +921,17 @@ export default function ProjectDetailsPage() {
                           </label>
                           <input
                             type="text"
+                            readOnly={Boolean(project.customer_id)}
                             value={clientFirstNameInput}
-                            onChange={(e) => setClientFirstNameInput(e.target.value)}
-                            placeholder="Optional"
-                            className="w-full bg-canvas border border-ink/15 rounded-lg px-3 py-2.5 text-[14px] outline-none focus:border-gold"
+                            onChange={(e) => {
+                              if (!project.customer_id) setClientFirstNameInput(e.target.value);
+                            }}
+                            placeholder={project.customer_id ? '—' : 'First name'}
+                            className={`w-full bg-canvas border border-ink/15 rounded-lg px-3 py-2.5 text-[14px] outline-none ${
+                              project.customer_id
+                                ? 'opacity-80 cursor-default'
+                                : 'focus:border-gold'
+                            }`}
                           />
                         </div>
 
@@ -901,95 +941,112 @@ export default function ProjectDetailsPage() {
                           </label>
                           <input
                             type="text"
+                            readOnly={Boolean(project.customer_id)}
                             value={clientLastNameInput}
-                            onChange={(e) => setClientLastNameInput(e.target.value)}
-                            placeholder="Optional"
-                            className="w-full bg-canvas border border-ink/15 rounded-lg px-3 py-2.5 text-[14px] outline-none focus:border-gold"
+                            onChange={(e) => {
+                              if (!project.customer_id) setClientLastNameInput(e.target.value);
+                            }}
+                            placeholder={project.customer_id ? '—' : 'Last name'}
+                            className={`w-full bg-canvas border border-ink/15 rounded-lg px-3 py-2.5 text-[14px] outline-none ${
+                              project.customer_id
+                                ? 'opacity-80 cursor-default'
+                                : 'focus:border-gold'
+                            }`}
                           />
                         </div>
 
                         <div className="md:col-span-3">
-                          <button
-                            type="submit"
-                            disabled={assigningClient || !clientEmailInput.trim()}
-                            className="w-full px-4 py-2.5 rounded-lg bg-gold text-ink text-[13px] font-semibold hover:bg-gold-dark transition-colors disabled:opacity-55 inline-flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            {assigningClient ? (
-                              <Loader2 size={15} className="animate-spin" />
-                            ) : (
-                              <UserPlus size={15} />
-                            )}
-                            <span>
-                              {project.customer_id ? 'Assign & Invite' : 'Add & Get Link'}
-                            </span>
-                          </button>
+                          {project.customer_id ? (
+                            <button
+                              type="button"
+                              disabled={assigningClient}
+                              onClick={() => void handleRefreshClientInvite()}
+                              className="w-full px-4 py-2.5 rounded-lg bg-gold text-ink text-[13px] font-semibold hover:bg-gold-dark transition-colors disabled:opacity-55 inline-flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              {assigningClient ? (
+                                <Loader2 size={15} className="animate-spin" />
+                              ) : (
+                                <Mail size={15} />
+                              )}
+                              <span>Resend Invite</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="submit"
+                              disabled={assigningClient || !clientEmailInput.trim()}
+                              className="w-full px-4 py-2.5 rounded-lg bg-gold text-ink text-[13px] font-semibold hover:bg-gold-dark transition-colors disabled:opacity-55 inline-flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              {assigningClient ? (
+                                <Loader2 size={15} className="animate-spin" />
+                              ) : (
+                                <UserPlus size={15} />
+                              )}
+                              <span>Assign &amp; Invite</span>
+                            </button>
+                          )}
                         </div>
                       </form>
 
-                      {/* Always-available copyable invite / client link strip */}
-                      {(() => {
-                        const origin =
-                          typeof window !== 'undefined' ? window.location.origin : '';
-                        const displayLink =
-                          clientInviteUrl ||
-                          (project.customer_id
-                            ? `${origin}/client/projects/${project.id}`
-                            : `${origin}/signup`);
-                        const linkLabel =
-                          clientInviteUrl && clientInviteKind === 'invite'
-                            ? 'Personal Client Invite Link (also sent by email)'
-                            : project.customer_id
-                              ? 'Client Project Portal Link'
-                              : 'Client Registration Link (add client email above for a direct one-click invite)';
+                      {/* Invite link box appears only after a client has been assigned & invited */}
+                      {(project.customer_id || clientInviteUrl) &&
+                        (() => {
+                          const origin =
+                            typeof window !== 'undefined' ? window.location.origin : '';
+                          const displayLink =
+                            clientInviteUrl || `${origin}/client/projects/${project.id}`;
+                          const linkLabel =
+                            clientInviteUrl && clientInviteKind === 'invite'
+                              ? 'Personal Client Invite Link (also sent by email)'
+                              : 'Client Project Portal Link';
 
-                        return (
-                          <div className="rounded-xl bg-canvas border border-ink/15 p-4 space-y-2.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-ink/65 flex items-center gap-1.5">
-                                <Link2 size={14} className="text-gold-deep" />
-                                <span>{linkLabel}</span>
+                          return (
+                            <div className="rounded-xl bg-canvas border border-ink/15 p-4 space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-ink/65 flex items-center gap-1.5">
+                                  <Link2 size={14} className="text-gold-deep" />
+                                  <span>{linkLabel}</span>
+                                </div>
+                                {project.customer_id && !clientInviteUrl && (
+                                  <button
+                                    type="button"
+                                    disabled={assigningClient}
+                                    onClick={() => void handleRefreshClientInvite()}
+                                    className="text-[12px] font-semibold text-gold-deep hover:underline cursor-pointer disabled:opacity-50"
+                                  >
+                                    Generate / Resend Invite Link
+                                  </button>
+                                )}
                               </div>
-                              {project.customer_id && !clientInviteUrl && (
+
+                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                <input
+                                  type="text"
+                                  readOnly
+                                  value={displayLink}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  className="flex-1 bg-white border border-ink/15 rounded-lg px-3.5 py-2 text-[13px] font-mono text-ink/85 outline-none"
+                                />
                                 <button
                                   type="button"
-                                  disabled={assigningClient}
-                                  onClick={() => void handleRefreshClientInvite()}
-                                  className="text-[12px] font-semibold text-gold-deep hover:underline cursor-pointer disabled:opacity-50"
+                                  onClick={() => void handleCopyClientLink(displayLink)}
+                                  className="px-4 py-2 rounded-lg bg-ink text-canvas text-[12.5px] font-semibold hover:bg-gold hover:text-ink transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                                 >
-                                  Generate / Resend Invite Link
+                                  {copiedClientLink ? (
+                                    <>
+                                      <Check size={14} />
+                                      <span>Copied!</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy size={14} />
+                                      <span>Copy Invite Link</span>
+                                    </>
+                                  )}
                                 </button>
-                              )}
+                              </div>
                             </div>
-
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                              <input
-                                type="text"
-                                readOnly
-                                value={displayLink}
-                                onFocus={(e) => e.currentTarget.select()}
-                                className="flex-1 bg-white border border-ink/15 rounded-lg px-3.5 py-2 text-[13px] font-mono text-ink/85 outline-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => void handleCopyClientLink(displayLink)}
-                                className="px-4 py-2 rounded-lg bg-ink text-canvas text-[12.5px] font-semibold hover:bg-gold hover:text-ink transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                              >
-                                {copiedClientLink ? (
-                                  <>
-                                    <Check size={14} />
-                                    <span>Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy size={14} />
-                                    <span>Copy Invite Link</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
                     </section>
                   )}
 
