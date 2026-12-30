@@ -288,7 +288,7 @@ export function SubscriptionManagementPanel() {
             <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-gold">
               <Sparkles size={13} />
               <span>
-                {sub.promo.trial_days}-Day Free Trial · {sub.effective_plan_name}-Level Access
+                {sub.promo.trial_days}-Day Free Trial · Cabmora Flow {sub.plan_name}
               </span>
             </div>
             <div className="text-[15px] font-semibold text-white">
@@ -606,7 +606,7 @@ export function SubscriptionManagementPanel() {
               sub.status === 'active' &&
               sub.billing_cycle !== selectedCycle;
             const isTrialEffective =
-              sub.status === 'trialing' && sub.effective_plan_code === plan.code;
+              sub.status === 'trialing' && sub.plan_code === plan.code;
             const isUpgrade = plan.monthly_price_minor > sub.monthly_base_minor;
             const yearlyMinor =
               plan.yearly_price_minor || Math.round(plan.monthly_price_minor * 12 * 0.8);

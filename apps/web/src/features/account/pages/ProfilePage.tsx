@@ -446,8 +446,8 @@ export default function ProfilePage() {
                           aria-label="Verified Creator Account"
                         />
                         <SubscriptionPlanBadgeIcon
-                          planCode={subscription?.effective_plan_code || subscription?.plan_code}
-                          planName={subscription?.effective_plan_name || subscription?.plan_name}
+                          planCode={subscription?.plan_code}
+                          planName={subscription?.plan_name}
                           status={subscription?.status}
                           variant="pill"
                           size="sm"

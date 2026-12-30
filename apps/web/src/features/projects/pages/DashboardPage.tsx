@@ -387,8 +387,8 @@ export default function DashboardPage() {
                         </span>
                         {subscription && (
                           <SubscriptionPlanBadgeIcon
-                            planCode={subscription.effective_plan_code || subscription.plan_code}
-                            planName={subscription.effective_plan_name || subscription.plan_name}
+                            planCode={subscription.plan_code}
+                            planName={subscription.plan_name}
                             status={subscription.status}
                             variant="pill"
                             size="sm"
@@ -1147,7 +1147,7 @@ export default function DashboardPage() {
                               Active Subscription
                             </div>
                             <div className="text-[15px] font-bold text-ink mt-0.5">
-                              Cabmora Flow {subscription.effective_plan_name || subscription.plan_name}
+                              Cabmora Flow {subscription.plan_name}
                             </div>
                             {subscription.status === 'trialing' &&
                               subscription.trial_days_remaining != null && (
@@ -1157,8 +1157,8 @@ export default function DashboardPage() {
                               )}
                           </div>
                           <SubscriptionPlanBadgeIcon
-                            planCode={subscription.effective_plan_code || subscription.plan_code}
-                            planName={subscription.effective_plan_name || subscription.plan_name}
+                            planCode={subscription.plan_code}
+                            planName={subscription.plan_name}
                             status={subscription.status}
                             variant="icon"
                             size="lg"

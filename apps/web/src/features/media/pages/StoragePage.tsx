@@ -70,7 +70,7 @@ export default function StoragePage() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="text-[11.5px] uppercase tracking-[0.14em] text-ink/50">
-                        Cabmora Flow {sub.effective_plan_name} Storage Allowance
+                        Cabmora Flow {sub.plan_name} Storage Allowance
                       </div>
                       <div className="font-serif text-[26px] text-ink mt-1 tabular-nums">
                         {sub.usage.storage_gb_used.toFixed(2)} GB{' '}
