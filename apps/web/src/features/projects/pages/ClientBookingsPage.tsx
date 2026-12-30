@@ -9,6 +9,7 @@ import {
 } from '@cabmora/api-client';
 import { Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
+import { useDashboardTheme } from '@/shared/portal/theme';
 import { useAuth } from '@/shared/auth';
 import { SendInquiryForm } from '@/shared/enquiry';
 import {
@@ -31,6 +32,7 @@ const PAGE_SIZE = 20;
 export default function ClientBookingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [theme] = useDashboardTheme();
 
   const [items, setItems] = useState<CreatorEnquiry[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -357,7 +359,7 @@ export default function ClientBookingsPage() {
             size="lg"
           >
             <SendInquiryForm
-              tone="light"
+              tone={theme}
               creatorId={user?.id}
               idPrefix="dashboard-inquiry"
               bare

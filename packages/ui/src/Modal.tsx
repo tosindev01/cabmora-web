@@ -1,10 +1,19 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 type ModalTone = 'light' | 'dark';
 type ModalLayout = 'center' | 'drawer' | 'fullscreen';
+
+function readPortalTheme(): ModalTone | null {
+  if (typeof document === 'undefined') return null;
+  const scoped = document
+    .querySelector('.portal-theme-scope[data-portal-theme]')
+    ?.getAttribute('data-portal-theme');
+  if (scoped === 'dark' || scoped === 'light') return scoped;
+  return null;
+}
 /**
  * How much of the dialog's furniture Modal supplies:
  *  full    — title row, padded scroll area, optional footer (the default)
@@ -22,7 +31,7 @@ const SIZE: Record<ModalSize, string> = {
 
 const TONE: Record<ModalTone, string> = {
   light: 'bg-canvas text-ink border-ink/10',
-  dark: 'bg-panel-900 text-canvas border-canvas/10',
+  dark: 'bg-forest text-canvas border-gold/25',
 };
 
 const LAYOUT: Record<ModalLayout, string> = {
@@ -73,13 +82,23 @@ export function Modal({
   description,
   hideTitle,
   size = 'md',
-  tone = 'light',
+  tone,
   layout = 'center',
   chrome = 'full',
   overlay = 'default',
   footer,
   children,
 }: ModalProps) {
+  const [portalTheme, setPortalTheme] = useState<ModalTone | null>(readPortalTheme);
+
+  useEffect(() => {
+    setPortalTheme(readPortalTheme());
+    const onThemeChange = () => setPortalTheme(readPortalTheme());
+    window.addEventListener('cabmora-dashboard-theme-change', onThemeChange);
+    return () => window.removeEventListener('cabmora-dashboard-theme-change', onThemeChange);
+  }, [open]);
+
+  const effectiveTone: ModalTone = tone ?? portalTheme ?? 'light';
   const sized = layout === 'fullscreen' ? '' : SIZE[size];
 
   return (
@@ -91,10 +110,13 @@ export function Modal({
           }`}
         />
         <Dialog.Content
-          className={`fixed z-50 flex flex-col ${LAYOUT[layout]} ${sized} ${
+          data-portal-theme={portalTheme ?? undefined}
+          className={`fixed z-50 flex flex-col ${
+            portalTheme ? 'portal-theme-scope' : ''
+          } ${LAYOUT[layout]} ${sized} ${
             // chrome 'none' means the content owns its own surface — giving it
             // one here would paint a panel behind a lightbox.
-            chrome === 'none' ? '' : `overflow-hidden ${TONE[tone]}`
+            chrome === 'none' ? '' : `overflow-hidden ${TONE[effectiveTone]}`
           }`}
         >
           {chrome === 'full' ? (
@@ -118,7 +140,7 @@ export function Modal({
               {footer && (
                 <div
                   className={`flex items-center justify-end gap-3 px-7 py-4 shrink-0 border-t ${
-                    tone === 'dark' ? 'border-canvas/10' : 'border-ink/10'
+                    effectiveTone === 'dark' ? 'border-canvas/10' : 'border-ink/10'
                   }`}
                 >
                   {footer}

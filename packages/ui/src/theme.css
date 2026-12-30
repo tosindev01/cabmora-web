@@ -421,6 +421,18 @@ form:invalid .dim-until-valid:hover {
 .portal-theme-scope[data-portal-theme='dark'] select {
   color: var(--color-canvas);
 }
+.portal-theme-scope[data-portal-theme='dark'][role='dialog']
+  input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.portal-theme-scope[data-portal-theme='dark'][role='dialog'] textarea,
+.portal-theme-scope[data-portal-theme='dark'][role='dialog'] select {
+  background-color: var(--color-forest-dark);
+  border-color: rgba(250, 249, 246, 0.18);
+  color: var(--color-canvas);
+}
+.portal-theme-scope[data-portal-theme='dark'] select option {
+  background-color: var(--color-forest-dark);
+  color: var(--color-canvas);
+}
 .portal-theme-scope[data-portal-theme='dark'] input::placeholder,
 .portal-theme-scope[data-portal-theme='dark'] textarea::placeholder {
   color: rgba(250, 249, 246, 0.48);
