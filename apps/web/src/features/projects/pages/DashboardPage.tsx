@@ -355,13 +355,6 @@ export default function DashboardPage() {
               <Sparkles size={14} className="text-gold-deep" />
               <span>AI Brief</span>
             </button>
-            <Link
-              to="/projects"
-              className="px-4 py-2 rounded-xl bg-forest text-white text-[12.5px] font-semibold hover:bg-forest-dark transition-colors inline-flex items-center gap-1.5 shadow-xs"
-            >
-              <Plus size={14} className="text-gold" />
-              <span>New Project</span>
-            </Link>
             <PortalBell />
             <PortalAvatar />
           </PortalTopbar>
