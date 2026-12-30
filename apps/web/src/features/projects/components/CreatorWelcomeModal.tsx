@@ -108,7 +108,6 @@ export function CreatorWelcomeModal({
   const newClients = briefing.new_clients ?? [];
   const pendingMessages = briefing.pending_messages ?? [];
   const unreadMessages = pendingMessages.filter((m) => m.unread && !dismissedIds.has(m.id));
-  const primaryUrl = briefing.action_items[0]?.url ?? '/projects';
 
   const handleOpenRecentMessage = (
     msg: NonNullable<CreatorBriefingDto['pending_messages']>[number],
@@ -412,7 +411,7 @@ export function CreatorWelcomeModal({
               Dismiss
             </button>
             <Link
-              to={primaryUrl}
+              to="/dashboard"
               onClick={onClose}
               className="px-5 py-2 rounded-xl bg-gold text-ink text-[12.5px] font-semibold hover:bg-gold-dark transition-colors inline-flex items-center gap-1.5"
             >
