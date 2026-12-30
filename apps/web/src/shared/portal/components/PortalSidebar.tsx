@@ -7,6 +7,7 @@ import {
   processIncomingMessageAlert,
 } from '@/shared/notifications/messageSound';
 
+import LogoDark from '@/assets/cabmora_logo_dark.svg';
 import LogoWhite from '@/assets/cabmora_white_logo.svg';
 import {
   PORTAL_NAV,
@@ -20,7 +21,8 @@ import { SIDEBAR_CHROME, SIDEBAR_COLLAPSED } from './variant';
 
 const BASE =
   'flex items-center gap-3.5 px-4 py-3 rounded-lg transition-all duration-200 text-[14.5px] font-medium tracking-[0.03em] group';
-const IDLE = 'text-canvas/75 hover:bg-canvas/8 hover:text-canvas';
+const IDLE_DARK = 'text-canvas/75 hover:bg-canvas/8 hover:text-canvas';
+const IDLE_LIGHT = 'text-ink/75 hover:bg-[#F3F1EA] hover:text-ink';
 const ACTIVE = 'bg-gold text-ink shadow-md font-semibold';
 
 function isMessagesNav(to: string): boolean {
@@ -31,11 +33,13 @@ function NavLink({
   item,
   active,
   collapsed,
+  isDark,
   badgeCount = 0,
 }: {
   item: PortalNavItem;
   active: boolean;
   collapsed: boolean;
+  isDark: boolean;
   badgeCount?: number;
 }) {
   const { icon: Icon, label, to } = item;
@@ -47,7 +51,7 @@ function NavLink({
       to={to}
       aria-current={active ? 'page' : undefined}
       title={collapsed ? (showBadge ? `${label} (${badgeCount} unread)` : label) : undefined}
-      className={`${BASE} ${active ? ACTIVE : IDLE} relative ${
+      className={`${BASE} ${active ? ACTIVE : isDark ? IDLE_DARK : IDLE_LIGHT} relative ${
         collapsed ? 'justify-center px-0' : ''
       }`}
     >
@@ -55,7 +59,11 @@ function NavLink({
         <Icon
           size={19}
           className={`transition-colors ${
-            active ? 'text-ink' : 'text-gold group-hover:text-canvas'
+            active
+              ? 'text-ink'
+              : isDark
+                ? 'text-gold group-hover:text-canvas'
+                : 'text-gold-deep group-hover:text-ink'
           }`}
         />
         {showBadge && collapsed && (
@@ -164,6 +172,8 @@ export function PortalSidebar({
     };
   }, [refreshUnread]);
 
+  const isDark = variant === 'dark';
+
   return (
     <aside
       aria-label="Portal navigation"
@@ -172,17 +182,25 @@ export function PortalSidebar({
          `transition-all`, not `transition-transform` — the width changes too. */
       className={`fixed inset-y-0 left-0 z-40 ${SIDEBAR_CHROME[variant]} ${
         collapsed ? SIDEBAR_COLLAPSED : ''
-      } text-canvas flex flex-col transform transition-all duration-300 ease-in-out lg:translate-x-0 ${
+      } ${
+        isDark ? 'text-canvas' : 'text-ink'
+      } flex flex-col transform transition-all duration-300 ease-in-out lg:translate-x-0 ${
         open ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
       <div
-        className={`h-20 flex items-center border-b border-canvas/10 ${
+        className={`h-20 flex items-center border-b ${
+          isDark ? 'border-canvas/10' : 'border-ink/10'
+        } ${
           collapsed ? 'lg:px-0 lg:justify-center px-8' : 'px-8 justify-between gap-3'
         }`}
       >
         <Link to="/" className={collapsed ? 'lg:hidden' : undefined}>
-          <img src={LogoWhite} alt="Cabmora" className="h-8 w-auto object-contain" />
+          <img
+            src={isDark ? LogoWhite : LogoDark}
+            alt="Cabmora"
+            className="h-8 w-auto object-contain"
+          />
         </Link>
         {onToggleCollapsed && (
           <button
@@ -192,7 +210,11 @@ export function PortalSidebar({
             /* Desktop only: below `lg` the column is a drawer with its own
                close control, and a collapse button there would do nothing a
                reader could see. */
-            className="hidden lg:flex items-center justify-center w-9 h-9 rounded-lg text-canvas/50 hover:text-canvas hover:bg-canvas/8 transition-colors shrink-0"
+            className={`hidden lg:flex items-center justify-center w-9 h-9 rounded-lg transition-colors shrink-0 ${
+              isDark
+                ? 'text-canvas/50 hover:text-canvas hover:bg-canvas/8'
+                : 'text-ink/50 hover:text-ink hover:bg-ink/5'
+            }`}
           >
             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
@@ -201,7 +223,11 @@ export function PortalSidebar({
 
       <nav className="flex-1 overflow-y-auto no-scrollbar py-6 px-4 flex flex-col gap-1.5">
         {!collapsed && (
-          <div className="px-4 pb-2 text-[11.5px] tracking-[0.2em] uppercase font-bold text-canvas/40">
+          <div
+            className={`px-4 pb-2 text-[11.5px] tracking-[0.2em] uppercase font-bold ${
+              isDark ? 'text-canvas/40' : 'text-ink/45'
+            }`}
+          >
             Studio Modules
           </div>
         )}
@@ -211,19 +237,36 @@ export function PortalSidebar({
             item={item}
             active={isActive(item.to)}
             collapsed={collapsed}
+            isDark={isDark}
             badgeCount={isMessagesNav(item.to) ? unreadMessages : 0}
           />
         ))}
         <div className="mt-auto flex flex-col gap-1.5">
           {secondary.map((item) => (
-            <NavLink key={item.to} item={item} active={isActive(item.to)} collapsed={collapsed} />
+            <NavLink
+              key={item.to}
+              item={item}
+              active={isActive(item.to)}
+              collapsed={collapsed}
+              isDark={isDark}
+            />
           ))}
         </div>
       </nav>
 
-      <div className="p-4 border-t border-canvas/10 flex flex-col gap-2">
+      <div
+        className={`p-4 border-t flex flex-col gap-2 ${
+          isDark ? 'border-canvas/10' : 'border-ink/10'
+        }`}
+      >
         {footer.map((item) => (
-          <NavLink key={item.label} item={item} active={false} collapsed={collapsed} />
+          <NavLink
+            key={item.label}
+            item={item}
+            active={isActive(item.to)}
+            collapsed={collapsed}
+            isDark={isDark}
+          />
         ))}
         {/* A button, not a link: the session lives in an HttpOnly cookie that
             only the server can clear, so this has to be a request. */}
@@ -231,9 +274,11 @@ export function PortalSidebar({
           type="button"
           onClick={() => void logout()}
           title={collapsed ? 'Log out' : undefined}
-          className={`w-full flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-[13.5px] font-semibold tracking-[0.06em] uppercase text-red-300 bg-red-950/40 border border-red-900/40 hover:bg-red-900/60 hover:text-white transition-colors duration-200 cursor-pointer ${
-            collapsed ? 'justify-center px-0' : 'justify-center'
-          }`}
+          className={`w-full flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-[13.5px] font-semibold tracking-[0.06em] uppercase border transition-colors duration-200 cursor-pointer ${
+            isDark
+              ? 'text-red-300 bg-red-950/40 border-red-900/40 hover:bg-red-900/60 hover:text-white'
+              : 'text-red-700 bg-red-50 border-red-200 hover:bg-red-100 hover:text-red-800'
+          } ${collapsed ? 'justify-center px-0' : 'justify-center'}`}
         >
           <LogOut size={16} />
           <span className={collapsed ? 'sr-only' : undefined}>Sign Out</span>

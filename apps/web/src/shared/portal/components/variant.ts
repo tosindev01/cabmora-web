@@ -10,7 +10,7 @@ export type PortalVariant = 'light' | 'dark';
 
 /** Sidebar column: width + surface. */
 export const SIDEBAR_CHROME: Record<PortalVariant, string> = {
-  light: 'w-[260px] bg-forest',
+  light: 'w-[260px] bg-white border-r border-ink/10',
   dark: 'w-[280px] bg-forest border-r border-canvas/10',
 };
 
