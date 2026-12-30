@@ -519,7 +519,7 @@ export function SubscriptionManagementPanel() {
               <span className="text-[13px] font-sans text-ink/55">requests</span>
             </div>
             <div className="text-[11px] text-ink/55">
-              Project-scoped Claude AI assistant & invoice drafts
+              Project-scoped Cabmora AI assistant & invoice drafts
             </div>
           </div>
 

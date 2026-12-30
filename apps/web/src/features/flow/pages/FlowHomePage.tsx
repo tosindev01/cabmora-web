@@ -159,7 +159,7 @@ export default function FlowHomePage() {
       description: 'AI assistant, customisable studio website, calls, and screenshot prevention.',
       features: [
         'Everything in Starter',
-        'Claude AI assistant & voice-to-text',
+        'Cabmora AI assistant & voice-to-text',
         'Customisable studio website & booking integration',
         'Built-in voice & video calls + screenshot prevention',
         '2 additional staff seats (+ owner)',

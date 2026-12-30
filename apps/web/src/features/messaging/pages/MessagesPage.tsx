@@ -280,14 +280,14 @@ export default function MessagesPage() {
                 <span>
                   {aiAutoReply ? (
                     <>
-                      <strong className="text-ink">AI Auto-Reply is ON</strong> — Claude will
+                      <strong className="text-ink">AI Auto-Reply is ON</strong> — Cabmora AI will
                       automatically reply to incoming client messages on your behalf using each
                       project&apos;s live status, gallery, weather &amp; timeline.
                     </>
                   ) : (
                     <>
                       <strong className="text-ink/80">AI Auto-Reply is OFF</strong> — Toggle it on
-                      to let Claude reply to client messages on your behalf with live project
+                      to let Cabmora AI reply to client messages on your behalf with live project
                       updates.
                     </>
                   )}
