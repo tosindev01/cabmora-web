@@ -17,6 +17,7 @@ import { Modal } from '@cabmora/ui';
 import type { ClientBriefingDto } from '@cabmora/api-client';
 import { ClientAiAssistantPanel } from '@/features/client/components/ClientAiAssistantPanel';
 import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
+import { useDashboardTheme } from '@/shared/portal/theme';
 
 interface ClientWelcomeModalProps {
   briefing: ClientBriefingDto;
@@ -25,6 +26,8 @@ interface ClientWelcomeModalProps {
 }
 
 export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeModalProps) {
+  const [theme] = useDashboardTheme();
+  const isDark = theme === 'dark';
   const [activeTab, setActiveTab] = useState<'overview' | 'chat'>('overview');
   const [tick, setTick] = useState(0);
 
@@ -49,29 +52,61 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
         if (!next) onClose();
       }}
       size="xl"
-      tone="dark"
+      tone={isDark ? 'dark' : 'light'}
       chrome="none"
       title="Client AI Concierge Daily Briefing"
     >
-      <div className="bg-forest border border-gold/30 rounded-3xl overflow-hidden shadow-2xl text-canvas max-w-4xl w-full max-h-[calc(100dvh-3rem)] min-h-0 flex flex-col">
+      <div
+        className={`rounded-3xl overflow-hidden shadow-2xl max-w-4xl w-full max-h-[calc(100dvh-3rem)] min-h-0 flex flex-col border ${
+          isDark
+            ? 'bg-forest border-gold/30 text-canvas'
+            : 'bg-white border-ink/15 text-ink'
+        }`}
+      >
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* Header */}
-        <div className="p-5 sm:p-7 bg-gradient-to-br from-forest-dark via-forest to-forest-light border-b border-canvas/10 space-y-4">
+        <div
+          className={`p-5 sm:p-7 border-b space-y-4 ${
+            isDark
+              ? 'bg-gradient-to-br from-forest-dark via-forest to-forest-light border-canvas/10'
+              : 'bg-gradient-to-br from-[#F8F6F0] via-white to-[#F4F1E8] border-ink/10'
+          }`}
+        >
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/30 text-gold text-[11px] font-bold uppercase tracking-[0.14em]">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold uppercase tracking-[0.14em] ${
+                  isDark
+                    ? 'bg-gold/15 border-gold/30 text-gold'
+                    : 'bg-gold/15 border-gold/40 text-gold-deep'
+                }`}
+              >
                 <Sparkles size={13} /> Client AI Concierge • Live Project Delivery & Countdown
               </span>
-              <h2 className="font-serif text-[22px] sm:text-[26px] font-bold text-white leading-snug">
+              <h2
+                className={`font-serif text-[22px] sm:text-[26px] font-bold leading-snug ${
+                  isDark ? 'text-white' : 'text-ink'
+                }`}
+              >
                 {briefing.headline}
               </h2>
-              <p className="text-[13px] text-canvas/75 leading-relaxed">{briefing.summary_text}</p>
+              <p
+                className={`text-[13px] leading-relaxed ${
+                  isDark ? 'text-canvas/75' : 'text-ink/65'
+                }`}
+              >
+                {briefing.summary_text}
+              </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close client welcome briefing"
-              className="p-2 rounded-xl text-canvas/50 hover:text-white hover:bg-canvas/10 transition-colors shrink-0 cursor-pointer"
+              className={`p-2 rounded-xl transition-colors shrink-0 cursor-pointer ${
+                isDark
+                  ? 'text-canvas/50 hover:text-white hover:bg-canvas/10'
+                  : 'text-ink/45 hover:text-ink hover:bg-ink/5'
+              }`}
             >
               <X size={18} />
             </button>
@@ -84,7 +119,9 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
               className={`px-3.5 py-1.5 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'overview'
                   ? 'bg-gold text-ink'
-                  : 'bg-forest-dark/70 text-canvas/75 hover:text-white border border-canvas/10'
+                  : isDark
+                    ? 'bg-forest-dark/70 text-canvas/75 hover:text-white border border-canvas/10'
+                    : 'bg-white text-ink/70 hover:text-ink border border-ink/15'
               }`}
             >
               <Sparkles size={13} />
@@ -96,7 +133,9 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
               className={`px-3.5 py-1.5 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'chat'
                   ? 'bg-gold text-ink'
-                  : 'bg-forest-dark/70 text-canvas/75 hover:text-white border border-canvas/10'
+                  : isDark
+                    ? 'bg-forest-dark/70 text-canvas/75 hover:text-white border border-canvas/10'
+                    : 'bg-white text-ink/70 hover:text-ink border border-ink/15'
               }`}
             >
               <Bot size={13} />
@@ -106,7 +145,11 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
         </div>
 
         {/* 4 Interactive Client Metric Cards with Mouse Pointer Hover */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-canvas/10 border-b border-canvas/10">
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-4 gap-px border-b ${
+            isDark ? 'bg-canvas/10 border-canvas/10' : 'bg-ink/10 border-ink/10'
+          }`}
+        >
           {[
             {
               label: 'Active Projects',
@@ -139,16 +182,34 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
                 key={stat.label}
                 to={stat.to}
                 onClick={onClose}
-                className="bg-forest-dark hover:bg-forest-light/80 hover:-translate-y-0.5 hover:shadow-lg p-4 text-center space-y-1 cursor-pointer transition-all duration-200 group border-b-2 border-transparent hover:border-gold"
+                className={`hover:-translate-y-0.5 hover:shadow-lg p-4 text-center space-y-1 cursor-pointer transition-all duration-200 group border-b-2 border-transparent hover:border-gold ${
+                  isDark
+                    ? 'bg-forest-dark hover:bg-forest-light/80'
+                    : 'bg-[#FAF9F6] hover:bg-[#F2EFE8]'
+                }`}
               >
                 <Icon
                   size={16}
-                  className="text-gold mx-auto group-hover:scale-110 transition-transform"
+                  className={`${
+                    isDark ? 'text-gold' : 'text-gold-deep'
+                  } mx-auto group-hover:scale-110 transition-transform`}
                 />
-                <div className="font-serif text-[22px] font-bold text-white group-hover:text-gold transition-colors">
+                <div
+                  className={`font-serif text-[22px] font-bold transition-colors ${
+                    isDark
+                      ? 'text-white group-hover:text-gold'
+                      : 'text-ink group-hover:text-gold-deep'
+                  }`}
+                >
                   {stat.value}
                 </div>
-                <div className="text-[10.5px] uppercase tracking-wider text-canvas/60 group-hover:text-canvas/90">
+                <div
+                  className={`text-[10.5px] uppercase tracking-wider ${
+                    isDark
+                      ? 'text-canvas/60 group-hover:text-canvas/90'
+                      : 'text-ink/55 group-hover:text-ink'
+                  }`}
+                >
                   {stat.label}
                 </div>
               </Link>
@@ -160,24 +221,47 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
           <div className="p-5 sm:p-7 space-y-5">
             {/* Project Countdown, Venue Distance & Deadline Warning Strip (live from real project) */}
             {hasActiveProject ? (
-              <div className="rounded-2xl bg-forest-dark/90 border border-gold/35 p-5 space-y-4">
+              <div
+                className={`rounded-2xl border p-5 space-y-4 ${
+                  isDark
+                    ? 'bg-forest-dark/90 border-gold/35'
+                    : 'bg-[#FAF8F2] border-gold/40'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                    <div
+                      className={`text-[10.5px] uppercase tracking-[0.14em] font-bold flex items-center gap-1.5 ${
+                        isDark ? 'text-gold' : 'text-gold-deep'
+                      }`}
+                    >
                       <Clock size={13} /> Live Project Countdown &amp; Venue Logistics
                     </div>
-                    <h3 className="font-serif text-[19px] font-bold text-white mt-0.5">
+                    <h3
+                      className={`font-serif text-[19px] font-bold mt-0.5 ${
+                        isDark ? 'text-white' : 'text-ink'
+                      }`}
+                    >
                       {briefing.next_project_title}
                     </h3>
                     {briefing.next_project_venue && briefing.next_project_venue !== 'TBD' && (
-                      <div className="text-[12px] text-canvas/75 flex items-center gap-1.5 mt-0.5">
-                        <MapPin size={13} className="text-gold shrink-0" />
+                      <div
+                        className={`text-[12px] flex items-center gap-1.5 mt-0.5 ${
+                          isDark ? 'text-canvas/75' : 'text-ink/70'
+                        }`}
+                      >
+                        <MapPin
+                          size={13}
+                          className={isDark ? 'text-gold shrink-0' : 'text-gold-deep shrink-0'}
+                        />
                         <span>
                           {briefing.next_project_venue}
                           {briefing.venue_distance_km > 0 && (
                             <>
                               {' '}•{' '}
-                              <strong className="text-emerald-400">
+                              <strong
+                                className={isDark ? 'text-emerald-400' : 'text-emerald-700'}
+                              >
                                 {briefing.venue_distance_km} km to reach venue
                               </strong>
                               {briefing.venue_travel_time ? ` (${briefing.venue_travel_time})` : ''}
@@ -199,12 +283,24 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
                       ].map((unit) => (
                         <div
                           key={unit.label}
-                          className="px-3 py-2 rounded-xl bg-forest border border-gold/40 text-center min-w-[54px]"
+                          className={`px-3 py-2 rounded-xl border text-center min-w-[54px] ${
+                            isDark
+                              ? 'bg-forest border-gold/40'
+                              : 'bg-white border-gold/40 shadow-xs'
+                          }`}
                         >
-                          <div className="font-mono text-[18px] font-bold text-gold leading-none">
+                          <div
+                            className={`font-mono text-[18px] font-bold leading-none ${
+                              isDark ? 'text-gold' : 'text-gold-deep'
+                            }`}
+                          >
                             {unit.val}
                           </div>
-                          <div className="text-[9px] uppercase tracking-wider text-canvas/55 mt-1">
+                          <div
+                            className={`text-[9px] uppercase tracking-wider mt-1 ${
+                              isDark ? 'text-canvas/55' : 'text-ink/55'
+                            }`}
+                          >
                             {unit.label}
                           </div>
                         </div>
@@ -214,16 +310,35 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
                 </div>
 
                 {briefing.deadline_warning && (
-                  <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[12px] flex items-center gap-2.5">
-                    <AlertTriangle size={16} className="text-rose-400 shrink-0" />
+                  <div
+                    className={`p-3 rounded-xl border text-[12px] flex items-center gap-2.5 ${
+                      isDark
+                        ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    <AlertTriangle
+                      size={16}
+                      className={isDark ? 'text-rose-400 shrink-0' : 'text-rose-600 shrink-0'}
+                    />
                     <span className="font-medium">{briefing.deadline_warning}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="rounded-2xl bg-forest-dark/70 border border-canvas/10 p-5 text-center space-y-2">
-                <p className="text-[14px] text-white font-medium">No active projects yet.</p>
-                <p className="text-[12.5px] text-canvas/65">
+              <div
+                className={`rounded-2xl border p-5 text-center space-y-2 ${
+                  isDark
+                    ? 'bg-forest-dark/70 border-canvas/10'
+                    : 'bg-[#FAF9F6] border-ink/10'
+                }`}
+              >
+                <p
+                  className={`text-[14px] font-semibold ${isDark ? 'text-white' : 'text-ink'}`}
+                >
+                  No active projects yet.
+                </p>
+                <p className={`text-[12.5px] ${isDark ? 'text-canvas/65' : 'text-ink/60'}`}>
                   Send an inquiry and once your booking is confirmed, your live shoot countdown,
                   venue distance, weather, and gallery deliveries will appear here.
                 </p>
@@ -232,7 +347,11 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
 
             {/* Client Priority Action Items */}
             <div className="space-y-2.5">
-              <div className="text-[11px] uppercase tracking-[0.14em] text-gold font-bold">
+              <div
+                className={`text-[11px] uppercase tracking-[0.14em] font-bold ${
+                  isDark ? 'text-gold' : 'text-gold-deep'
+                }`}
+              >
                 Items Waiting on Your Review
               </div>
               <div className="space-y-2">
@@ -241,19 +360,37 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
                     key={idx}
                     to={item.url}
                     onClick={onClose}
-                    className="p-3.5 rounded-2xl bg-forest-light/50 hover:bg-forest-light border border-canvas/10 hover:border-gold hover:-translate-y-0.5 hover:shadow-lg flex items-center justify-between gap-4 transition-all duration-200 group cursor-pointer"
+                    className={`p-3.5 rounded-2xl border hover:border-gold hover:-translate-y-0.5 hover:shadow-lg flex items-center justify-between gap-4 transition-all duration-200 group cursor-pointer ${
+                      isDark
+                        ? 'bg-forest-light/50 hover:bg-forest-light border-canvas/10'
+                        : 'bg-[#FAF9F6] hover:bg-[#F2EFE8] border-ink/10'
+                    }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-white group-hover:text-gold transition-colors">
+                      <div
+                        className={`text-[13.5px] font-semibold transition-colors ${
+                          isDark
+                            ? 'text-white group-hover:text-gold'
+                            : 'text-ink group-hover:text-gold-deep'
+                        }`}
+                      >
                         {item.title}
                       </div>
-                      <div className="text-[12px] text-canvas/65 truncate mt-0.5">
+                      <div
+                        className={`text-[12px] truncate mt-0.5 ${
+                          isDark ? 'text-canvas/65' : 'text-ink/60'
+                        }`}
+                      >
                         {item.subtitle}
                       </div>
                     </div>
                     <ArrowRight
                       size={15}
-                      className="text-canvas/40 group-hover:text-gold shrink-0"
+                      className={`shrink-0 ${
+                        isDark
+                          ? 'text-canvas/40 group-hover:text-gold'
+                          : 'text-ink/40 group-hover:text-gold-deep'
+                      }`}
                     />
                   </Link>
                 ))}
@@ -268,11 +405,19 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 bg-forest-dark border-t border-canvas/10 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className={`shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 border-t flex flex-wrap items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-forest-dark border-canvas/10'
+              : 'bg-[#FAF9F6] border-ink/10'
+          }`}
+        >
           <button
             type="button"
             onClick={onClose}
-            className="text-[12.5px] text-canvas/60 hover:text-white transition-colors cursor-pointer"
+            className={`text-[12.5px] transition-colors cursor-pointer ${
+              isDark ? 'text-canvas/60 hover:text-white' : 'text-ink/60 hover:text-ink'
+            }`}
           >
             Dismiss for now
           </button>
@@ -280,7 +425,11 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
             <Link
               to="/client/community"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-gold/40 text-[12.5px] font-medium text-gold hover:bg-gold/15"
+              className={`px-4 py-2.5 rounded-xl border text-[12.5px] font-medium ${
+                isDark
+                  ? 'border-gold/40 text-gold hover:bg-gold/15'
+                  : 'border-gold/50 bg-white text-gold-deep hover:bg-gold/15'
+              }`}
             >
               Explore Creator Community
             </Link>

@@ -18,6 +18,7 @@ import {
 import { Modal } from '@cabmora/ui';
 import { collaborationApi, type CreatorBriefingDto } from '@cabmora/api-client';
 import { CreatorAiAssistantPanel } from '@/features/projects/components/CreatorAiAssistantPanel';
+import { useDashboardTheme } from '@/shared/portal/theme';
 
 const DISMISSED_BRIEF_MESSAGES_KEY = 'cabmora_brief_dismissed_message_ids_v1';
 
@@ -88,6 +89,8 @@ export function CreatorWelcomeModal({
   onClose,
   onMessageRead,
 }: CreatorWelcomeModalProps) {
+  const [theme] = useDashboardTheme();
+  const isDark = theme === 'dark';
   const [showChat, setShowChat] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadDismissedMessageIds());
   const [viewedMessage, setViewedMessage] = useState<
@@ -155,49 +158,94 @@ export function CreatorWelcomeModal({
         if (!next) onClose();
       }}
       size="lg"
-      tone="dark"
+      tone={isDark ? 'dark' : 'light'}
       chrome="none"
       title="Creator AI Daily Briefing"
     >
-      <div className="bg-forest border border-gold/30 rounded-3xl overflow-hidden shadow-2xl text-canvas max-w-3xl w-full max-h-[calc(100dvh-3rem)] min-h-0 flex flex-col">
+      <div
+        className={`rounded-3xl overflow-hidden shadow-2xl max-w-3xl w-full max-h-[calc(100dvh-3rem)] min-h-0 flex flex-col border ${
+          isDark
+            ? 'bg-forest border-gold/30 text-canvas'
+            : 'bg-white border-ink/15 text-ink'
+        }`}
+      >
         {/* Scrollable Content (Header + Metrics + Body) so mobile users can scroll everything smoothly */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* Header */}
-        <div className="p-6 sm:p-8 bg-gradient-to-br from-forest-dark via-forest to-forest-light border-b border-canvas/10 flex items-start justify-between gap-4">
+        <div
+          className={`p-6 sm:p-8 border-b flex items-start justify-between gap-4 ${
+            isDark
+              ? 'bg-gradient-to-br from-forest-dark via-forest to-forest-light border-canvas/10'
+              : 'bg-gradient-to-br from-[#F8F6F0] via-white to-[#F4F1E8] border-ink/10'
+          }`}
+        >
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 border border-gold/30 text-gold text-[11px] font-bold uppercase tracking-[0.14em]">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] border ${
+                  isDark
+                    ? 'bg-gold/15 border-gold/30 text-gold'
+                    : 'bg-gold/15 border-gold/40 text-gold-deep'
+                }`}
+              >
                 <Sparkles size={12} /> Creator AI Daily Brief
               </span>
               {weather && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest-dark/80 border border-canvas/15 text-canvas/85 text-[11px] font-medium">
-                  <CloudSun size={13} className="text-gold" />
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border ${
+                    isDark
+                      ? 'bg-forest-dark/80 border-canvas/15 text-canvas/85'
+                      : 'bg-white border-ink/10 text-ink/80 shadow-xs'
+                  }`}
+                >
+                  <CloudSun size={13} className={isDark ? 'text-gold' : 'text-gold-deep'} />
                   <span>
                     Next Shoot ({weather.location.split(',')[0]}):{' '}
-                    <strong className="text-gold">{weather.temp_c}°C</strong> {weather.condition}
+                    <strong className={isDark ? 'text-gold' : 'text-gold-deep'}>
+                      {weather.temp_c}°C
+                    </strong>{' '}
+                    {weather.condition}
                   </span>
                 </span>
               )}
             </div>
 
-            <h2 className="font-serif text-[24px] sm:text-[28px] font-bold text-white leading-snug">
+            <h2
+              className={`font-serif text-[24px] sm:text-[28px] font-bold leading-snug ${
+                isDark ? 'text-white' : 'text-ink'
+              }`}
+            >
               {briefing.headline}
             </h2>
-            <p className="text-[13.5px] text-canvas/75 leading-relaxed">{briefing.summary_text}</p>
+            <p
+              className={`text-[13.5px] leading-relaxed ${
+                isDark ? 'text-canvas/75' : 'text-ink/65'
+              }`}
+            >
+              {briefing.summary_text}
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close welcome briefing"
-            className="p-2 rounded-xl text-canvas/50 hover:text-white hover:bg-canvas/10 transition-colors shrink-0 cursor-pointer"
+            className={`p-2 rounded-xl transition-colors shrink-0 cursor-pointer ${
+              isDark
+                ? 'text-canvas/50 hover:text-white hover:bg-canvas/10'
+                : 'text-ink/45 hover:text-ink hover:bg-ink/5'
+            }`}
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Live 5-Column Metrics Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-canvas/10 border-b border-canvas/10">
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-5 gap-px border-b ${
+            isDark ? 'bg-canvas/10 border-canvas/10' : 'bg-ink/10 border-ink/10'
+          }`}
+        >
           {[
             {
               label: 'In Progress',
@@ -236,15 +284,30 @@ export function CreatorWelcomeModal({
                 key={stat.label}
                 to={stat.to}
                 onClick={onClose}
-                className={`bg-forest-dark hover:bg-forest-light/80 p-3.5 sm:p-4 text-center space-y-1 transition-colors group border-b-2 border-transparent hover:border-gold ${
-                  idx === 4 ? 'col-span-2 sm:col-span-1' : ''
-                }`}
+                className={`p-3.5 sm:p-4 text-center space-y-1 transition-colors group border-b-2 border-transparent hover:border-gold ${
+                  isDark
+                    ? 'bg-forest-dark hover:bg-forest-light/80'
+                    : 'bg-[#FAF9F6] hover:bg-[#F2EFE8]'
+                } ${idx === 4 ? 'col-span-2 sm:col-span-1' : ''}`}
               >
-                <Icon size={16} className="text-gold mx-auto" />
-                <div className="font-serif text-[22px] font-bold text-white group-hover:text-gold transition-colors tabular-nums">
+                <Icon
+                  size={16}
+                  className={isDark ? 'text-gold mx-auto' : 'text-gold-deep mx-auto'}
+                />
+                <div
+                  className={`font-serif text-[22px] font-bold transition-colors tabular-nums ${
+                    isDark
+                      ? 'text-white group-hover:text-gold'
+                      : 'text-ink group-hover:text-gold-deep'
+                  }`}
+                >
                   {stat.value}
                 </div>
-                <div className="text-[10.5px] uppercase tracking-wider text-canvas/60">
+                <div
+                  className={`text-[10.5px] uppercase tracking-wider font-medium ${
+                    isDark ? 'text-canvas/60' : 'text-ink/55'
+                  }`}
+                >
                   {stat.label}
                 </div>
               </Link>
@@ -261,17 +324,37 @@ export function CreatorWelcomeModal({
           ) : (
             <>
               {weather && (
-                <div className="rounded-2xl bg-forest-dark/90 border border-gold/30 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div
+                  className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                    isDark
+                      ? 'bg-forest-dark/90 border-gold/30'
+                      : 'bg-[#FAF8F2] border-gold/40'
+                  }`}
+                >
                   <div>
-                    <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                    <div
+                      className={`text-[10.5px] uppercase tracking-[0.14em] font-bold flex items-center gap-1.5 ${
+                        isDark ? 'text-gold' : 'text-gold-deep'
+                      }`}
+                    >
                       <CloudSun size={13} /> Upcoming Shoot Weather • {weather.project_title}
                     </div>
-                    <p className="text-[13px] text-canvas/85 mt-1">{weather.ai_lighting_note}</p>
+                    <p
+                      className={`text-[13px] mt-1 ${
+                        isDark ? 'text-canvas/85' : 'text-ink/75'
+                      }`}
+                    >
+                      {weather.ai_lighting_note}
+                    </p>
                   </div>
                   <Link
                     to={`/projects/${weather.project_id}`}
                     onClick={onClose}
-                    className="px-3.5 py-2 rounded-xl bg-gold/15 border border-gold/35 text-gold text-[12px] font-semibold hover:bg-gold hover:text-ink transition-colors shrink-0"
+                    className={`px-3.5 py-2 rounded-xl border text-[12px] font-semibold transition-colors shrink-0 ${
+                      isDark
+                        ? 'bg-gold/15 border-gold/35 text-gold hover:bg-gold hover:text-ink'
+                        : 'bg-gold/15 border-gold/45 text-gold-deep hover:bg-gold hover:text-ink'
+                    }`}
                   >
                     Open Project
                   </Link>
@@ -279,13 +362,27 @@ export function CreatorWelcomeModal({
               )}
 
               {viewedMessage && (
-                <div className="rounded-2xl bg-forest-light/85 border border-gold/45 p-4 space-y-2.5">
+                <div
+                  className={`rounded-2xl border p-4 space-y-2.5 ${
+                    isDark
+                      ? 'bg-forest-light/85 border-gold/45'
+                      : 'bg-[#FAF8F2] border-gold/50'
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[10.5px] uppercase tracking-[0.14em] text-gold font-bold flex items-center gap-1.5">
+                      <div
+                        className={`text-[10.5px] uppercase tracking-[0.14em] font-bold flex items-center gap-1.5 ${
+                          isDark ? 'text-gold' : 'text-gold-deep'
+                        }`}
+                      >
                         <CheckCircle2 size={13} /> Message Opened &amp; Marked Read
                       </div>
-                      <div className="text-[14px] font-semibold text-white mt-0.5">
+                      <div
+                        className={`text-[14px] font-semibold mt-0.5 ${
+                          isDark ? 'text-white' : 'text-ink'
+                        }`}
+                      >
                         {viewedMessage.client_name} • {viewedMessage.project_title}
                       </div>
                     </div>
@@ -293,16 +390,26 @@ export function CreatorWelcomeModal({
                       type="button"
                       onClick={() => setViewedMessage(null)}
                       aria-label="Close message preview"
-                      className="text-canvas/55 hover:text-white cursor-pointer p-1"
+                      className={`cursor-pointer p-1 ${
+                        isDark ? 'text-canvas/55 hover:text-white' : 'text-ink/45 hover:text-ink'
+                      }`}
                     >
                       <X size={14} />
                     </button>
                   </div>
-                  <p className="text-[13px] text-canvas/90 leading-relaxed whitespace-pre-wrap">
+                  <p
+                    className={`text-[13px] leading-relaxed whitespace-pre-wrap ${
+                      isDark ? 'text-canvas/90' : 'text-ink/80'
+                    }`}
+                  >
                     {viewedMessage.preview}
                   </p>
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-[11px] text-canvas/55">{viewedMessage.received_at}</span>
+                    <span
+                      className={`text-[11px] ${isDark ? 'text-canvas/55' : 'text-ink/50'}`}
+                    >
+                      {viewedMessage.received_at}
+                    </span>
                     <Link
                       to={`/messages?project=${encodeURIComponent(viewedMessage.project_id)}`}
                       onClick={onClose}
@@ -317,7 +424,11 @@ export function CreatorWelcomeModal({
 
               {unreadMessages.length > 0 && (
                 <div className="space-y-2.5">
-                  <div className="text-[11px] uppercase tracking-[0.16em] text-canvas/55 font-semibold">
+                  <div
+                    className={`text-[11px] uppercase tracking-[0.16em] font-semibold ${
+                      isDark ? 'text-canvas/55' : 'text-ink/55'
+                    }`}
+                  >
                     Recent Unread Messages ({unreadMessages.length})
                   </div>
                   {unreadMessages.slice(0, 5).map((msg) => (
@@ -325,23 +436,50 @@ export function CreatorWelcomeModal({
                       key={msg.id}
                       type="button"
                       onClick={() => handleOpenRecentMessage(msg)}
-                      className="w-full text-left flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-forest-dark/80 border border-sky-400/25 hover:border-gold/60 transition-colors cursor-pointer"
+                      className={`w-full text-left flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-forest-dark/80 border-sky-400/25 hover:border-gold/60'
+                          : 'bg-[#F8F9FA] border-sky-500/25 hover:border-gold/60 hover:bg-[#F3F4F6]'
+                      }`}
                     >
                       <div className="flex items-start gap-3 min-w-0">
-                        <span className="p-2 rounded-xl border shrink-0 bg-sky-500/15 text-sky-300 border-sky-500/30">
+                        <span
+                          className={`p-2 rounded-xl border shrink-0 ${
+                            isDark
+                              ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                              : 'bg-sky-50 text-sky-700 border-sky-200'
+                          }`}
+                        >
                           <MessageSquare size={14} />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-[13.5px] font-semibold text-white truncate">
+                          <div
+                            className={`text-[13.5px] font-semibold truncate ${
+                              isDark ? 'text-white' : 'text-ink'
+                            }`}
+                          >
                             {msg.client_name} · {msg.project_title}
                           </div>
-                          <div className="text-[12px] text-canvas/70 truncate">{msg.preview}</div>
-                          <div className="text-[10.5px] text-canvas/45 mt-0.5">
+                          <div
+                            className={`text-[12px] truncate ${
+                              isDark ? 'text-canvas/70' : 'text-ink/65'
+                            }`}
+                          >
+                            {msg.preview}
+                          </div>
+                          <div
+                            className={`text-[10.5px] mt-0.5 ${
+                              isDark ? 'text-canvas/45' : 'text-ink/45'
+                            }`}
+                          >
                             {msg.received_at}
                           </div>
                         </div>
                       </div>
-                      <ArrowRight size={15} className="text-gold shrink-0" />
+                      <ArrowRight
+                        size={15}
+                        className={isDark ? 'text-gold shrink-0' : 'text-gold-deep shrink-0'}
+                      />
                     </button>
                   ))}
                 </div>
@@ -349,7 +487,11 @@ export function CreatorWelcomeModal({
 
               {briefing.action_items.length > 0 ? (
                 <div className="space-y-2.5">
-                  <div className="text-[11px] uppercase tracking-[0.16em] text-canvas/55 font-semibold">
+                  <div
+                    className={`text-[11px] uppercase tracking-[0.16em] font-semibold ${
+                      isDark ? 'text-canvas/55' : 'text-ink/55'
+                    }`}
+                  >
                     Action Items
                   </div>
                   {briefing.action_items.slice(0, 5).map((item, idx) => {
@@ -360,32 +502,59 @@ export function CreatorWelcomeModal({
                         key={idx}
                         to={item.url}
                         onClick={() => handleActionItemClick(item)}
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-forest-dark/80 border border-canvas/10 hover:border-gold/50 transition-colors"
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-colors ${
+                          isDark
+                            ? 'bg-forest-dark/80 border-canvas/10 hover:border-gold/50'
+                            : 'bg-[#FAF9F6] border-ink/10 hover:border-gold/60 hover:bg-[#F4F1E8]'
+                        }`}
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           <span className={`p-2 rounded-xl border shrink-0 ${style.badge}`}>
                             <Icon size={14} />
                           </span>
                           <div className="min-w-0">
-                            <div className="text-[13.5px] font-semibold text-white truncate">
+                            <div
+                              className={`text-[13.5px] font-semibold truncate ${
+                                isDark ? 'text-white' : 'text-ink'
+                              }`}
+                            >
                               {item.title}
                             </div>
-                            <div className="text-[12px] text-canvas/60 truncate">
+                            <div
+                              className={`text-[12px] truncate ${
+                                isDark ? 'text-canvas/60' : 'text-ink/60'
+                              }`}
+                            >
                               {item.subtitle}
                             </div>
                           </div>
                         </div>
-                        <ArrowRight size={15} className="text-gold shrink-0" />
+                        <ArrowRight
+                          size={15}
+                          className={isDark ? 'text-gold shrink-0' : 'text-gold-deep shrink-0'}
+                        />
                       </Link>
                     );
                   })}
                 </div>
               ) : (
-                <div className="rounded-2xl bg-forest-dark/60 border border-canvas/10 p-5 text-center space-y-2">
-                  <p className="text-[14px] text-white font-medium">
+                <div
+                  className={`rounded-2xl border p-5 text-center space-y-2 ${
+                    isDark
+                      ? 'bg-forest-dark/60 border-canvas/10'
+                      : 'bg-[#FAF9F6] border-ink/10'
+                  }`}
+                >
+                  <p
+                    className={`text-[14px] font-semibold ${
+                      isDark ? 'text-white' : 'text-ink'
+                    }`}
+                  >
                     Your workspace is fresh and ready.
                   </p>
-                  <p className="text-[12.5px] text-canvas/65">
+                  <p
+                    className={`text-[12.5px] ${isDark ? 'text-canvas/65' : 'text-ink/60'}`}
+                  >
                     Create a project or receive a client inquiry to see live weather forecasts,
                     venue distances, and deadline countdowns appear here automatically.
                   </p>
@@ -397,11 +566,21 @@ export function CreatorWelcomeModal({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 bg-forest-dark/95 border-t border-canvas/10 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className={`shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 border-t flex flex-wrap items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-forest-dark/95 border-canvas/10'
+              : 'bg-[#FAF9F6] border-ink/10'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setShowChat((v) => !v)}
-            className="px-4 py-2 rounded-xl border border-canvas/15 text-canvas/85 hover:border-gold hover:text-gold text-[12.5px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
+            className={`px-4 py-2 rounded-xl border text-[12.5px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              isDark
+                ? 'border-canvas/15 text-canvas/85 hover:border-gold hover:text-gold'
+                : 'border-ink/15 bg-white text-ink hover:border-gold hover:text-gold-deep'
+            }`}
           >
             <Bot size={15} />
             <span>{showChat ? 'Back to Summary' : 'Ask Studio AI'}</span>
@@ -411,7 +590,11 @@ export function CreatorWelcomeModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-[12.5px] text-canvas/65 hover:text-white cursor-pointer"
+              className={`px-4 py-2 rounded-xl text-[12.5px] cursor-pointer ${
+                isDark
+                  ? 'text-canvas/65 hover:text-white'
+                  : 'text-ink/60 hover:text-ink'
+              }`}
             >
               Dismiss
             </button>
