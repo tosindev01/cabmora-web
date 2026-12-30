@@ -1020,7 +1020,7 @@ export default function ProjectsPage() {
                       type="text"
                       value={newLocation}
                       onChange={(e) => setNewLocation(e.target.value)}
-                      placeholder="London, Manchester, Lake Como..."
+                      placeholder="e.g. 123 Main Street, City, Postcode"
                       className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
                     />
                   </div>

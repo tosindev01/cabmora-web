@@ -3180,7 +3180,7 @@ export default function CollaboratePage() {
                 type="text"
                 value={formLocation}
                 onChange={(e) => setFormLocation(e.target.value)}
-                placeholder="London, UK"
+                placeholder="e.g. 123 Main Street, City, Postcode"
                 className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-xs text-ink focus:border-gold focus:outline-none"
               />
             </div>
