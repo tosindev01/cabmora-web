@@ -1,5 +1,7 @@
 export { Avatar } from './Avatar';
 export { Button } from './Button';
+export { CABMORA_EVENT_TYPES } from './eventTypes';
+export type { CabmoraEventType } from './eventTypes';
 export { EyebrowLabel } from './EyebrowLabel';
 export { FadeIn } from './FadeIn';
 export { Modal, ModalTrigger } from './Modal';

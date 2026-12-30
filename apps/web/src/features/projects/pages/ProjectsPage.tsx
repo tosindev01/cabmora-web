@@ -35,7 +35,7 @@ import {
   type ProjectLogisticsDto,
   type ProjectStage,
 } from '@cabmora/api-client';
-import { Modal, Select } from '@cabmora/ui';
+import { CABMORA_EVENT_TYPES, Modal, Select } from '@cabmora/ui';
 import { PortalAvatar, PortalBell, PortalShell, PortalTopbar } from '@/shared/portal';
 import { formatLiveCountdown } from '@/shared/collaboration/studioWorkspaceStore';
 
@@ -165,7 +165,7 @@ export default function ProjectsPage() {
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   const [newTitle, setNewTitle] = useState('');
-  const [newEventType, setNewEventType] = useState('Wedding');
+  const [newEventType, setNewEventType] = useState<string>(CABMORA_EVENT_TYPES[1]);
   const [newStage, setNewStage] = useState<ProjectStage>('booked');
   const [newLocation, setNewLocation] = useState('');
   const [newEventDate, setNewEventDate] = useState('');
@@ -275,7 +275,7 @@ export default function ProjectsPage() {
     setCreatedInviteEmail(null);
     setCopiedInvite(false);
     setNewTitle('');
-    setNewEventType('Wedding');
+    setNewEventType(CABMORA_EVENT_TYPES[1]);
     setNewStage('booked');
     setNewLocation('');
     setNewEventDate('');
@@ -957,27 +957,18 @@ export default function ProjectsPage() {
                     <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-bold mb-1.5">
                       Event Type *
                     </label>
-                    <input
-                      type="text"
+                    <Select
                       required
-                      list="creator-event-types"
                       value={newEventType}
                       onChange={(e) => setNewEventType(e.target.value)}
-                      placeholder="Wedding"
-                      autoComplete="off"
-                      className="w-full bg-canvas border border-ink/15 rounded-lg px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
-                    />
-                    <datalist id="creator-event-types">
-                      <option value="Wedding" />
-                      <option value="Corporate Event" />
-                      <option value="Editorial / Commercial" />
-                      <option value="Portrait Session" />
-                      <option value="Music Video / Film" />
-                      <option value="Birthday / Private Event" />
-                    </datalist>
-                    <p className="text-[11.5px] text-ink/45 mt-1">
-                      Pick one that exists, or type a new one to create it.
-                    </p>
+                      className="w-full bg-canvas border border-ink/15 rounded-lg pl-3.5 pr-9 py-2.5 text-[14px] text-ink outline-none focus:border-gold"
+                    >
+                      {CABMORA_EVENT_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </Select>
                   </div>
 
                   <div>

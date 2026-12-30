@@ -19,7 +19,7 @@ import {
 import { Link, useParams } from 'react-router-dom';
 
 import { ApiError } from '@cabmora/api-client';
-import { Modal, Select } from '@cabmora/ui';
+import { CABMORA_EVENT_TYPES, Modal, Select } from '@cabmora/ui';
 
 import { ProjectFeedback } from '@/features/projects/components/ProjectFeedback';
 import { ProjectTeam } from '@/features/projects/components/ProjectTeam';
@@ -32,7 +32,6 @@ import {
   PAYMENT_METHOD_LABEL,
   changeStage,
   getProject,
-  listEventTypes,
   updateProject,
   type PaymentMethod,
   type ProjectDetail,
@@ -84,21 +83,6 @@ export default function AdminProjectDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingMoney, setEditingMoney] = useState(false);
-  /* The categories in use, for the picker above. Fetched here rather than
-     with the project: it is a tiny query and it has to be current, because
-     somebody may have invented one on another project a minute ago. */
-  const [eventTypes, setEventTypes] = useState<string[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    listEventTypes()
-      .then((types) => !cancelled && setEventTypes(types))
-      // Without suggestions the field still accepts typing, which is the part
-      // that matters.
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
   const isAdmin = useAdminAuth().staff?.role === 'admin';
   const visibleTabs = TABS.filter((t) => isAdmin || !t.adminOnly);
   // Loaded at page level so the tab can carry the outstanding count: a change
@@ -364,29 +348,25 @@ export default function AdminProjectDetailPage() {
                 an existing one keeps the spelling consistent; typing a new one
                 is how a category gets created — there is no list to manage,
                 because the categories are simply whatever projects use. */}
-            <input
+            <Select
               id="p-type"
-              list="p-type-options"
               className={field}
-              defaultValue={project.event_type}
+              value={project.event_type}
               disabled={busy}
-              autoComplete="off"
-              onBlur={(e) => {
+              onChange={(e) => {
                 const next = e.target.value.trim();
-                // An empty category is not a category, and the API requires
-                // one — put the old value back rather than sending a refusal.
-                if (!next) {
-                  e.target.value = project.event_type;
-                  return;
-                }
-                if (next !== project.event_type) void patch({ event_type: next });
+                if (next && next !== project.event_type) void patch({ event_type: next });
               }}
-            />
-            <datalist id="p-type-options">
-              {eventTypes.map((type) => (
-                <option key={type} value={type} />
+            >
+              {!CABMORA_EVENT_TYPES.includes(project.event_type as never) && (
+                <option value={project.event_type}>{project.event_type}</option>
+              )}
+              {CABMORA_EVENT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
               ))}
-            </datalist>
+            </Select>
           </div>
           <div>
             <span className={legend}>Assigned creator</span>

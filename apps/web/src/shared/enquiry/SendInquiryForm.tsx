@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Mail, X } from 'lucide-react';
 import { ApiError } from '@cabmora/api-client';
+import { CABMORA_EVENT_TYPES } from '@cabmora/ui';
 import { useAuth } from '@/shared/auth';
 
 import { submitEnquiry } from './api';
@@ -15,24 +16,43 @@ import type { Enquiry } from './types';
  * reads in the pipeline.
  */
 export const EVENT_TYPE_LABEL: Record<string, string> = {
-  wedding: 'Wedding',
-  corporate: 'Corporate Event',
-  editorial: 'Editorial / Commercial',
-  general: 'General Enquiry',
+  wedding: 'Weddings & Engagements',
+  corporate: 'Corporate & Business Events',
+  editorial: 'Media & Creative Productions',
+  general: 'Other Events',
+  ...Object.fromEntries(CABMORA_EVENT_TYPES.map((t) => [t, t])),
 };
 
 /**
  * Best-effort mapping from a creator category or package title to one of the
- * four standard Inquiry Type slugs.
+ * standard Cabmora event categories.
  */
 export function inferInquirySubject(label?: string | null): string {
   if (!label) return '';
   const lower = label.toLowerCase();
-  if (lower.includes('wedding') || lower.includes('bridal') || lower.includes('couple')) {
-    return 'wedding';
+  if (lower.includes('wedding') || lower.includes('bridal') || lower.includes('engage')) {
+    return 'Weddings & Engagements';
   }
-  if (lower.includes('corporate') || lower.includes('summit') || lower.includes('conference')) {
-    return 'corporate';
+  if (lower.includes('corporate') || lower.includes('business') || lower.includes('summit') || lower.includes('conference')) {
+    return 'Corporate & Business Events';
+  }
+  if (lower.includes('birthday') || lower.includes('private') || lower.includes('anniversary')) {
+    return 'Birthday & Private Celebrations';
+  }
+  if (lower.includes('church') || lower.includes('relig') || lower.includes('gospel')) {
+    return 'Religious & Church Events';
+  }
+  if (lower.includes('concert') || lower.includes('party') || lower.includes('social') || lower.includes('entertain')) {
+    return 'Entertainment & Social Events';
+  }
+  if (lower.includes('school') || lower.includes('graduat') || lower.includes('educat')) {
+    return 'Educational Events';
+  }
+  if (lower.includes('politic') || lower.includes('community') || lower.includes('charity')) {
+    return 'Political & Community Events';
+  }
+  if (lower.includes('sport') || lower.includes('match') || lower.includes('tournament')) {
+    return 'Sports Events';
   }
   if (
     lower.includes('editorial') ||
@@ -41,11 +61,13 @@ export function inferInquirySubject(label?: string | null): string {
     lower.includes('campaign') ||
     lower.includes('brand') ||
     lower.includes('film') ||
-    lower.includes('video')
+    lower.includes('video') ||
+    lower.includes('media') ||
+    lower.includes('creative')
   ) {
-    return 'editorial';
+    return 'Media & Creative Productions';
   }
-  return 'general';
+  return 'Other Events';
 }
 
 export interface SendInquiryFormProps {
@@ -382,20 +404,17 @@ export function SendInquiryForm({
             className={`${inputClass} appearance-none rounded-none`}
           >
             <option value="" disabled className={isDark ? 'bg-panel-900 text-canvas/60' : ''}>
-              Select an option
+              Select an event type
             </option>
-            <option value="wedding" className={isDark ? 'bg-panel-900 text-canvas' : ''}>
-              Wedding Coverage
-            </option>
-            <option value="corporate" className={isDark ? 'bg-panel-900 text-canvas' : ''}>
-              Corporate Event
-            </option>
-            <option value="editorial" className={isDark ? 'bg-panel-900 text-canvas' : ''}>
-              Editorial / Commercial
-            </option>
-            <option value="general" className={isDark ? 'bg-panel-900 text-canvas' : ''}>
-              General Inquiry
-            </option>
+            {CABMORA_EVENT_TYPES.map((eventType) => (
+              <option
+                key={eventType}
+                value={eventType}
+                className={isDark ? 'bg-panel-900 text-canvas' : ''}
+              >
+                {eventType}
+              </option>
+            ))}
           </select>
         </div>
 

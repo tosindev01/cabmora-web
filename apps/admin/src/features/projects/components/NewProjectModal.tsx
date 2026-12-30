@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, Check, Search, UserPlus, UserX, Users } from 'lucide-react';
 
-import { Modal } from '@cabmora/ui';
+import { CABMORA_EVENT_TYPES, Modal, Select } from '@cabmora/ui';
 import { ApiError, type User } from '@cabmora/api-client';
 
-import { createProject, listEventTypes, type Project } from '@/features/projects/api';
+import { createProject, type Project } from '@/features/projects/api';
 import { createAccount, listUsers } from '@/features/users/api';
 import { displayName } from '@/features/users/display';
 import { useDebounced } from '@/shared/hooks/useDebounced';
@@ -37,22 +37,6 @@ interface Props {
  * back, is the friction this removes.
  */
 export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
-  /* Loaded when the modal opens rather than with the page: it is one small
-     query and it has to be current, because somebody may have invented a
-     category on another project a minute ago. */
-  const [eventTypes, setEventTypes] = useState<string[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    listEventTypes()
-      .then((types) => !cancelled && setEventTypes(types))
-      // A picker that cannot load its suggestions still accepts typing, which
-      // is the part that matters.
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const [mode, setMode] = useState<CustomerMode>('existing');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -262,31 +246,19 @@ export function NewProjectModal({ open, onOpenChange, onCreated }: Props) {
               <label htmlFor="np-type" className={label}>
                 Event type
               </label>
-              {/* A datalist, not a select.
-              
-                  The categories are whatever projects already use, so the
-                  list has to suggest without constraining: picking an
-                  existing one keeps the spelling consistent, and typing a new
-                  one *is* how a category gets created. A `<select>` would
-                  make new categories impossible; a plain input is what let
-                  "Wedding", "wedding" and "Weddings" all into the data. */}
-              <input
+              <Select
                 id="np-type"
                 name="event_type"
-                list="np-type-options"
+                defaultValue="Weddings & Engagements"
                 className={field}
-                placeholder="Wedding"
-                autoComplete="off"
                 required
-              />
-              <datalist id="np-type-options">
-                {eventTypes.map((type) => (
-                  <option key={type} value={type} />
+              >
+                {CABMORA_EVENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
                 ))}
-              </datalist>
-              <p className="text-[12px] text-ink/40 mt-1.5">
-                Pick one that exists, or type a new one to create it.
-              </p>
+              </Select>
             </div>
             <div>
               <label htmlFor="np-date" className={label}>
