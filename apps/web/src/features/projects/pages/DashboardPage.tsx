@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
-  Bot,
   Calendar,
   CalendarCheck,
   Camera,
@@ -337,43 +336,6 @@ export default function DashboardPage() {
                           </>
                         )}
                       </p>
-                    </div>
-
-                    {/* Hero Action Buttons */}
-                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-                      <motion.button
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        type="button"
-                        onClick={() => {
-                          setBriefOpen(true);
-                          void loadLive();
-                        }}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gold/15 hover:bg-gold/25 border border-gold/40 text-ink text-[13px] font-semibold transition-colors cursor-pointer"
-                      >
-                        <Sparkles size={15} className="text-gold-deep" />
-                        <span>Open AI Brief</span>
-                      </motion.button>
-
-                      <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                        <Link
-                          to="/ai-assistant"
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F0F2F5] hover:bg-[#E4E6EB] text-ink text-[13px] font-semibold transition-colors"
-                        >
-                          <Bot size={15} className="text-gold-deep" />
-                          <span>Cabmora AI</span>
-                        </Link>
-                      </motion.div>
-
-                      <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                        <Link
-                          to="/projects"
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-forest hover:bg-forest-dark text-white text-[13px] font-semibold shadow-sm transition-colors"
-                        >
-                          <Plus size={15} className="text-gold" />
-                          <span>Create Project</span>
-                        </Link>
-                      </motion.div>
                     </div>
                   </div>
 

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import type { PortalNavItem } from '@/shared/portal/data';
+import { FloatingCabmoraAiButton } from './FloatingCabmoraAiButton';
 import { PortalSidebar } from './PortalSidebar';
 import { useSidebarCollapsed } from '@/shared/portal/useSidebarCollapsed';
 import { useDashboardTheme } from '@/shared/portal/theme';
@@ -78,6 +79,8 @@ export function PortalShell({
       >
         {children({ toggleSidebar })}
       </div>
+
+      {!nav && <FloatingCabmoraAiButton />}
 
       {open && (
         <button
