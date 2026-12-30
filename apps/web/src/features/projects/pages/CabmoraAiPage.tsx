@@ -385,7 +385,7 @@ export default function CabmoraAiPage() {
       {({ toggleSidebar }) => (
         <>
           <PortalTopbar
-            title="AI Assistants"
+            title="Cabmora AI"
             subtitle="Cabmora AI studio assistant grounded strictly on your live PostgreSQL workspace."
             icon={Sparkles}
             onToggleSidebar={toggleSidebar}

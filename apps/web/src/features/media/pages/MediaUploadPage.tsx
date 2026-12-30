@@ -297,7 +297,7 @@ export default function MediaUploadPage() {
                     to="/ai"
                     className="text-[12px] text-ink font-medium tracking-[0.05em] hover:text-gold transition-colors underline"
                   >
-                    AI Assistants
+                    Cabmora AI
                   </Link>
                 </div>
               </div>
