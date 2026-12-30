@@ -14,10 +14,12 @@ import {
   Compass,
   Folder,
   HardDrive,
+  LayoutDashboard,
   MapPin,
   MessageSquare,
   PhoneIncoming,
   Plus,
+  Quote,
   Sparkles,
   Sun,
   TrendingUp,
@@ -255,6 +257,79 @@ export default function DashboardPage() {
     [],
   );
 
+  const dailyQuote = useMemo(() => {
+    const quotes: Array<{ text: string; author: string }> = [
+      {
+        text: 'Every frame tells a story—show up today ready to capture moments people will treasure for a lifetime.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'Great photography is about depth of feeling, not depth of field.',
+        author: 'Peter Adams',
+      },
+      {
+        text: 'Creativity takes courage. Trust your eye, refine your craft, and deliver beyond expectations.',
+        author: 'Henri Matisse',
+      },
+      {
+        text: 'Light makes photography. Embrace light, admire it, and let it guide every frame you shoot today.',
+        author: 'George Eastman',
+      },
+      {
+        text: 'Consistency turns talent into a thriving studio. Small focused steps today build your legacy.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'The best camera is the vision behind it—your perspective is what clients book you for.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'When you shoot with heart and deliver with excellence, your work becomes your loudest marketing.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'Do not wait for inspiration—create momentum, and inspiration will meet you behind the lens.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'You do not take a photograph; you make it.',
+        author: 'Ansel Adams',
+      },
+      {
+        text: 'Every client trusts you with an unrepeatable day. Honour it with preparation, presence, and artistry.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'Stay curious, keep experimenting, and let every project push your visual storytelling a level higher.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'Success in creative business comes from pairing timeless craft with effortless client care.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'In photography there is a reality so subtle that it becomes more real than reality itself.',
+        author: 'Alfred Stieglitz',
+      },
+      {
+        text: 'Big studios are built one delivered gallery, one happy client, and one bold creative choice at a time.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'Protect your creative energy today—focus on the work that moves your artistry and business forward.',
+        author: 'Cabmora Daily',
+      },
+      {
+        text: 'Your unique style is your superpower. Create boldly and let your portfolio speak with confidence.',
+        author: 'Cabmora Daily',
+      },
+    ];
+    const now = new Date();
+    const startOfYear = new Date(now.getFullYear(), 0, 0).getTime();
+    const dayOfYear = Math.floor((now.getTime() - startOfYear) / 86_400_000);
+    return quotes[Math.abs(dayOfYear) % quotes.length]!;
+  }, []);
+
   const currency = report?.currency || 'GBP';
   const rawWeather = briefing?.next_project_weather ?? null;
   const weather =
@@ -266,7 +341,7 @@ export default function DashboardPage() {
         <>
           <PortalTopbar
             title="Dashboard"
-            icon={Sparkles}
+            icon={LayoutDashboard}
             onToggleSidebar={toggleSidebar}
           >
             <button
@@ -326,29 +401,15 @@ export default function DashboardPage() {
                         {user?.first_name ? `, ${user.first_name}` : ''}.
                       </h1>
 
-                      <p className="text-[14px] text-ink/65 font-medium max-w-2xl">
-                        {loading ? (
-                          'Syncing your live studio projects, bookings, and cash flow...'
-                        ) : (
-                          <>
-                            You have{' '}
-                            <strong className="text-ink">
-                              {activeProjects.length} active{' '}
-                              {activeProjects.length === 1 ? 'project' : 'projects'}
-                            </strong>
-                            ,{' '}
-                            <strong className="text-ink">
-                              {newEnquiries} new {newEnquiries === 1 ? 'booking' : 'bookings'}
-                            </strong>
-                            , and{' '}
-                            <strong className="text-ink">
-                              {unreadMessages} unread{' '}
-                              {unreadMessages === 1 ? 'message' : 'messages'}
-                            </strong>{' '}
-                            across your Cabmora studio.
-                          </>
-                        )}
-                      </p>
+                      <div className="flex items-start gap-2 max-w-2xl pt-0.5">
+                        <Quote size={15} className="text-gold-deep shrink-0 mt-0.5" />
+                        <p className="text-[14px] text-ink/70 font-medium leading-relaxed">
+                          <span className="italic">&ldquo;{dailyQuote.text}&rdquo;</span>{' '}
+                          <span className="not-italic text-[12px] font-semibold text-gold-deep whitespace-nowrap">
+                            — {dailyQuote.author}
+                          </span>
+                        </p>
+                      </div>
                     </div>
                   </div>
 
