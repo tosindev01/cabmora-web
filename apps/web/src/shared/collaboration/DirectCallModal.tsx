@@ -466,13 +466,11 @@ export function DirectCallModal({
 
           {errorMsg ? (
             <p className="text-[12.5px] text-rose-300 max-w-md">{errorMsg}</p>
-          ) : (
+          ) : phase === 'waiting' ? (
             <p className="text-[12px] text-canvas/60 max-w-md">
-              Built-in Cabmora Connect WebRTC call — encrypted peer-to-peer with no external login.
-              {phase === 'waiting' &&
-                ` A join button was sent to ${participantName} in the project chat.`}
+              A join button was sent to {participantName} in the project chat.
             </p>
-          )}
+          ) : null}
         </div>
 
         {/* Call Controls */}
