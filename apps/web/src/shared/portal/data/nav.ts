@@ -34,7 +34,7 @@ export interface PortalNavItem {
  */
 export const PORTAL_NAV: PortalNavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'AI Assistants', to: '/ai', icon: Sparkles },
+  { label: 'Cabmora AI', to: '/ai', icon: Sparkles },
   { label: 'Projects', to: '/projects', icon: Folder },
   { label: 'Client Bookings', to: '/bookings', icon: CalendarCheck },
   { label: 'Community', to: '/community', icon: Users },

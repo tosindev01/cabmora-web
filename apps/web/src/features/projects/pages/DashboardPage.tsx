@@ -169,9 +169,13 @@ export default function DashboardPage() {
     return () => window.clearInterval(timer);
   }, [loadLive]);
 
-  const unreadMessages = useMemo(
-    () => threads.reduce((sum, t) => sum + t.unread_count, 0),
+  const unreadThreads = useMemo(
+    () => threads.filter((t) => t.unread_count > 0),
     [threads],
+  );
+  const unreadMessages = useMemo(
+    () => unreadThreads.reduce((sum, t) => sum + t.unread_count, 0),
+    [unreadThreads],
   );
   const newEnquiries = useMemo(
     () => enquiries.filter((e) => e.status === 'new').length,
@@ -197,15 +201,23 @@ export default function DashboardPage() {
   );
 
   const nextUpcomingProject = useMemo(() => {
-    const dated = projects
-      .filter((p) => p.stage !== 'closed' && (p.event_date || p.deadline))
-      .sort((a, b) => {
-        const da = new Date(a.event_date || a.deadline || '').getTime();
-        const db = new Date(b.event_date || b.deadline || '').getTime();
-        return da - db;
-      });
-    return dated[0] ?? activeProjects[0] ?? null;
-  }, [projects, activeProjects]);
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const upcoming = projects
+      .filter((p) => {
+        if (p.stage === 'closed' || p.stage === 'delivered' || !p.event_date) return false;
+        const parsed = new Date(p.event_date);
+        if (Number.isNaN(parsed.getTime())) return false;
+        const dayStart = new Date(
+          parsed.getFullYear(),
+          parsed.getMonth(),
+          parsed.getDate(),
+        ).getTime();
+        return dayStart >= todayStart;
+      })
+      .sort((a, b) => new Date(a.event_date!).getTime() - new Date(b.event_date!).getTime());
+    return upcoming[0] ?? null;
+  }, [projects]);
 
   const cashFlowBuckets = useMemo(() => {
     const series = report?.cash_flow_series ?? [];
@@ -244,7 +256,9 @@ export default function DashboardPage() {
   );
 
   const currency = report?.currency || 'GBP';
-  const weather = briefing?.next_project_weather ?? null;
+  const rawWeather = briefing?.next_project_weather ?? null;
+  const weather =
+    rawWeather && rawWeather.days_until_shoot >= 0 ? rawWeather : null;
 
   return (
     <PortalShell>
@@ -1005,14 +1019,14 @@ export default function DashboardPage() {
                       </Link>
                     </div>
 
-                    {threads.length === 0 ? (
+                    {unreadThreads.length === 0 ? (
                       <p className="text-[13px] text-ink/55 py-3">
-                        No client messages yet. Conversations from your projects appear here in real
-                        time.
+                        No unread messages right now. Unread client messages from your projects
+                        appear here in real time.
                       </p>
                     ) : (
                       <div className="space-y-2">
-                        {threads.slice(0, 4).map((t) => (
+                        {unreadThreads.slice(0, 4).map((t) => (
                           <Link
                             key={t.project_id}
                             to="/messages"
