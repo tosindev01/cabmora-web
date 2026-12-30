@@ -189,17 +189,28 @@ export function PortalSidebar({
       }`}
     >
       <div
-        className={`h-20 flex items-center border-b ${
+        className={`relative h-20 shrink-0 flex items-center border-b ${
           isDark ? 'border-canvas/10' : 'border-ink/10'
         } ${
-          collapsed ? 'lg:px-0 lg:justify-center px-8' : 'px-8 justify-between gap-3'
+          collapsed
+            ? 'lg:px-1.5 lg:justify-center px-5 justify-between gap-2'
+            : 'px-5 justify-between gap-2'
         }`}
       >
-        <Link to="/" className={collapsed ? 'lg:hidden' : undefined}>
+        <Link
+          to="/dashboard"
+          className={`flex items-center overflow-hidden ${
+            collapsed ? 'lg:justify-center' : ''
+          }`}
+        >
           <img
             src={isDark ? LogoWhite : LogoDark}
             alt="Cabmora"
-            className="h-8 w-auto object-contain"
+            className={`w-auto object-contain transition-all duration-300 ${
+              collapsed
+                ? 'h-[72px] lg:h-[64px] lg:max-w-[66px]'
+                : 'h-[76px] max-w-[180px]'
+            }`}
           />
         </Link>
         {onToggleCollapsed && (
@@ -208,15 +219,23 @@ export function PortalSidebar({
             onClick={onToggleCollapsed}
             aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'}
             /* Desktop only: below `lg` the column is a drawer with its own
-               close control, and a collapse button there would do nothing a
-               reader could see. */
-            className={`hidden lg:flex items-center justify-center w-9 h-9 rounded-lg transition-colors shrink-0 ${
-              isDark
-                ? 'text-canvas/50 hover:text-canvas hover:bg-canvas/8'
-                : 'text-ink/50 hover:text-ink hover:bg-ink/5'
+               close control. When collapsed, sits on the right rail edge so
+               the logo stays large and centered in the 76px header. */
+            className={`hidden lg:flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+              collapsed
+                ? `absolute -right-3.5 top-1/2 -translate-y-1/2 z-50 w-7 h-7 rounded-full border shadow-md ${
+                    isDark
+                      ? 'bg-forest border-gold/40 text-gold hover:bg-forest-light hover:text-white'
+                      : 'bg-white border-ink/15 text-ink/75 hover:border-gold hover:text-ink'
+                  }`
+                : `w-9 h-9 rounded-lg ${
+                    isDark
+                      ? 'text-canvas/50 hover:text-canvas hover:bg-canvas/8'
+                      : 'text-ink/50 hover:text-ink hover:bg-ink/5'
+                  }`
             }`}
           >
-            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={18} />}
           </button>
         )}
       </div>
