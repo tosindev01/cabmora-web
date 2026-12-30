@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
   Bot,
-  CalendarCheck,
-  Folder,
   MessageSquare,
   Mic,
   MicOff,
@@ -19,8 +17,6 @@ import {
 import {
   ApiError,
   collaborationApi,
-  creatorEnquiriesApi,
-  creatorProjectsApi,
   type AiConversationSummaryDto,
   type AiGeneratedInvoiceApiDto,
   type BriefingActionItemDto,
@@ -77,9 +73,6 @@ export default function CabmoraAiPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [briefing, setBriefing] = useState<CreatorBriefingDto | null>(null);
-  const [projectCount, setProjectCount] = useState(0);
-  const [enquiryCount, setEnquiryCount] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
 
   // Persistent Claude-style conversation history
   const [conversations, setConversations] = useState<AiConversationSummaryDto[]>([]);
@@ -97,16 +90,8 @@ export default function CabmoraAiPage() {
   const voice = useVoiceToText(input, setInput);
 
   const loadPulse = useCallback(async () => {
-    const [b, projs, enqs, threads] = await Promise.all([
-      collaborationApi.getCreatorBriefing().catch(() => null),
-      creatorProjectsApi.listProjects({ limit: 50 }).catch(() => ({ items: [], total: 0 })),
-      creatorEnquiriesApi.listEnquiries({ limit: 50 }).catch(() => ({ items: [], total: 0 })),
-      collaborationApi.listMessageThreads().catch(() => []),
-    ]);
+    const b = await collaborationApi.getCreatorBriefing().catch(() => null);
     setBriefing(b);
-    setProjectCount(projs.total);
-    setEnquiryCount(enqs.total);
-    setUnreadMessages(threads.reduce((sum, t) => sum + t.unread_count, 0));
   }, []);
 
   const loadConversations = useCallback(async () => {
@@ -411,52 +396,6 @@ export default function CabmoraAiPage() {
                     </Link>
                 </div>
               )}
-
-              {/* Compact Live Studio Pulse */}
-              <div className="grid grid-cols-3 gap-3 shrink-0">
-                <Link
-                  to="/projects"
-                  className="bg-white border border-ink/10 rounded-xl px-4 py-3 hover:border-gold transition-colors flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="text-[10px] uppercase tracking-[0.14em] text-ink/50">
-                      Projects
-                    </div>
-                    <div className="font-serif text-[22px] text-ink tabular-nums leading-tight">
-                      {projectCount}
-                    </div>
-                  </div>
-                  <Folder size={18} className="text-gold-deep shrink-0" />
-                </Link>
-                <Link
-                  to="/bookings"
-                  className="bg-white border border-ink/10 rounded-xl px-4 py-3 hover:border-gold transition-colors flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="text-[10px] uppercase tracking-[0.14em] text-ink/50">
-                      Bookings
-                    </div>
-                    <div className="font-serif text-[22px] text-ink tabular-nums leading-tight">
-                      {enquiryCount}
-                    </div>
-                  </div>
-                  <CalendarCheck size={18} className="text-gold-deep shrink-0" />
-                </Link>
-                <Link
-                  to="/messages"
-                  className="bg-white border border-ink/10 rounded-xl px-4 py-3 hover:border-gold transition-colors flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="text-[10px] uppercase tracking-[0.14em] text-ink/50">
-                      Unread
-                    </div>
-                    <div className="font-serif text-[22px] text-ink tabular-nums leading-tight">
-                      {unreadMessages}
-                    </div>
-                  </div>
-                  <MessageSquare size={18} className="text-gold-deep shrink-0" />
-                </Link>
-              </div>
 
               {/* Claude-Style Split Workspace: Left Chat History Sidebar + Active Chat Canvas */}
               <div className="bg-white border border-ink/10 rounded-2xl overflow-hidden flex flex-1 min-h-0 relative">
