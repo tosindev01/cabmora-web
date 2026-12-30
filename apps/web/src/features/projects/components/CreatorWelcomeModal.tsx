@@ -159,7 +159,9 @@ export function CreatorWelcomeModal({
       chrome="none"
       title="Creator AI Daily Briefing"
     >
-      <div className="bg-forest border border-gold/30 rounded-3xl overflow-hidden shadow-2xl text-canvas max-w-3xl w-full">
+      <div className="bg-forest border border-gold/30 rounded-3xl overflow-hidden shadow-2xl text-canvas max-w-3xl w-full max-h-[calc(100dvh-3rem)] min-h-0 flex flex-col">
+        {/* Scrollable Content (Header + Metrics + Body) so mobile users can scroll everything smoothly */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* Header */}
         <div className="p-6 sm:p-8 bg-gradient-to-br from-forest-dark via-forest to-forest-light border-b border-canvas/10 flex items-start justify-between gap-4">
           <div className="space-y-2.5">
@@ -227,14 +229,16 @@ export function CreatorWelcomeModal({
               icon: PhoneIncoming,
               to: '/projects',
             },
-          ].map((stat) => {
+          ].map((stat, idx) => {
             const Icon = stat.icon;
             return (
               <Link
                 key={stat.label}
                 to={stat.to}
                 onClick={onClose}
-                className="bg-forest-dark hover:bg-forest-light/80 p-4 text-center space-y-1 transition-colors group border-b-2 border-transparent hover:border-gold"
+                className={`bg-forest-dark hover:bg-forest-light/80 p-3.5 sm:p-4 text-center space-y-1 transition-colors group border-b-2 border-transparent hover:border-gold ${
+                  idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                }`}
               >
                 <Icon size={16} className="text-gold mx-auto" />
                 <div className="font-serif text-[22px] font-bold text-white group-hover:text-gold transition-colors tabular-nums">
@@ -249,7 +253,7 @@ export function CreatorWelcomeModal({
         </div>
 
         {/* Body */}
-        <div className="p-6 sm:p-7 space-y-5 max-h-[420px] overflow-y-auto">
+        <div className="p-5 sm:p-7 space-y-5">
           {showChat ? (
             <div className="text-ink">
               <CreatorAiAssistantPanel briefing={briefing} compact />
@@ -390,9 +394,10 @@ export function CreatorWelcomeModal({
             </>
           )}
         </div>
+        </div>
 
         {/* Footer */}
-        <div className="px-6 sm:px-8 py-4 bg-forest-dark/90 border-t border-canvas/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 bg-forest-dark/95 border-t border-canvas/10 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setShowChat((v) => !v)}

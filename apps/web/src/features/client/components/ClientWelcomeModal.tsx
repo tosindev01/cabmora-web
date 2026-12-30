@@ -53,7 +53,8 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
       chrome="none"
       title="Client AI Concierge Daily Briefing"
     >
-      <div className="bg-forest border border-gold/30 rounded-3xl overflow-hidden shadow-2xl text-canvas max-w-4xl w-full">
+      <div className="bg-forest border border-gold/30 rounded-3xl overflow-hidden shadow-2xl text-canvas max-w-4xl w-full max-h-[calc(100dvh-3rem)] min-h-0 flex flex-col">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* Header */}
         <div className="p-5 sm:p-7 bg-gradient-to-br from-forest-dark via-forest to-forest-light border-b border-canvas/10 space-y-4">
           <div className="flex items-start justify-between gap-4">
@@ -156,7 +157,7 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
         </div>
 
         {activeTab === 'overview' ? (
-          <div className="p-6 sm:p-7 space-y-5 max-h-[430px] overflow-y-auto">
+          <div className="p-5 sm:p-7 space-y-5">
             {/* Project Countdown, Venue Distance & Deadline Warning Strip (live from real project) */}
             {hasActiveProject ? (
               <div className="rounded-2xl bg-forest-dark/90 border border-gold/35 p-5 space-y-4">
@@ -264,9 +265,10 @@ export function ClientWelcomeModal({ briefing, open, onClose }: ClientWelcomeMod
             <ClientAiAssistantPanel briefing={briefing} compact />
           </div>
         )}
+        </div>
 
         {/* Footer */}
-        <div className="px-6 sm:px-8 py-4 bg-forest-dark border-t border-canvas/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 bg-forest-dark border-t border-canvas/10 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}

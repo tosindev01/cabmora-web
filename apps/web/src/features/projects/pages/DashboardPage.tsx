@@ -265,8 +265,7 @@ export default function DashboardPage() {
       {({ toggleSidebar }) => (
         <>
           <PortalTopbar
-            title="Overview"
-            subtitle="Real-time studio command center synced with PostgreSQL."
+            title="Dashboard"
             icon={Sparkles}
             onToggleSidebar={toggleSidebar}
           >
