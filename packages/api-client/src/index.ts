@@ -109,6 +109,8 @@ export type {
   CreatorCustomerOption,
   CreatorProjectCreate,
   CreatorProjectPatch,
+  ProjectClientInviteRequest,
+  ProjectClientInviteResult,
 } from './creatorProjects';
 export type {
   CreatorBookingRequestDto,

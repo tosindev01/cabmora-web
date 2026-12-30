@@ -5,13 +5,16 @@ import {
   ArrowLeft,
   Calendar,
   Car,
+  Check,
   CheckCircle2,
   Clock,
   CloudSun,
+  Copy,
   CreditCard,
   ExternalLink,
   Folder,
   Images,
+  Link2,
   Loader2,
   Lock,
   Mail,
@@ -22,6 +25,7 @@ import {
   Save,
   Settings2,
   Shield,
+  UserPlus,
   Users,
   Video,
   Wind,
@@ -128,6 +132,16 @@ export default function ProjectDetailsPage() {
   const [description, setDescription] = useState('');
   const [savingOverview, setSavingOverview] = useState(false);
 
+  // Client assignment & post-creation invite link (supports "Decide later" projects)
+  const [clientEmailInput, setClientEmailInput] = useState('');
+  const [clientFirstNameInput, setClientFirstNameInput] = useState('');
+  const [clientLastNameInput, setClientLastNameInput] = useState('');
+  const [clientInviteUrl, setClientInviteUrl] = useState<string | null>(null);
+  const [clientInviteKind, setClientInviteKind] = useState<'invite' | 'portal' | null>(null);
+  const [assigningClient, setAssigningClient] = useState(false);
+  const [clientInviteError, setClientInviteError] = useState<string | null>(null);
+  const [copiedClientLink, setCopiedClientLink] = useState(false);
+
   // Comments, calls, settings, team
   const [comments, setComments] = useState<ProjectCommentDto[]>([]);
   const [calls, setCalls] = useState<ProjectCallDto[]>([]);
@@ -147,6 +161,73 @@ export default function ProjectDetailsPage() {
   const [calcLoading, setCalcLoading] = useState(false);
   const [calcError, setCalcError] = useState<string | null>(null);
   const [calcResult, setCalcResult] = useState<DistanceCalculateResponseDto | null>(null);
+
+  const handleAssignClientInvite = async (e: FormEvent) => {
+    e.preventDefault();
+    const email = clientEmailInput.trim();
+    if (!email) {
+      setClientInviteError('Please enter your client’s email address.');
+      return;
+    }
+    setAssigningClient(true);
+    setClientInviteError(null);
+    try {
+      const res = await creatorProjectsApi.assignProjectClientInvite(id, {
+        email,
+        first_name: clientFirstNameInput.trim() || undefined,
+        last_name: clientLastNameInput.trim() || undefined,
+      });
+      setClientInviteUrl(res.invite_url);
+      setClientInviteKind(res.link_kind);
+      setClientEmailInput('');
+      setClientFirstNameInput('');
+      setClientLastNameInput('');
+      await loadProject();
+      showToast(
+        res.link_kind === 'invite'
+          ? `Client linked (${res.email}) & invitation emailed. Invite link ready to copy.`
+          : `Existing client ${res.full_name} linked to this project.`,
+      );
+    } catch (err) {
+      setClientInviteError(
+        err instanceof ApiError ? err.message : 'Could not assign client or create invite link.',
+      );
+    } finally {
+      setAssigningClient(false);
+    }
+  };
+
+  const handleRefreshClientInvite = async () => {
+    setAssigningClient(true);
+    setClientInviteError(null);
+    try {
+      const res = await creatorProjectsApi.assignProjectClientInvite(id, {});
+      setClientInviteUrl(res.invite_url);
+      setClientInviteKind(res.link_kind);
+      showToast(
+        res.link_kind === 'invite'
+          ? `Fresh invite link generated & emailed to ${res.email}.`
+          : 'Client portal link ready to copy.',
+      );
+    } catch (err) {
+      setClientInviteError(
+        err instanceof ApiError ? err.message : 'Could not generate invite link.',
+      );
+    } finally {
+      setAssigningClient(false);
+    }
+  };
+
+  const handleCopyClientLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedClientLink(true);
+      showToast('Invite link copied to clipboard.');
+      window.setTimeout(() => setCopiedClientLink(false), 2500);
+    } catch {
+      showToast('Copy failed — please select and copy the link manually.');
+    }
+  };
 
   const handleCalculateDistance = async (e: FormEvent) => {
     e.preventDefault();
@@ -738,6 +819,178 @@ export default function ProjectDetailsPage() {
                         </button>
                       </div>
                     </form>
+                  )}
+
+                  {/* Client Email & Copyable Invite Link (especially for "Decide later" projects) */}
+                  {activeTab === 'overview' && (
+                    <section className="mt-6 bg-white border border-ink/10 rounded-2xl p-6 space-y-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="text-[11px] uppercase tracking-[0.16em] text-gold-deep font-semibold flex items-center gap-1.5">
+                            <UserPlus size={14} />
+                            <span>Client Access &amp; Invite Link</span>
+                          </div>
+                          <h3 className="font-serif text-[20px] text-ink mt-0.5">
+                            {project.customer_id
+                              ? `Assigned Client: ${project.customer_name || 'Client'}`
+                              : 'Add Client Email & Share Invite Link'}
+                          </h3>
+                          <p className="text-[12.5px] text-ink/60">
+                            {project.customer_id
+                              ? 'Copy the client invite or portal link below, or update the client email to invite someone else.'
+                              : 'Created with “Decide later”? Enter your client’s email below to link them to this project, email their invitation, and generate a copyable invite link.'}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                            project.customer_id
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {project.customer_id ? 'Client Linked' : 'No Client Assigned Yet'}
+                        </span>
+                      </div>
+
+                      {clientInviteError && (
+                        <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-[13px] text-red-700">
+                          {clientInviteError}
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={handleAssignClientInvite}
+                        className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+                      >
+                        <div className="md:col-span-5">
+                          <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                            Client Email Address *
+                          </label>
+                          <div className="relative">
+                            <Mail
+                              size={15}
+                              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40"
+                            />
+                            <input
+                              type="email"
+                              required
+                              value={clientEmailInput}
+                              onChange={(e) => setClientEmailInput(e.target.value)}
+                              placeholder="client@example.com"
+                              className="w-full bg-canvas border border-ink/15 rounded-lg pl-9 pr-3.5 py-2.5 text-[14px] outline-none focus:border-gold"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                            First Name
+                          </label>
+                          <input
+                            type="text"
+                            value={clientFirstNameInput}
+                            onChange={(e) => setClientFirstNameInput(e.target.value)}
+                            placeholder="Optional"
+                            className="w-full bg-canvas border border-ink/15 rounded-lg px-3 py-2.5 text-[14px] outline-none focus:border-gold"
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="block text-[11.5px] uppercase tracking-[0.14em] text-ink/60 font-medium mb-1.5">
+                            Last Name
+                          </label>
+                          <input
+                            type="text"
+                            value={clientLastNameInput}
+                            onChange={(e) => setClientLastNameInput(e.target.value)}
+                            placeholder="Optional"
+                            className="w-full bg-canvas border border-ink/15 rounded-lg px-3 py-2.5 text-[14px] outline-none focus:border-gold"
+                          />
+                        </div>
+
+                        <div className="md:col-span-3">
+                          <button
+                            type="submit"
+                            disabled={assigningClient || !clientEmailInput.trim()}
+                            className="w-full px-4 py-2.5 rounded-lg bg-gold text-ink text-[13px] font-semibold hover:bg-gold-dark transition-colors disabled:opacity-55 inline-flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            {assigningClient ? (
+                              <Loader2 size={15} className="animate-spin" />
+                            ) : (
+                              <UserPlus size={15} />
+                            )}
+                            <span>
+                              {project.customer_id ? 'Assign & Invite' : 'Add & Get Link'}
+                            </span>
+                          </button>
+                        </div>
+                      </form>
+
+                      {/* Always-available copyable invite / client link strip */}
+                      {(() => {
+                        const origin =
+                          typeof window !== 'undefined' ? window.location.origin : '';
+                        const displayLink =
+                          clientInviteUrl ||
+                          (project.customer_id
+                            ? `${origin}/client/projects/${project.id}`
+                            : `${origin}/signup`);
+                        const linkLabel =
+                          clientInviteUrl && clientInviteKind === 'invite'
+                            ? 'Personal Client Invite Link (also sent by email)'
+                            : project.customer_id
+                              ? 'Client Project Portal Link'
+                              : 'Client Registration Link (add client email above for a direct one-click invite)';
+
+                        return (
+                          <div className="rounded-xl bg-canvas border border-ink/15 p-4 space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-ink/65 flex items-center gap-1.5">
+                                <Link2 size={14} className="text-gold-deep" />
+                                <span>{linkLabel}</span>
+                              </div>
+                              {project.customer_id && !clientInviteUrl && (
+                                <button
+                                  type="button"
+                                  disabled={assigningClient}
+                                  onClick={() => void handleRefreshClientInvite()}
+                                  className="text-[12px] font-semibold text-gold-deep hover:underline cursor-pointer disabled:opacity-50"
+                                >
+                                  Generate / Resend Invite Link
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                              <input
+                                type="text"
+                                readOnly
+                                value={displayLink}
+                                onFocus={(e) => e.currentTarget.select()}
+                                className="flex-1 bg-white border border-ink/15 rounded-lg px-3.5 py-2 text-[13px] font-mono text-ink/85 outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyClientLink(displayLink)}
+                                className="px-4 py-2 rounded-lg bg-ink text-canvas text-[12.5px] font-semibold hover:bg-gold hover:text-ink transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                              >
+                                {copiedClientLink ? (
+                                  <>
+                                    <Check size={14} />
+                                    <span>Copied!</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={14} />
+                                    <span>Copy Invite Link</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </section>
                   )}
 
                   {/* Manual Driving Distance & Location Calculator (Overview Tab — Creator Only) */}

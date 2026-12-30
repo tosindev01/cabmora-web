@@ -23,6 +23,21 @@ export interface CreatorCustomerCreateResult {
   already_existed?: boolean;
 }
 
+export interface ProjectClientInviteRequest {
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+}
+
+export interface ProjectClientInviteResult {
+  customer_id: string;
+  full_name: string;
+  email: string;
+  invite_url: string;
+  link_kind: 'invite' | 'portal';
+  already_existed: boolean;
+}
+
 export interface CreatorProjectCreate {
   title: string;
   event_type: string;
@@ -93,4 +108,17 @@ export function changeProjectStage(projectId: string, stage: ProjectStage) {
     method: 'POST',
     body: JSON.stringify({ stage }),
   });
+}
+
+export function assignProjectClientInvite(
+  projectId: string,
+  body: ProjectClientInviteRequest = {},
+) {
+  return apiFetch<ProjectClientInviteResult>(
+    `/creators/me/projects/${encodeURIComponent(projectId)}/client-invite`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
 }
