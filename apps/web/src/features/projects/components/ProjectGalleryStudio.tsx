@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
@@ -175,12 +176,18 @@ export function ProjectGalleryStudio({
   const [latestShareUrl, setLatestShareUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  // Direct Share Selected Gallery Media to Community Wall
+  // Direct Share Selected Gallery Media to Community Wall & Bulk Delete
   const [selectedCommunityIds, setSelectedCommunityIds] = useState<string[]>([]);
   const [brokenAssetIds, setBrokenAssetIds] = useState<Record<string, boolean>>({});
   const [communityShareModalOpen, setCommunityShareModalOpen] = useState(false);
   const [communityShareCaption, setCommunityShareCaption] = useState('');
   const [publishingToCommunity, setPublishingToCommunity] = useState(false);
+  const [confirmBulkDeleteOpen, setConfirmBulkDeleteOpen] = useState(false);
+  const [deletingBulk, setDeletingBulk] = useState(false);
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
 
   // Reset selection & broken state whenever switching projects
   useEffect(() => {
@@ -572,6 +579,65 @@ export function ProjectGalleryStudio({
     }
   };
 
+  const handleBulkDeleteSelected = async () => {
+    const idsToDelete = [...validSelectedIds];
+    if (idsToDelete.length === 0 || deletingBulk) return;
+    setDeletingBulk(true);
+    setBulkDeleteProgress({ done: 0, total: idsToDelete.length });
+    setError(null);
+
+    const deletedIds: string[] = [];
+    let failedCount = 0;
+    const BATCH_SIZE = 5;
+
+    try {
+      for (let i = 0; i < idsToDelete.length; i += BATCH_SIZE) {
+        const batch = idsToDelete.slice(i, i + BATCH_SIZE);
+        const results = await Promise.allSettled(
+          batch.map((assetId) => collaborationApi.deleteProjectAsset(project.id, assetId)),
+        );
+        results.forEach((res, idx) => {
+          if (res.status === 'fulfilled') {
+            deletedIds.push(batch[idx]!);
+          } else {
+            failedCount += 1;
+          }
+        });
+        setBulkDeleteProgress({
+          done: Math.min(i + batch.length, idsToDelete.length),
+          total: idsToDelete.length,
+        });
+      }
+
+      if (deletedIds.length > 0) {
+        const deletedSet = new Set(deletedIds);
+        setAssets((prev) => prev.filter((a) => !deletedSet.has(a.id)));
+        setSelectedCommunityIds((prev) => prev.filter((id) => !deletedSet.has(id)));
+        if (design.cover_asset_id && deletedSet.has(design.cover_asset_id)) {
+          patchDesign({ cover_asset_id: null });
+        }
+      }
+
+      setConfirmBulkDeleteOpen(false);
+      await Promise.all([loadGalleryData(), onProjectUpdated?.()]);
+
+      if (failedCount > 0) {
+        setError(
+          `Deleted ${deletedIds.length} item${deletedIds.length === 1 ? '' : 's'}, but ${failedCount} could not be deleted.`,
+        );
+      } else {
+        notify(
+          `Deleted ${deletedIds.length} ${deletedIds.length === 1 ? 'item' : 'items'} from the gallery.`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete selected media.');
+    } finally {
+      setDeletingBulk(false);
+      setBulkDeleteProgress(null);
+    }
+  };
+
   const handleSaveSetup = async (e: FormEvent) => {
     e.preventDefault();
     setSavingSetup(true);
@@ -704,6 +770,23 @@ export function ProjectGalleryStudio({
     if (activeFolderFilter === 'unfiled') return assets.filter((a) => !a.folder_id);
     return assets.filter((a) => a.folder_id === activeFolderFilter);
   }, [assets, activeFolderFilter]);
+
+  const validSelectedSet = useMemo(() => new Set(validSelectedIds), [validSelectedIds]);
+  const allFilteredSelected =
+    filteredAssets.length > 0 && filteredAssets.every((a) => validSelectedSet.has(a.id));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filteredAssets.map((a) => a.id));
+      setSelectedCommunityIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      setSelectedCommunityIds((prev) => {
+        const merged = new Set(prev);
+        for (const a of filteredAssets) merged.add(a.id);
+        return Array.from(merged);
+      });
+    }
+  };
 
   const unreleasedCount = assets.filter((a) => !a.released).length;
   const coverAsset =
@@ -1065,22 +1148,27 @@ export function ProjectGalleryStudio({
                   <span className="text-[12px] font-semibold text-ink uppercase tracking-wider">
                     Uploaded Media ({filteredAssets.length})
                   </span>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2">
                     {filteredAssets.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (validSelectedIds.length === filteredAssets.length) {
-                            setSelectedCommunityIds([]);
-                          } else {
-                            setSelectedCommunityIds(filteredAssets.map((a) => a.id));
-                          }
-                        }}
-                        className="text-[11.5px] text-ink/65 hover:text-ink font-medium cursor-pointer"
+                        onClick={toggleSelectAllFiltered}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                          allFilteredSelected
+                            ? 'bg-forest text-white border-forest'
+                            : 'bg-canvas text-ink/80 border-ink/15 hover:border-gold hover:text-ink'
+                        }`}
                       >
-                        {validSelectedIds.length === filteredAssets.length
-                          ? 'Clear selection'
-                          : 'Select all'}
+                        <span
+                          className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center ${
+                            allFilteredSelected
+                              ? 'bg-gold border-gold text-ink'
+                              : 'border-ink/35 bg-white text-transparent'
+                          }`}
+                        >
+                          <Check size={10} strokeWidth={3} />
+                        </span>
+                        <span>{allFilteredSelected ? 'Deselect all' : 'Select all'}</span>
                       </button>
                     )}
                     {unreleasedCount > 0 && (
@@ -1102,25 +1190,41 @@ export function ProjectGalleryStudio({
                   </div>
                 </div>
 
-                {/* Direct Share Selected Media to Community Action Bar */}
+                {/* Bulk Actions Bar: Delete Selected / Share to Community */}
                 {validSelectedIds.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-forest text-canvas flex flex-wrap items-center justify-between gap-2 shadow-sm">
-                    <span className="text-[12px] font-medium">
-                      <strong className="text-gold">{validSelectedIds.length}</strong>{' '}
-                      {validSelectedIds.length === 1 ? 'item' : 'items'} selected
-                    </span>
-                    <div className="flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-forest text-canvas space-y-2 shadow-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-medium">
+                        <strong className="text-gold">{validSelectedIds.length}</strong>{' '}
+                        {validSelectedIds.length === 1 ? 'item' : 'items'} selected
+                      </span>
                       <button
                         type="button"
                         onClick={() => setSelectedCommunityIds([])}
-                        className="text-[11px] text-canvas/70 hover:text-canvas cursor-pointer"
+                        className="text-[11px] text-canvas/75 hover:text-canvas underline cursor-pointer"
                       >
                         Clear
                       </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        disabled={deletingBulk}
+                        onClick={() => setConfirmBulkDeleteOpen(true)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white text-[11.5px] font-semibold hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 size={12} />
+                        <span>
+                          {validSelectedIds.length === assets.length && assets.length > 1
+                            ? `Delete All (${validSelectedIds.length})`
+                            : `Delete (${validSelectedIds.length})`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingBulk}
                         onClick={openCommunityShareModal}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[11.5px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-gold text-ink text-[11.5px] font-semibold hover:bg-gold-dark transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Share2 size={12} />
                         <span>Share to Community</span>
@@ -2064,6 +2168,87 @@ export function ProjectGalleryStudio({
           </div>
         </Modal>
       )}
+      {/* Bulk Delete Confirmation Modal */}
+      {confirmBulkDeleteOpen && (
+        <Modal
+          open
+          onOpenChange={(next) => {
+            if (!next && !deletingBulk) setConfirmBulkDeleteOpen(false);
+          }}
+          size="sm"
+          title={`Delete ${validSelectedIds.length} Selected ${validSelectedIds.length === 1 ? 'Item' : 'Items'}?`}
+        >
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-[13px] text-ink">
+              <AlertTriangle size={18} className="text-red-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold">This action cannot be undone.</p>
+                <p className="text-ink/75">
+                  You are about to permanently delete{' '}
+                  <strong>
+                    {validSelectedIds.length}{' '}
+                    {validSelectedIds.length === 1 ? 'uploaded file' : 'uploaded files'}
+                  </strong>{' '}
+                  from <strong>{project.title}</strong> and remove them from storage.
+                </p>
+              </div>
+            </div>
+
+            {bulkDeleteProgress && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[12px] text-ink/70">
+                  <span>Deleting media…</span>
+                  <span className="tabular-nums font-semibold">
+                    {bulkDeleteProgress.done} / {bulkDeleteProgress.total}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-ink/10 overflow-hidden">
+                  <div
+                    className="h-full bg-red-600 transition-all duration-200"
+                    style={{
+                      width: `${Math.round((bulkDeleteProgress.done / Math.max(1, bulkDeleteProgress.total)) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-ink/10">
+              <button
+                type="button"
+                disabled={deletingBulk}
+                onClick={() => setConfirmBulkDeleteOpen(false)}
+                className="px-4 py-2 rounded-xl border border-ink/15 text-[13px] font-medium text-ink/75 hover:text-ink cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingBulk || validSelectedIds.length === 0}
+                onClick={() => void handleBulkDeleteSelected()}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {deletingBulk ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>Deleting…</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={14} />
+                    <span>
+                      {validSelectedIds.length === assets.length && assets.length > 1
+                        ? `Delete All (${validSelectedIds.length})`
+                        : `Delete ${validSelectedIds.length}`}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {/* Share Selected Gallery Media Directly to Community Wall Modal */}
       {communityShareModalOpen && (
         <Modal
